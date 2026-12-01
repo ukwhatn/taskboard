@@ -5,16 +5,20 @@
 - demo-laptop.json: 2 台目の MacBook Pro（案件「個人開発」）
 
 `--scenario demo+demo-laptop` で起こす。人・リポジトリ・URL・パスはすべて架空で、本番のデータを含めない（最後に検査する）。
-作り直すときは `python3 scripts/fixtures/make-demo.py`。
+作り直すときは `python3 scripts/fixtures/make-demo.py`。`--now` を付けると、すべての時刻を今に合わせてずらす
+（アプリは「N日更新なし」「16分前」を実際の時刻から数えるので、撮る直前に付けて作り直す）。
 """
 import copy
+import datetime
 import json
 import pathlib
 import re
+import sys
 
 root = pathlib.Path(__file__).resolve().parents[2]
 base = json.loads((root / "App/Fixtures/conversations.json").read_text())
-columns = json.loads((root / "App/Fixtures/sessions-basic.json").read_text())["boards"][0]["columns"]
+columns = [{"id": "standing", "label": "常設", "kind": "open", "position": 0}] + [
+    {**c, "position": c["position"] + 1} for c in json.loads((root / "App/Fixtures/sessions-basic.json").read_text())["boards"][0]["columns"]]
 
 MACHINE = "demo-studio"
 HOME = "/Users/demo"
@@ -87,7 +91,15 @@ def conversation(cid, number, title, phase, model="claude-opus-5-5[1m]", effort=
 
 STORE, INTERNAL = "demo-store", "demo-internal"
 gh = "https://github.com/acme"
+slack = "https://acme.slack.com/archives"
 tasks = [
+    task(MACHINE, 200, STORE, "standing", "ストアフロント lead", note="ストアフロントのタスクの会話を束ねる", updated="11:41"),
+    task(MACHINE, 199, STORE, "standing", "問い合わせの一次対応", [(f"{slack}/C05SUPPORT/p1761790000000100", "other")], updated="09:12"),
+    task(MACHINE, 219, STORE, "review_req", "Review storefront#421 トップページのバナーを差し替える", [(f"{gh}/storefront/pull/421", "github_pr")], updated="10:40"),
+    task(MACHINE, 220, STORE, "review_req", "Review payments-sdk#33 リトライの間隔を指数にする", [(f"{gh}/payments-sdk/pull/33", "github_pr")], updated="09:30"),
+    task(MACHINE, 221, STORE, "review_req", "Review storefront#425 配送日の指定を祝日に対応させる", [(f"{gh}/storefront/pull/425", "github_pr")], updated="08:55"),
+    task(MACHINE, 222, STORE, "planning", "クーポンの併用ルールを決める", [(f"{slack}/C05SHOP/p1761700000000200", "other")], updated="11:05"),
+    task(MACHINE, 223, STORE, "todo", "問い合わせフォームで画像を添付できるようにする", [(f"{slack}/C05SUPPORT/p1761780000000300", "other")], updated="11:50"),
     task(MACHINE, 214, STORE, "working", "決済画面を新しい決済 API に移す",
          [(f"{gh}/storefront/pull/412", "github_pr"), ("https://acme.atlassian.net/browse/SHOP-128", "jira")],
          note="旧 API は 12 月末で止まる。カード情報は画面に残さない", due="2026-11-06", updated="11:40"),
@@ -108,8 +120,8 @@ work = [
     item(MACHINE, 1, 214, 0, "新しい API のクライアントと型", "done", deliverable=("commit", "8c41e2a9d0b7")),
     item(MACHINE, 2, 214, 1, "決済画面のフォームを差し替える", "done", deliverable=("commit", "3fa09b6c1e52")),
     item(MACHINE, 3, 214, 2, "3D セキュアの戻り先の処理", "doing"),
-    item(MACHINE, 4, 214, 3, "E2E テストを新しい API に向ける", "todo", depends=(3,)),
-    item(MACHINE, 5, 214, 4, "ステージングで決済を通す", "todo", depends=(4,)),
+    item(MACHINE, 4, 214, 3, "E2E テストを新しい API に向ける", "doing", owner="codex"),
+    item(MACHINE, 5, 214, 4, "ステージングで決済を通す", "todo", depends=(3, 4)),
     item(MACHINE, 6, 215, 0, "遅いクエリを洗い出す", "done", deliverable=("file", "docs/perf/search.md")),
     item(MACHINE, 7, 215, 1, "全文検索の index を足す", "wait", blocker="approval", text="ベンチマークの実行の許可を待っている"),
     item(MACHINE, 8, 215, 2, "結果をキャッシュする", "todo"),
@@ -118,6 +130,9 @@ work = [
     item(MACHINE, 11, 211, 1, "レビュー対応", "wait", blocker="review", text="mika さんのレビュー待ち"),
     item(MACHINE, 12, 302, 0, "patch と minor を上げる", "done", deliverable=("commit", "b77d0c3e19aa")),
     item(MACHINE, 13, 302, 1, "major の上げ方を調べる", "doing", owner="codex"),
+    item(MACHINE, 14, 222, 0, "今のクーポンの種類と併用の実績を集める", "done", deliverable=("file", "docs/coupon/usage.md")),
+    item(MACHINE, 15, 222, 1, "併用の上限を決める", "wait", blocker="approval", text="計画書の質問「送料無料クーポンは併用できるか」への回答待ち"),
+    item(MACHINE, 17, 200, 0, "毎朝、各タスクの会話の待ちを見回る", "doing"),
 ]
 links = [
     pr_state(f"{gh}/storefront/pull/412", draft=True, checks="PENDING", review=None),
@@ -129,6 +144,9 @@ links = [
     pr_state(f"{gh}/storefront/pull/398", state="MERGED", review="APPROVED"),
     pr_state(f"{gh}/storefront/pull/377", state="MERGED", review="APPROVED"),
     pr_state(f"{gh}/admin/pull/57", checks="SUCCESS", review="APPROVED"),
+    pr_state(f"{gh}/storefront/pull/421", checks="SUCCESS", review="REVIEW_REQUIRED"),
+    pr_state(f"{gh}/payments-sdk/pull/33", checks="SUCCESS", review="APPROVED"),
+    pr_state(f"{gh}/storefront/pull/425", checks="SUCCESS", review="CHANGES_REQUESTED"),
 ]
 pulls = [
     pull(f"{gh}/storefront/pull/412", "決済画面を新しい決済 API に移す", "demo-user", None, checks="PENDING", draft=True, add=640, delete=212, files=18),
@@ -137,6 +155,8 @@ pulls = [
     pull(f"{gh}/inventory/pull/88", "在庫 API のページングをカーソル方式にする", "mika", "reviewRequested", checks="FAILURE", add=310, delete=95, files=9, reviewers=("demo-user",)),
     pull(f"{gh}/admin/pull/57", "依存パッケージを上げる", "demo-user", None, review="APPROVED", add=420, delete=388, files=2),
     pull(f"{gh}/storefront/pull/421", "トップページのバナーを差し替える", "ken", "reviewRequested", add=24, delete=18, files=2, reviewers=("demo-user",)),
+    pull(f"{gh}/payments-sdk/pull/33", "リトライの間隔を指数にする", "mika", "reviewRequested", review="APPROVED", add=72, delete=20, files=3),
+    pull(f"{gh}/storefront/pull/425", "配送日の指定を祝日に対応させる", "ken", "reviewRequested", review="CHANGES_REQUESTED", add=150, delete=41, files=5),
 ]
 
 checkout_messages = [
@@ -188,14 +208,25 @@ plan = {"id": "req-plan", "kind": "plan", "toolName": "ExitPlanMode", "toolUseID
         "plan": "1. 注文履歴の画面に［CSV を書き出す］を追加する\n2. 期間の指定は今の絞り込みをそのまま使う\n3. 列は注文番号・日付・金額・状態\n"
                 "4. 1 万件を超えたら分けて書き出す\n5. 文字コードは UTF-8（BOM 付き）\n6. テストを足す"}
 conversations.insert(3, conversation("d-csv", 217, "注文履歴を CSV で書き出せるようにする", "waiting", pending=[plan], context=9, updated="11:45"))
+# lead の会話と、lead が #214 の作業を渡した委譲先の会話
+conversations += [
+    conversation("d-lead", 200, "ストアフロント lead", "idle", context=52, updated="11:41"),
+    conversation("d-e2e", 214, "E2E を新しい API に向ける", "running", engine="codex", model="gpt-5.5-codex", effort="medium",
+                 context=21, diff=("feature/412-payments-e2e", 3, 96, 40), updated="11:44"),
+    conversation("d-coupon", 222, "クーポンの併用ルール", "idle", context=15, updated="11:05"),
+]
+conversations[-2]["parentConversationID"] = "d-checkout"
 # ホームの会話の形が出す、ターンの始まりと最後の応答の頭
-turns = {"d-checkout": "11:39", "d-deps": "11:09"}
+turns = {"d-checkout": "11:39", "d-deps": "11:09", "d-e2e": "11:42"}
 replies = {
     "d-checkout": ("戻り先の画面を足し、テストが 24 件通りました。決済の結果は戻り先の URL の値を信じず、サーバーから決済 API に問い合わせて決めます。", "11:37"),
     "d-search": ("遅いのは商品名の部分一致で、全件を読んでいました。全文検索の index を足し、前後でベンチマークを比べます。", "11:34"),
     "d-rank": ("計画書の下書きを #216 に載せました。ランクを決める期間だけは方針が分かれるので、先に決めてください。", "11:20"),
     "d-review": ("レビューを書きました。CI の失敗は、カーソルの値を URL に載せるときに base64 の + が崩れているためです。修正の案をコメントに付けています。", "10:10"),
-    "d-orch": ("応答を待っているのは 2 件です。#215 はベンチマークの実行の許可、#216 は計画書の質問への回答です。", "09:05"),
+    "d-orch": ("#223 を起票し、会話を起動しました。添付の上限は 10 MB で計画を立てるよう伝えています。", "11:52"),
+    "d-lead": ("#214 の会話から決済の戻り先ができたと届いたので、E2E の書き換えを委譲先の会話に渡しました。#216 と #222 は回答待ちです。", "11:41"),
+    "d-e2e": ("購入と 3D セキュアのシナリオを書き換えました。残りは失敗のシナリオです。", "11:44"),
+    "d-coupon": ("併用の実績をまとめ、計画書を #222 に載せました。送料無料クーポンの扱いだけ決めてください。", "11:05"),
 }
 for c in conversations:
     if c["id"] in turns:
@@ -223,7 +254,32 @@ chats = {
     ]},
     "d-orch": {"messages": [
         message("u1", "user", "text", "今朝の様子を教えて", "09:00"),
-        message("a1#0", "assistant", "text", "応答を待っているのは 2 件です。#215 はベンチマークの実行の許可、#216 は計画書の質問への回答です。inventory#88 は CI が落ちています。", "09:05"),
+        message("a1#0", "assistant", "text",
+                "2 台の Mac で動いている会話は 9 本です。あなたの判断を待っているのは 4 件です。\n\n"
+                "- #215 ベンチマークの実行の許可\n- #216 計画書の質問（ランクを決める期間）\n- #217 計画の承認\n- #222 計画書の質問（送料無料クーポンの併用）\n\n"
+                "レビュー依頼は 4 件で、inventory#88 は CI が落ちています。storefront#425 は ken さんが修正中です。", "09:05"),
+        message("u2", "user", "text", "サポートのチャンネルに来ていた、問い合わせフォームに画像を付けたいという話をタスクにして着手しておいて", "11:48"),
+        message("a2#0", "assistant", "toolUse", "task_create: 問い合わせフォームで画像を添付できるようにする", "11:49", tool="mcp__taskboard__task_create", tool_id="o1"),
+        message("u3#0", "user", "toolResult", "#223 を作りました（ストアフロント・未着手）", "11:49", tool_id="o1"),
+        message("a3#0", "assistant", "toolUse", "session_start: #223", "11:50", tool="mcp__taskboard__session_start", tool_id="o2"),
+        message("u4#0", "user", "toolResult", "会話を起動しました", "11:51", tool_id="o2"),
+        message("a4#0", "assistant", "text", "#223 を起票し、会話を起動しました。添付の上限は 10 MB で計画を立てるよう伝えています。計画ができたら #223 に載ります。", "11:52"),
+    ]},
+    "d-lead": {"messages": [
+        message("u1", "user", "text", "ストアフロントのタスクを見ておいて。決めることはまとめて聞いて", "09:30"),
+        message("a1#0", "assistant", "toolUse", "session_list: ストアフロント", "11:40", tool="mcp__taskboard__session_list", tool_id="l1"),
+        message("u2#0", "user", "toolResult", "会話 7 本（実行中 2・入力待ち 3・待機 2）", "11:40", tool_id="l1"),
+        message("a2#0", "assistant", "toolUse", "session_start: #214 E2E を新しい API に向ける（codex）", "11:41", tool="mcp__taskboard__session_start", tool_id="l2"),
+        message("u3#0", "user", "toolResult", "委譲先の会話を起動しました", "11:41", tool_id="l2"),
+        message("a3#0", "assistant", "text", "#214 の会話から決済の戻り先ができたと届いたので、E2E の書き換えを委譲先の会話に渡しました。#216 と #222 は回答待ちです。", "11:41"),
+    ]},
+    "d-e2e": {"messages": [
+        message("u1", "user", "text", "lead からの依頼: E2E の購入・3D セキュア・失敗の 3 本を、新しい決済 API のテスト用のカードで通るように書き換えて", "11:42"),
+        message("a1#0", "assistant", "text", "購入と 3D セキュアのシナリオを書き換えました。残りは失敗のシナリオです。", "11:44"),
+    ]},
+    "d-coupon": {"messages": [
+        message("u1", "user", "text", "Slack のスレッドの議論を元に、クーポンの併用ルールの案を作って", "10:40"),
+        message("a1#0", "assistant", "text", "併用の実績をまとめ、計画書を #222 に載せました。送料無料クーポンの扱いだけ決めてください。", "11:05"),
     ]},
 }
 
@@ -235,11 +291,17 @@ demo.update({
     "boards": [board(STORE, MACHINE, "ストアフロント", 0), board(INTERNAL, MACHINE, "社内ツール", 1)],
     "tasks": tasks, "workItems": work, "links": links,
     "documents": [{"machine": MACHINE, "docID": 1, "taskNumber": 216, "name": "member-rank-plan.md", "format": "markdown", "title": "会員ランクの計画",
-                   "latestRev": 2, "hasSourceFile": True, "openComments": 1, "draftComments": 0, "createdAt": at("11:15"), "updatedAt": at("11:20")}],
+                   "latestRev": 2, "hasSourceFile": True, "openComments": 1, "draftComments": 0, "createdAt": at("11:15"), "updatedAt": at("11:20")},
+                  {"machine": MACHINE, "docID": 2, "taskNumber": 222, "name": "coupon-rules.md", "format": "markdown", "title": "クーポンの併用ルールの案",
+                   "latestRev": 1, "hasSourceFile": True, "openComments": 0, "draftComments": 0, "createdAt": at("11:05"), "updatedAt": at("11:05")}],
     "asks": [{"machine": MACHINE, "askID": 1, "taskNumber": 216, "docID": 1, "status": "open", "questions": [
         {"id": "q1", "question": "ランクの特典に送料無料を入れるか", "header": "特典",
          "options": [{"label": "入れる", "description": "最上位のランクだけ"}, {"label": "入れない", "description": "ポイントの倍率だけにする"}], "multiSelect": False}],
-        "answers": None, "createdAt": at("11:20"), "answeredAt": None, "deliveredAt": None}],
+        "answers": None, "createdAt": at("11:20"), "answeredAt": None, "deliveredAt": None},
+        {"machine": MACHINE, "askID": 2, "taskNumber": 222, "docID": 2, "status": "open", "questions": [
+        {"id": "q1", "question": "送料無料クーポンは、ほかのクーポンと併用できるか", "header": "併用",
+         "options": [{"label": "併用できる", "description": "値引きのクーポン 1 枚まで"}, {"label": "併用できない", "description": "今の運用と同じ"}], "multiSelect": False}],
+        "answers": None, "createdAt": at("11:05"), "answeredAt": None, "deliveredAt": None}],
     "reviewRequests": [],
     "prs": {"accounts": [{"host": "github.com", "account": "demo-user", "fetchedAt": at("11:58"), "error": None, "rateLimited": False, "nextFetchAt": at("12:03")}],
             "pullRequests": pulls,
@@ -260,6 +322,9 @@ demo.update({
         {"scheduleID": 2, "machine": MACHINE, "name": "週次の依存更新", "enabled": True, "rule": {"cron": "0 10 * * 1"}, "cwd": f"{HOME}/dev/admin", "kind": "codex",
          "agentArgs": [], "prompt": "依存パッケージの更新を調べ、patch と minor を上げる PR を作って", "taskNumber": 302, "overlap": "skip",
          "nextAt": "2026-11-02T10:00:00+09:00", "createdAt": at("10:00", "2026-10-01"), "updatedAt": at("10:00", "2026-10-01")},
+        {"scheduleID": 3, "machine": MACHINE, "name": "問い合わせの見回り", "enabled": True, "rule": {"cron": "0 9-18 * * 1-5"}, "cwd": f"{HOME}/dev/storefront", "kind": "claude",
+         "agentArgs": ["--model", "sonnet"], "prompt": "サポートのチャンネルの新しい問い合わせを読み、答えられるものは下書きを作り、不具合はタスクにして", "taskNumber": 199, "overlap": "skip",
+         "nextAt": at("12:00"), "createdAt": at("10:00", "2026-10-01"), "updatedAt": at("10:00", "2026-10-01")},
     ],
     "orchestrator": {**base["orchestrator"], "conversationID": "d-orch"},
 })
@@ -281,8 +346,23 @@ laptop = {
 
 # 雛形から持ち越した値に、本物の人・リポジトリ・パスが残っていないかを確かめる
 FORBIDDEN = re.compile(r"ukwhatn|dena|scpwiki|watanabe|/Users/(?!demo\b)|fixture-|taskboard/pull|doorman|console", re.I)
+STAMP = re.compile(r"\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\+09:00|Z))?")
+
+
+def shifted(text, delta):
+    def move(m):
+        s = m.group(0)
+        if "T" not in s:
+            return (datetime.date.fromisoformat(s) + datetime.timedelta(days=delta.days)).isoformat()
+        moved = datetime.datetime.fromisoformat(s.replace("Z", "+00:00")) + delta
+        return moved.strftime("%Y-%m-%dT%H:%M:%SZ") if s.endswith("Z") else moved.isoformat()
+    return STAMP.sub(move, text)
+
+
+reference = datetime.datetime.fromisoformat(demo["generatedAt"].replace("Z", "+00:00"))
+delta = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0) - reference if "--now" in sys.argv[1:] else datetime.timedelta()
 for name, data in [("demo", demo), ("demo-laptop", laptop)]:
-    text = json.dumps(data, ensure_ascii=False, indent=1) + "\n"
+    text = shifted(json.dumps(data, ensure_ascii=False, indent=1) + "\n", delta)
     leaks = sorted(set(m.group(0) for m in FORBIDDEN.finditer(text)))
     if leaks:
         raise SystemExit(f"{name}: 架空でない値が残っている: {leaks}")

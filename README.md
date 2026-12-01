@@ -30,7 +30,12 @@ The full list is in [docs/features.md](docs/features.md) (Japanese).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/task-dark.png">
-  <img src="docs/images/task-light.png" alt="A task opened, with the conversation and work items on the right">
+  <img src="docs/images/task-light.png" alt="A task opened, with the conversation, the delegated conversation and work items on the right">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/orchestrator-dark.png">
+  <img src="docs/images/orchestrator-light.png" alt="Asking the orchestrator for the morning's status and to start a new task">
 </picture>
 
 <picture>

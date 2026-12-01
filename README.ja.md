@@ -34,7 +34,12 @@ taskboard では 1 つのタスクが 1 枚のカードになり、カードの�
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/task-dark.png">
-  <img src="docs/images/task-light.png" alt="タスクを開き、会話と作業項目を右に出した画面">
+  <img src="docs/images/task-light.png" alt="タスクを開き、会話・委譲先の会話・作業項目を右に出した画面">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/orchestrator-dark.png">
+  <img src="docs/images/orchestrator-light.png" alt="オーケストレーターに朝の様子を聞き、新しいタスクの起票と着手を頼んだ画面">
 </picture>
 
 <picture>

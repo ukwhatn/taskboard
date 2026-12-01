@@ -1,9 +1,9 @@
 {
- "generatedAt": "2026-10-30T03:00:00Z",
+ "generatedAt": "2026-12-01T09:19:42Z",
  "links": [
   {
    "url": "https://github.com/acme/storefront/pull/412",
-   "fetchedAt": "2026-10-30T02:58:00Z",
+   "fetchedAt": "2026-12-01T09:17:42Z",
    "pullRequest": {
     "state": "OPEN",
     "isDraft": true,
@@ -13,7 +13,7 @@
   },
   {
    "url": "https://acme.atlassian.net/browse/SHOP-128",
-   "fetchedAt": "2026-10-30T02:58:00Z",
+   "fetchedAt": "2026-12-01T09:17:42Z",
    "jira": {
     "key": "SHOP-128",
     "statusName": "進行中",
@@ -23,7 +23,7 @@
   },
   {
    "url": "https://github.com/acme/storefront/pull/418",
-   "fetchedAt": "2026-10-30T02:58:00Z",
+   "fetchedAt": "2026-12-01T09:17:42Z",
    "pullRequest": {
     "state": "OPEN",
     "isDraft": true,
@@ -33,7 +33,7 @@
   },
   {
    "url": "https://github.com/acme/storefront/pull/405",
-   "fetchedAt": "2026-10-30T02:58:00Z",
+   "fetchedAt": "2026-12-01T09:17:42Z",
    "pullRequest": {
     "state": "OPEN",
     "isDraft": false,
@@ -43,7 +43,7 @@
   },
   {
    "url": "https://github.com/acme/inventory/pull/88",
-   "fetchedAt": "2026-10-30T02:58:00Z",
+   "fetchedAt": "2026-12-01T09:17:42Z",
    "pullRequest": {
     "state": "OPEN",
     "isDraft": false,
@@ -53,7 +53,7 @@
   },
   {
    "url": "https://github.com/acme/storefront/pull/398",
-   "fetchedAt": "2026-10-30T02:58:00Z",
+   "fetchedAt": "2026-12-01T09:17:42Z",
    "pullRequest": {
     "state": "MERGED",
     "isDraft": false,
@@ -63,7 +63,7 @@
   },
   {
    "url": "https://github.com/acme/storefront/pull/377",
-   "fetchedAt": "2026-10-30T02:58:00Z",
+   "fetchedAt": "2026-12-01T09:17:42Z",
    "pullRequest": {
     "state": "MERGED",
     "isDraft": false,
@@ -73,12 +73,42 @@
   },
   {
    "url": "https://github.com/acme/admin/pull/57",
-   "fetchedAt": "2026-10-30T02:58:00Z",
+   "fetchedAt": "2026-12-01T09:17:42Z",
    "pullRequest": {
     "state": "OPEN",
     "isDraft": false,
     "checks": "SUCCESS",
     "reviewDecision": "APPROVED"
+   }
+  },
+  {
+   "url": "https://github.com/acme/storefront/pull/421",
+   "fetchedAt": "2026-12-01T09:17:42Z",
+   "pullRequest": {
+    "state": "OPEN",
+    "isDraft": false,
+    "checks": "SUCCESS",
+    "reviewDecision": "REVIEW_REQUIRED"
+   }
+  },
+  {
+   "url": "https://github.com/acme/payments-sdk/pull/33",
+   "fetchedAt": "2026-12-01T09:17:42Z",
+   "pullRequest": {
+    "state": "OPEN",
+    "isDraft": false,
+    "checks": "SUCCESS",
+    "reviewDecision": "APPROVED"
+   }
+  },
+  {
+   "url": "https://github.com/acme/storefront/pull/425",
+   "fetchedAt": "2026-12-01T09:17:42Z",
+   "pullRequest": {
+    "state": "OPEN",
+    "isDraft": false,
+    "checks": "SUCCESS",
+    "reviewDecision": "CHANGES_REQUESTED"
    }
   }
  ],
@@ -97,56 +127,62 @@
    "machine": "demo-studio",
    "name": "ストアフロント",
    "position": 0,
-   "createdAt": "2026-09-01T09:00:00+09:00",
+   "createdAt": "2026-10-03T15:19:42+09:00",
    "columns": [
+    {
+     "id": "standing",
+     "label": "常設",
+     "kind": "open",
+     "position": 0
+    },
     {
      "id": "review_req",
      "label": "レビュー依頼",
      "kind": "open",
-     "position": 0,
+     "position": 1,
      "promptTemplate": "/pr-review {{links}}\n#{{id}} {{title}}"
     },
     {
      "id": "todo",
      "label": "未着手",
      "kind": "open",
-     "position": 1
+     "position": 2
     },
     {
      "id": "planning",
      "label": "計画",
      "kind": "open",
-     "position": 2
+     "position": 3
     },
     {
      "id": "working",
      "label": "作業中",
      "kind": "open",
-     "position": 3
+     "position": 4
     },
     {
      "id": "review",
      "label": "レビュー中",
      "kind": "open",
-     "position": 4
+     "position": 5
     },
     {
      "id": "deploying",
      "label": "デプロイ中",
      "kind": "open",
-     "position": 5
+     "position": 6
     },
     {
      "id": "done",
      "label": "完了",
      "kind": "terminal",
-     "position": 6
+     "position": 7
     },
     {
      "id": "wontfix",
      "label": "見送り",
      "kind": "terminal",
-     "position": 7
+     "position": 8
     }
    ],
    "promptTemplate": "タスク #{{id}} に着手してください。\n題: {{title}}\n列: {{status}}\n関連URL:\n{{links}}\n備考:\n{{note}}"
@@ -156,56 +192,62 @@
    "machine": "demo-studio",
    "name": "社内ツール",
    "position": 1,
-   "createdAt": "2026-09-01T09:00:00+09:00",
+   "createdAt": "2026-10-03T15:19:42+09:00",
    "columns": [
+    {
+     "id": "standing",
+     "label": "常設",
+     "kind": "open",
+     "position": 0
+    },
     {
      "id": "review_req",
      "label": "レビュー依頼",
      "kind": "open",
-     "position": 0,
+     "position": 1,
      "promptTemplate": "/pr-review {{links}}\n#{{id}} {{title}}"
     },
     {
      "id": "todo",
      "label": "未着手",
      "kind": "open",
-     "position": 1
+     "position": 2
     },
     {
      "id": "planning",
      "label": "計画",
      "kind": "open",
-     "position": 2
+     "position": 3
     },
     {
      "id": "working",
      "label": "作業中",
      "kind": "open",
-     "position": 3
+     "position": 4
     },
     {
      "id": "review",
      "label": "レビュー中",
      "kind": "open",
-     "position": 4
+     "position": 5
     },
     {
      "id": "deploying",
      "label": "デプロイ中",
      "kind": "open",
-     "position": 5
+     "position": 6
     },
     {
      "id": "done",
      "label": "完了",
      "kind": "terminal",
-     "position": 6
+     "position": 7
     },
     {
      "id": "wontfix",
      "label": "見送り",
      "kind": "terminal",
-     "position": 7
+     "position": 8
     }
    ],
    "promptTemplate": "タスク #{{id}} に着手してください。\n題: {{title}}\n列: {{status}}\n関連URL:\n{{links}}\n備考:\n{{note}}"
@@ -214,32 +256,178 @@
  "tasks": [
   {
    "machine": "demo-studio",
+   "number": 200,
+   "boardID": "demo-store",
+   "columnID": "standing",
+   "title": "ストアフロント lead",
+   "note": "ストアフロントのタスクの会話を束ねる",
+   "due": null,
+   "links": [],
+   "sessions": [],
+   "importedID": null,
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T18:00:42+09:00"
+  },
+  {
+   "machine": "demo-studio",
+   "number": 199,
+   "boardID": "demo-store",
+   "columnID": "standing",
+   "title": "問い合わせの一次対応",
+   "note": "",
+   "due": null,
+   "links": [
+    {
+     "id": 1,
+     "url": "https://acme.slack.com/archives/C05SUPPORT/p1761790000000100",
+     "kind": "other",
+     "note": "",
+     "addedAt": "2026-11-21T16:19:42+09:00"
+    }
+   ],
+   "sessions": [],
+   "importedID": null,
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T15:31:42+09:00"
+  },
+  {
+   "machine": "demo-studio",
+   "number": 219,
+   "boardID": "demo-store",
+   "columnID": "review_req",
+   "title": "Review storefront#421 トップページのバナーを差し替える",
+   "note": "",
+   "due": null,
+   "links": [
+    {
+     "id": 1,
+     "url": "https://github.com/acme/storefront/pull/421",
+     "kind": "github_pr",
+     "note": "",
+     "addedAt": "2026-11-21T16:19:42+09:00"
+    }
+   ],
+   "sessions": [],
+   "importedID": null,
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T16:59:42+09:00"
+  },
+  {
+   "machine": "demo-studio",
+   "number": 220,
+   "boardID": "demo-store",
+   "columnID": "review_req",
+   "title": "Review payments-sdk#33 リトライの間隔を指数にする",
+   "note": "",
+   "due": null,
+   "links": [
+    {
+     "id": 1,
+     "url": "https://github.com/acme/payments-sdk/pull/33",
+     "kind": "github_pr",
+     "note": "",
+     "addedAt": "2026-11-21T16:19:42+09:00"
+    }
+   ],
+   "sessions": [],
+   "importedID": null,
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T15:49:42+09:00"
+  },
+  {
+   "machine": "demo-studio",
+   "number": 221,
+   "boardID": "demo-store",
+   "columnID": "review_req",
+   "title": "Review storefront#425 配送日の指定を祝日に対応させる",
+   "note": "",
+   "due": null,
+   "links": [
+    {
+     "id": 1,
+     "url": "https://github.com/acme/storefront/pull/425",
+     "kind": "github_pr",
+     "note": "",
+     "addedAt": "2026-11-21T16:19:42+09:00"
+    }
+   ],
+   "sessions": [],
+   "importedID": null,
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T15:14:42+09:00"
+  },
+  {
+   "machine": "demo-studio",
+   "number": 222,
+   "boardID": "demo-store",
+   "columnID": "planning",
+   "title": "クーポンの併用ルールを決める",
+   "note": "",
+   "due": null,
+   "links": [
+    {
+     "id": 1,
+     "url": "https://acme.slack.com/archives/C05SHOP/p1761700000000200",
+     "kind": "other",
+     "note": "",
+     "addedAt": "2026-11-21T16:19:42+09:00"
+    }
+   ],
+   "sessions": [],
+   "importedID": null,
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:24:42+09:00"
+  },
+  {
+   "machine": "demo-studio",
+   "number": 223,
+   "boardID": "demo-store",
+   "columnID": "todo",
+   "title": "問い合わせフォームで画像を添付できるようにする",
+   "note": "",
+   "due": null,
+   "links": [
+    {
+     "id": 1,
+     "url": "https://acme.slack.com/archives/C05SUPPORT/p1761780000000300",
+     "kind": "other",
+     "note": "",
+     "addedAt": "2026-11-21T16:19:42+09:00"
+    }
+   ],
+   "sessions": [],
+   "importedID": null,
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T18:09:42+09:00"
+  },
+  {
+   "machine": "demo-studio",
    "number": 214,
    "boardID": "demo-store",
    "columnID": "working",
    "title": "決済画面を新しい決済 API に移す",
    "note": "旧 API は 12 月末で止まる。カード情報は画面に残さない",
-   "due": "2026-11-06",
+   "due": "2026-12-08",
    "links": [
     {
      "id": 1,
      "url": "https://github.com/acme/storefront/pull/412",
      "kind": "github_pr",
      "note": "",
-     "addedAt": "2026-10-20T10:00:00+09:00"
+     "addedAt": "2026-11-21T16:19:42+09:00"
     },
     {
      "id": 2,
      "url": "https://acme.atlassian.net/browse/SHOP-128",
      "kind": "jira",
      "note": "",
-     "addedAt": "2026-10-20T10:00:00+09:00"
+     "addedAt": "2026-11-21T16:19:42+09:00"
     }
    ],
    "sessions": [],
    "importedID": null,
-   "createdAt": "2026-10-20T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:40:00+09:00"
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:59:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -255,13 +443,13 @@
      "url": "https://github.com/acme/storefront/pull/418",
      "kind": "github_pr",
      "note": "",
-     "addedAt": "2026-10-20T10:00:00+09:00"
+     "addedAt": "2026-11-21T16:19:42+09:00"
     }
    ],
    "sessions": [],
    "importedID": null,
-   "createdAt": "2026-10-20T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:35:00+09:00"
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:54:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -274,8 +462,8 @@
    "links": [],
    "sessions": [],
    "importedID": null,
-   "createdAt": "2026-10-20T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:20:00+09:00"
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:39:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -291,13 +479,13 @@
      "url": "https://github.com/acme/storefront/pull/405",
      "kind": "github_pr",
      "note": "",
-     "addedAt": "2026-10-20T10:00:00+09:00"
+     "addedAt": "2026-11-21T16:19:42+09:00"
     }
    ],
    "sessions": [],
    "importedID": null,
-   "createdAt": "2026-10-20T10:00:00+09:00",
-   "updatedAt": "2026-10-30T09:50:00+09:00"
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T16:09:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -313,13 +501,13 @@
      "url": "https://github.com/acme/inventory/pull/88",
      "kind": "github_pr",
      "note": "",
-     "addedAt": "2026-10-20T10:00:00+09:00"
+     "addedAt": "2026-11-21T16:19:42+09:00"
     }
    ],
    "sessions": [],
    "importedID": null,
-   "createdAt": "2026-10-20T10:00:00+09:00",
-   "updatedAt": "2026-10-30T10:10:00+09:00"
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T16:29:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -328,12 +516,12 @@
    "columnID": "todo",
    "title": "注文履歴を CSV で書き出せるようにする",
    "note": "",
-   "due": "2026-11-13",
+   "due": "2026-12-15",
    "links": [],
    "sessions": [],
    "importedID": null,
-   "createdAt": "2026-10-20T10:00:00+09:00",
-   "updatedAt": "2026-10-30T09:00:00+09:00"
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T15:19:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -346,8 +534,8 @@
    "links": [],
    "sessions": [],
    "importedID": null,
-   "createdAt": "2026-10-20T10:00:00+09:00",
-   "updatedAt": "2026-10-30T09:00:00+09:00"
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T15:19:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -363,13 +551,13 @@
      "url": "https://github.com/acme/storefront/pull/398",
      "kind": "github_pr",
      "note": "",
-     "addedAt": "2026-10-20T10:00:00+09:00"
+     "addedAt": "2026-11-21T16:19:42+09:00"
     }
    ],
    "sessions": [],
    "importedID": null,
-   "createdAt": "2026-10-20T10:00:00+09:00",
-   "updatedAt": "2026-10-30T08:40:00+09:00"
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T14:59:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -385,13 +573,13 @@
      "url": "https://github.com/acme/storefront/pull/377",
      "kind": "github_pr",
      "note": "",
-     "addedAt": "2026-10-20T10:00:00+09:00"
+     "addedAt": "2026-11-21T16:19:42+09:00"
     }
    ],
    "sessions": [],
    "importedID": null,
-   "createdAt": "2026-10-20T10:00:00+09:00",
-   "updatedAt": "2026-10-27T18:00:00+09:00"
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-11-29T00:19:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -404,8 +592,8 @@
    "links": [],
    "sessions": [],
    "importedID": null,
-   "createdAt": "2026-10-20T10:00:00+09:00",
-   "updatedAt": "2026-10-24T18:00:00+09:00"
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-11-26T00:19:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -421,13 +609,13 @@
      "url": "https://github.com/acme/admin/pull/57",
      "kind": "github_pr",
      "note": "",
-     "addedAt": "2026-10-20T10:00:00+09:00"
+     "addedAt": "2026-11-21T16:19:42+09:00"
     }
    ],
    "sessions": [],
    "importedID": null,
-   "createdAt": "2026-10-20T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:10:00+09:00"
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:29:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -440,8 +628,8 @@
    "links": [],
    "sessions": [],
    "importedID": null,
-   "createdAt": "2026-10-20T10:00:00+09:00",
-   "updatedAt": "2026-10-30T09:00:00+09:00"
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-12-01T15:19:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -454,8 +642,8 @@
    "links": [],
    "sessions": [],
    "importedID": null,
-   "createdAt": "2026-10-20T10:00:00+09:00",
-   "updatedAt": "2026-10-22T18:00:00+09:00"
+   "createdAt": "2026-11-21T16:19:42+09:00",
+   "updatedAt": "2026-11-24T00:19:42+09:00"
   }
  ],
  "workItems": [
@@ -474,8 +662,8 @@
    "owner": "",
    "position": 0,
    "source": "session",
-   "createdAt": "2026-10-28T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:00:00+09:00"
+   "createdAt": "2026-11-29T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:19:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -492,8 +680,8 @@
    "owner": "",
    "position": 1,
    "source": "session",
-   "createdAt": "2026-10-28T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:00:00+09:00"
+   "createdAt": "2026-11-29T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:19:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -510,28 +698,26 @@
    "owner": "",
    "position": 2,
    "source": "session",
-   "createdAt": "2026-10-28T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:00:00+09:00"
+   "createdAt": "2026-11-29T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:19:42+09:00"
   },
   {
    "machine": "demo-studio",
    "itemID": 4,
    "taskNumber": 214,
    "title": "E2E テストを新しい API に向ける",
-   "state": "todo",
+   "state": "doing",
    "blockerKind": null,
    "blockerText": "",
    "blockerTone": null,
-   "dependsOn": [
-    3
-   ],
+   "dependsOn": [],
    "deliverableKind": null,
    "deliverableRef": "",
-   "owner": "",
+   "owner": "codex",
    "position": 3,
    "source": "session",
-   "createdAt": "2026-10-28T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:00:00+09:00"
+   "createdAt": "2026-11-29T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:19:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -543,6 +729,7 @@
    "blockerText": "",
    "blockerTone": null,
    "dependsOn": [
+    3,
     4
    ],
    "deliverableKind": null,
@@ -550,8 +737,8 @@
    "owner": "",
    "position": 4,
    "source": "session",
-   "createdAt": "2026-10-28T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:00:00+09:00"
+   "createdAt": "2026-11-29T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:19:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -568,8 +755,8 @@
    "owner": "",
    "position": 0,
    "source": "session",
-   "createdAt": "2026-10-28T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:00:00+09:00"
+   "createdAt": "2026-11-29T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:19:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -586,8 +773,8 @@
    "owner": "",
    "position": 1,
    "source": "session",
-   "createdAt": "2026-10-28T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:00:00+09:00"
+   "createdAt": "2026-11-29T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:19:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -604,8 +791,8 @@
    "owner": "",
    "position": 2,
    "source": "session",
-   "createdAt": "2026-10-28T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:00:00+09:00"
+   "createdAt": "2026-11-29T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:19:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -622,8 +809,8 @@
    "owner": "",
    "position": 0,
    "source": "session",
-   "createdAt": "2026-10-28T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:00:00+09:00"
+   "createdAt": "2026-11-29T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:19:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -640,8 +827,8 @@
    "owner": "",
    "position": 0,
    "source": "session",
-   "createdAt": "2026-10-28T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:00:00+09:00"
+   "createdAt": "2026-11-29T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:19:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -658,8 +845,8 @@
    "owner": "",
    "position": 1,
    "source": "session",
-   "createdAt": "2026-10-28T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:00:00+09:00"
+   "createdAt": "2026-11-29T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:19:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -676,8 +863,8 @@
    "owner": "",
    "position": 0,
    "source": "session",
-   "createdAt": "2026-10-28T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:00:00+09:00"
+   "createdAt": "2026-11-29T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:19:42+09:00"
   },
   {
    "machine": "demo-studio",
@@ -694,8 +881,62 @@
    "owner": "codex",
    "position": 1,
    "source": "session",
-   "createdAt": "2026-10-28T10:00:00+09:00",
-   "updatedAt": "2026-10-30T11:00:00+09:00"
+   "createdAt": "2026-11-29T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:19:42+09:00"
+  },
+  {
+   "machine": "demo-studio",
+   "itemID": 14,
+   "taskNumber": 222,
+   "title": "今のクーポンの種類と併用の実績を集める",
+   "state": "done",
+   "blockerKind": null,
+   "blockerText": "",
+   "blockerTone": null,
+   "dependsOn": [],
+   "deliverableKind": "file",
+   "deliverableRef": "docs/coupon/usage.md",
+   "owner": "",
+   "position": 0,
+   "source": "session",
+   "createdAt": "2026-11-29T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:19:42+09:00"
+  },
+  {
+   "machine": "demo-studio",
+   "itemID": 15,
+   "taskNumber": 222,
+   "title": "併用の上限を決める",
+   "state": "wait",
+   "blockerKind": "approval",
+   "blockerText": "計画書の質問「送料無料クーポンは併用できるか」への回答待ち",
+   "blockerTone": null,
+   "dependsOn": [],
+   "deliverableKind": null,
+   "deliverableRef": "",
+   "owner": "",
+   "position": 1,
+   "source": "session",
+   "createdAt": "2026-11-29T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:19:42+09:00"
+  },
+  {
+   "machine": "demo-studio",
+   "itemID": 17,
+   "taskNumber": 200,
+   "title": "毎朝、各タスクの会話の待ちを見回る",
+   "state": "doing",
+   "blockerKind": null,
+   "blockerText": "",
+   "blockerTone": null,
+   "dependsOn": [],
+   "deliverableKind": null,
+   "deliverableRef": "",
+   "owner": "",
+   "position": 0,
+   "source": "session",
+   "createdAt": "2026-11-29T16:19:42+09:00",
+   "updatedAt": "2026-12-01T17:19:42+09:00"
   }
  ],
  "documents": [
@@ -710,8 +951,22 @@
    "hasSourceFile": true,
    "openComments": 1,
    "draftComments": 0,
-   "createdAt": "2026-10-30T11:15:00+09:00",
-   "updatedAt": "2026-10-30T11:20:00+09:00"
+   "createdAt": "2026-12-01T17:34:42+09:00",
+   "updatedAt": "2026-12-01T17:39:42+09:00"
+  },
+  {
+   "machine": "demo-studio",
+   "docID": 2,
+   "taskNumber": 222,
+   "name": "coupon-rules.md",
+   "format": "markdown",
+   "title": "クーポンの併用ルールの案",
+   "latestRev": 1,
+   "hasSourceFile": true,
+   "openComments": 0,
+   "draftComments": 0,
+   "createdAt": "2026-12-01T17:24:42+09:00",
+   "updatedAt": "2026-12-01T17:24:42+09:00"
   }
  ],
  "asks": [
@@ -740,7 +995,36 @@
     }
    ],
    "answers": null,
-   "createdAt": "2026-10-30T11:20:00+09:00",
+   "createdAt": "2026-12-01T17:39:42+09:00",
+   "answeredAt": null,
+   "deliveredAt": null
+  },
+  {
+   "machine": "demo-studio",
+   "askID": 2,
+   "taskNumber": 222,
+   "docID": 2,
+   "status": "open",
+   "questions": [
+    {
+     "id": "q1",
+     "question": "送料無料クーポンは、ほかのクーポンと併用できるか",
+     "header": "併用",
+     "options": [
+      {
+       "label": "併用できる",
+       "description": "値引きのクーポン 1 枚まで"
+      },
+      {
+       "label": "併用できない",
+       "description": "今の運用と同じ"
+      }
+     ],
+     "multiSelect": false
+    }
+   ],
+   "answers": null,
+   "createdAt": "2026-12-01T17:24:42+09:00",
    "answeredAt": null,
    "deliveredAt": null
   }
@@ -751,10 +1035,10 @@
    {
     "host": "github.com",
     "account": "demo-user",
-    "fetchedAt": "2026-10-30T11:58:00+09:00",
+    "fetchedAt": "2026-12-01T18:17:42+09:00",
     "error": null,
     "rateLimited": false,
-    "nextFetchAt": "2026-10-30T12:03:00+09:00"
+    "nextFetchAt": "2026-12-01T18:22:42+09:00"
    }
   ],
   "pullRequests": [
@@ -770,8 +1054,8 @@
     "author": "demo-user",
     "isDraft": true,
     "headRef": "feature/412",
-    "createdAt": "2026-10-28T10:00:00+09:00",
-    "updatedAt": "2026-10-30T11:30:00+09:00",
+    "createdAt": "2026-11-29T16:19:42+09:00",
+    "updatedAt": "2026-12-01T17:49:42+09:00",
     "reviewDecision": null,
     "checks": "PENDING",
     "additions": 640,
@@ -792,8 +1076,8 @@
     "author": "demo-user",
     "isDraft": true,
     "headRef": "feature/418",
-    "createdAt": "2026-10-28T10:00:00+09:00",
-    "updatedAt": "2026-10-30T11:30:00+09:00",
+    "createdAt": "2026-11-29T16:19:42+09:00",
+    "updatedAt": "2026-12-01T17:49:42+09:00",
     "reviewDecision": null,
     "checks": "SUCCESS",
     "additions": 88,
@@ -814,8 +1098,8 @@
     "author": "demo-user",
     "isDraft": false,
     "headRef": "feature/405",
-    "createdAt": "2026-10-28T10:00:00+09:00",
-    "updatedAt": "2026-10-30T11:30:00+09:00",
+    "createdAt": "2026-11-29T16:19:42+09:00",
+    "updatedAt": "2026-12-01T17:49:42+09:00",
     "reviewDecision": null,
     "checks": "SUCCESS",
     "additions": 46,
@@ -838,8 +1122,8 @@
     "author": "mika",
     "isDraft": false,
     "headRef": "feature/88",
-    "createdAt": "2026-10-28T10:00:00+09:00",
-    "updatedAt": "2026-10-30T11:30:00+09:00",
+    "createdAt": "2026-11-29T16:19:42+09:00",
+    "updatedAt": "2026-12-01T17:49:42+09:00",
     "reviewDecision": null,
     "checks": "FAILURE",
     "additions": 310,
@@ -862,8 +1146,8 @@
     "author": "demo-user",
     "isDraft": false,
     "headRef": "feature/57",
-    "createdAt": "2026-10-28T10:00:00+09:00",
-    "updatedAt": "2026-10-30T11:30:00+09:00",
+    "createdAt": "2026-11-29T16:19:42+09:00",
+    "updatedAt": "2026-12-01T17:49:42+09:00",
     "reviewDecision": "APPROVED",
     "checks": "SUCCESS",
     "additions": 420,
@@ -884,8 +1168,8 @@
     "author": "ken",
     "isDraft": false,
     "headRef": "feature/421",
-    "createdAt": "2026-10-28T10:00:00+09:00",
-    "updatedAt": "2026-10-30T11:30:00+09:00",
+    "createdAt": "2026-11-29T16:19:42+09:00",
+    "updatedAt": "2026-12-01T17:49:42+09:00",
     "reviewDecision": null,
     "checks": "SUCCESS",
     "additions": 24,
@@ -895,6 +1179,50 @@
     "requestedReviewers": [
      "demo-user"
     ]
+   },
+   {
+    "machine": "demo-studio",
+    "host": "github.com",
+    "account": "demo-user",
+    "category": "reviewRequested",
+    "url": "https://github.com/acme/payments-sdk/pull/33",
+    "repository": "acme/payments-sdk",
+    "number": 33,
+    "title": "リトライの間隔を指数にする",
+    "author": "mika",
+    "isDraft": false,
+    "headRef": "feature/33",
+    "createdAt": "2026-11-29T16:19:42+09:00",
+    "updatedAt": "2026-12-01T17:49:42+09:00",
+    "reviewDecision": "APPROVED",
+    "checks": "SUCCESS",
+    "additions": 72,
+    "deletions": 20,
+    "changedFiles": 3,
+    "latestReviews": [],
+    "requestedReviewers": []
+   },
+   {
+    "machine": "demo-studio",
+    "host": "github.com",
+    "account": "demo-user",
+    "category": "reviewRequested",
+    "url": "https://github.com/acme/storefront/pull/425",
+    "repository": "acme/storefront",
+    "number": 425,
+    "title": "配送日の指定を祝日に対応させる",
+    "author": "ken",
+    "isDraft": false,
+    "headRef": "feature/425",
+    "createdAt": "2026-11-29T16:19:42+09:00",
+    "updatedAt": "2026-12-01T17:49:42+09:00",
+    "reviewDecision": "CHANGES_REQUESTED",
+    "checks": "SUCCESS",
+    "additions": 150,
+    "deletions": 41,
+    "changedFiles": 5,
+    "latestReviews": [],
+    "requestedReviewers": []
    }
   ],
   "notices": [
@@ -906,7 +1234,7 @@
     "title": "依存パッケージを上げる",
     "kind": "approved",
     "detail": "ken",
-    "at": "2026-10-30T11:00:00+09:00"
+    "at": "2026-12-01T17:19:42+09:00"
    }
   ]
  },
@@ -914,28 +1242,28 @@
   "claude": {
    "fiveHour": {
     "usedPercent": 38,
-    "resetsAt": "2026-10-30T05:00:00Z",
+    "resetsAt": "2026-12-01T11:19:42Z",
     "windowSeconds": 18000
    },
    "sevenDay": {
     "usedPercent": 46,
-    "resetsAt": "2026-11-02T00:00:00Z",
+    "resetsAt": "2026-12-04T06:19:42Z",
     "windowSeconds": 604800
    },
-   "at": "2026-10-30T02:59:00Z"
+   "at": "2026-12-01T09:18:42Z"
   },
   "codex": {
    "primary": {
     "usedPercent": 12,
-    "resetsAt": "2026-10-30T06:10:00Z",
+    "resetsAt": "2026-12-01T12:29:42Z",
     "windowSeconds": 18000
    },
    "secondary": {
     "usedPercent": 28,
-    "resetsAt": "2026-11-03T09:00:00Z",
+    "resetsAt": "2026-12-05T15:19:42Z",
     "windowSeconds": 604800
    },
-   "fetchedAt": "2026-10-30T02:55:00Z"
+   "fetchedAt": "2026-12-01T09:14:42Z"
   },
   "contexts": []
  },
@@ -956,18 +1284,18 @@
    ],
    "prompt": "自分宛てのレビュー依頼と自分の PR の CI を見て、今日やることを 3 行で残して",
    "overlap": "skip",
-   "nextAt": "2026-10-31T09:00:00+09:00",
+   "nextAt": "2026-12-02T15:19:42+09:00",
    "lastRun": {
     "id": 21,
     "scheduleID": 1,
-    "scheduledAt": "2026-10-30T09:00:00+09:00",
+    "scheduledAt": "2026-12-01T15:19:42+09:00",
     "trigger": "schedule",
     "requestID": "sched-1-21",
     "stage": "done",
-    "createdAt": "2026-10-30T09:00:00+09:00"
+    "createdAt": "2026-12-01T15:19:42+09:00"
    },
-   "createdAt": "2026-10-01T10:00:00+09:00",
-   "updatedAt": "2026-10-01T10:00:00+09:00"
+   "createdAt": "2026-11-02T16:19:42+09:00",
+   "updatedAt": "2026-11-02T16:19:42+09:00"
   },
   {
    "scheduleID": 2,
@@ -983,9 +1311,30 @@
    "prompt": "依存パッケージの更新を調べ、patch と minor を上げる PR を作って",
    "taskNumber": 302,
    "overlap": "skip",
-   "nextAt": "2026-11-02T10:00:00+09:00",
-   "createdAt": "2026-10-01T10:00:00+09:00",
-   "updatedAt": "2026-10-01T10:00:00+09:00"
+   "nextAt": "2026-12-04T16:19:42+09:00",
+   "createdAt": "2026-11-02T16:19:42+09:00",
+   "updatedAt": "2026-11-02T16:19:42+09:00"
+  },
+  {
+   "scheduleID": 3,
+   "machine": "demo-studio",
+   "name": "問い合わせの見回り",
+   "enabled": true,
+   "rule": {
+    "cron": "0 9-18 * * 1-5"
+   },
+   "cwd": "/Users/demo/dev/storefront",
+   "kind": "claude",
+   "agentArgs": [
+    "--model",
+    "sonnet"
+   ],
+   "prompt": "サポートのチャンネルの新しい問い合わせを読み、答えられるものは下書きを作り、不具合はタスクにして",
+   "taskNumber": 199,
+   "overlap": "skip",
+   "nextAt": "2026-12-01T18:19:42+09:00",
+   "createdAt": "2026-11-02T16:19:42+09:00",
+   "updatedAt": "2026-11-02T16:19:42+09:00"
   }
  ],
  "conversations": [
@@ -1007,8 +1356,8 @@
    "backgroundTasks": 0,
    "backgroundTasksKnown": true,
    "contextPercent": 41,
-   "createdAt": "2026-10-30T09:30:00+09:00",
-   "updatedAt": "2026-10-30T11:40:00+09:00",
+   "createdAt": "2026-12-01T15:49:42+09:00",
+   "updatedAt": "2026-12-01T17:59:42+09:00",
    "diff": {
     "isRepo": true,
     "branch": "feature/412-payments",
@@ -1029,12 +1378,12 @@
     },
     "contextTokens": 246000,
     "contextWindow": 600000,
-    "at": "2026-10-30T02:40:00Z"
+    "at": "2026-12-01T08:59:42Z"
    },
-   "turnStartedAt": "2026-10-30T11:39:00+09:00",
+   "turnStartedAt": "2026-12-01T17:58:42+09:00",
    "lastReply": {
     "text": "戻り先の画面を足し、テストが 24 件通りました。決済の結果は戻り先の URL の値を信じず、サーバーから決済 API に問い合わせて決めます。",
-    "at": "2026-10-30T11:37:00+09:00"
+    "at": "2026-12-01T17:56:42+09:00"
    }
   },
   {
@@ -1059,7 +1408,7 @@
      "toolUseID": "toolu_p1",
      "waiting": {
       "id": "toolu_p1",
-      "since": "2026-10-30T02:35:00Z",
+      "since": "2026-12-01T08:54:42Z",
       "permission": {
        "tool": "Bash",
        "summary": "pnpm run bench:search",
@@ -1071,8 +1420,8 @@
    "backgroundTasks": 0,
    "backgroundTasksKnown": true,
    "contextPercent": 27,
-   "createdAt": "2026-10-30T09:30:00+09:00",
-   "updatedAt": "2026-10-30T11:35:00+09:00",
+   "createdAt": "2026-12-01T15:49:42+09:00",
+   "updatedAt": "2026-12-01T17:54:42+09:00",
    "diff": {
     "isRepo": true,
     "branch": "feature/418-search",
@@ -1082,7 +1431,7 @@
    },
    "lastReply": {
     "text": "遅いのは商品名の部分一致で、全件を読んでいました。全文検索の index を足し、前後でベンチマークを比べます。",
-    "at": "2026-10-30T11:34:00+09:00"
+    "at": "2026-12-01T17:53:42+09:00"
    }
   },
   {
@@ -1107,7 +1456,7 @@
      "toolUseID": "toolu_q1",
      "waiting": {
       "id": "toolu_q1",
-      "since": "2026-10-30T02:20:00Z",
+      "since": "2026-12-01T08:39:42Z",
       "questions": [
        {
         "id": "q0",
@@ -1132,11 +1481,11 @@
    "backgroundTasks": 0,
    "backgroundTasksKnown": true,
    "contextPercent": 18,
-   "createdAt": "2026-10-30T09:30:00+09:00",
-   "updatedAt": "2026-10-30T11:20:00+09:00",
+   "createdAt": "2026-12-01T15:49:42+09:00",
+   "updatedAt": "2026-12-01T17:39:42+09:00",
    "lastReply": {
     "text": "計画書の下書きを #216 に載せました。ランクを決める期間だけは方針が分かれるので、先に決めてください。",
-    "at": "2026-10-30T11:20:00+09:00"
+    "at": "2026-12-01T17:39:42+09:00"
    }
   },
   {
@@ -1161,7 +1510,7 @@
      "toolUseID": "toolu_pl1",
      "waiting": {
       "id": "toolu_pl1",
-      "since": "2026-10-30T02:45:00Z"
+      "since": "2026-12-01T09:04:42Z"
      },
      "plan": "1. 注文履歴の画面に［CSV を書き出す］を追加する\n2. 期間の指定は今の絞り込みをそのまま使う\n3. 列は注文番号・日付・金額・状態\n4. 1 万件を超えたら分けて書き出す\n5. 文字コードは UTF-8（BOM 付き）\n6. テストを足す"
     }
@@ -1169,8 +1518,8 @@
    "backgroundTasks": 0,
    "backgroundTasksKnown": true,
    "contextPercent": 9,
-   "createdAt": "2026-10-30T09:30:00+09:00",
-   "updatedAt": "2026-10-30T11:45:00+09:00"
+   "createdAt": "2026-12-01T15:49:42+09:00",
+   "updatedAt": "2026-12-01T18:04:42+09:00"
   },
   {
    "id": "d-review",
@@ -1190,11 +1539,11 @@
    "backgroundTasks": 0,
    "backgroundTasksKnown": true,
    "contextPercent": 22,
-   "createdAt": "2026-10-30T09:30:00+09:00",
-   "updatedAt": "2026-10-30T10:10:00+09:00",
+   "createdAt": "2026-12-01T15:49:42+09:00",
+   "updatedAt": "2026-12-01T16:29:42+09:00",
    "lastReply": {
     "text": "レビューを書きました。CI の失敗は、カーソルの値を URL に載せるときに base64 の + が崩れているためです。修正の案をコメントに付けています。",
-    "at": "2026-10-30T10:10:00+09:00"
+    "at": "2026-12-01T16:29:42+09:00"
    }
   },
   {
@@ -1215,9 +1564,9 @@
    "backgroundTasks": 0,
    "backgroundTasksKnown": true,
    "contextPercent": 35,
-   "createdAt": "2026-10-30T09:30:00+09:00",
-   "updatedAt": "2026-10-30T11:10:00+09:00",
-   "turnStartedAt": "2026-10-30T11:09:00+09:00"
+   "createdAt": "2026-12-01T15:49:42+09:00",
+   "updatedAt": "2026-12-01T17:29:42+09:00",
+   "turnStartedAt": "2026-12-01T17:28:42+09:00"
   },
   {
    "id": "d-orch",
@@ -1237,12 +1586,96 @@
    "backgroundTasks": 0,
    "backgroundTasksKnown": true,
    "contextPercent": 12,
-   "createdAt": "2026-10-30T09:30:00+09:00",
-   "updatedAt": "2026-10-30T09:05:00+09:00",
+   "createdAt": "2026-12-01T15:49:42+09:00",
+   "updatedAt": "2026-12-01T15:24:42+09:00",
    "purpose": "orchestrator",
    "lastReply": {
-    "text": "応答を待っているのは 2 件です。#215 はベンチマークの実行の許可、#216 は計画書の質問への回答です。",
-    "at": "2026-10-30T09:05:00+09:00"
+    "text": "#223 を起票し、会話を起動しました。添付の上限は 10 MB で計画を立てるよう伝えています。",
+    "at": "2026-12-01T18:11:42+09:00"
+   }
+  },
+  {
+   "id": "d-lead",
+   "machine": "demo-studio",
+   "taskNumber": 200,
+   "engine": "claude",
+   "agentSessionID": "agent-d-lead",
+   "cwd": "/Users/demo/dev/storefront",
+   "model": "claude-opus-5-5[1m]",
+   "effort": "high",
+   "permissionMode": "acceptEdits",
+   "title": "ストアフロント lead",
+   "customTitle": "ストアフロント lead",
+   "runner": "host",
+   "phase": "idle",
+   "pending": [],
+   "backgroundTasks": 0,
+   "backgroundTasksKnown": true,
+   "contextPercent": 52,
+   "createdAt": "2026-12-01T15:49:42+09:00",
+   "updatedAt": "2026-12-01T18:00:42+09:00",
+   "lastReply": {
+    "text": "#214 の会話から決済の戻り先ができたと届いたので、E2E の書き換えを委譲先の会話に渡しました。#216 と #222 は回答待ちです。",
+    "at": "2026-12-01T18:00:42+09:00"
+   }
+  },
+  {
+   "id": "d-e2e",
+   "machine": "demo-studio",
+   "taskNumber": 214,
+   "engine": "codex",
+   "agentSessionID": "agent-d-e2e",
+   "cwd": "/Users/demo/dev/storefront",
+   "model": "gpt-5.5-codex",
+   "effort": "medium",
+   "permissionMode": "default",
+   "title": "E2E を新しい API に向ける",
+   "customTitle": "E2E を新しい API に向ける",
+   "runner": "host",
+   "phase": "running",
+   "pending": [],
+   "backgroundTasks": 0,
+   "backgroundTasksKnown": true,
+   "contextPercent": 21,
+   "createdAt": "2026-12-01T15:49:42+09:00",
+   "updatedAt": "2026-12-01T18:03:42+09:00",
+   "diff": {
+    "isRepo": true,
+    "branch": "feature/412-payments-e2e",
+    "files": 3,
+    "insertions": 96,
+    "deletions": 40
+   },
+   "parentConversationID": "d-checkout",
+   "turnStartedAt": "2026-12-01T18:01:42+09:00",
+   "lastReply": {
+    "text": "購入と 3D セキュアのシナリオを書き換えました。残りは失敗のシナリオです。",
+    "at": "2026-12-01T18:03:42+09:00"
+   }
+  },
+  {
+   "id": "d-coupon",
+   "machine": "demo-studio",
+   "taskNumber": 222,
+   "engine": "claude",
+   "agentSessionID": "agent-d-coupon",
+   "cwd": "/Users/demo/dev/storefront",
+   "model": "claude-opus-5-5[1m]",
+   "effort": "high",
+   "permissionMode": "acceptEdits",
+   "title": "クーポンの併用ルール",
+   "customTitle": "クーポンの併用ルール",
+   "runner": "host",
+   "phase": "idle",
+   "pending": [],
+   "backgroundTasks": 0,
+   "backgroundTasksKnown": true,
+   "contextPercent": 15,
+   "createdAt": "2026-12-01T15:49:42+09:00",
+   "updatedAt": "2026-12-01T17:24:42+09:00",
+   "lastReply": {
+    "text": "併用の実績をまとめ、計画書を #222 に載せました。送料無料クーポンの扱いだけ決めてください。",
+    "at": "2026-12-01T17:24:42+09:00"
    }
   }
  ],
@@ -1255,7 +1688,7 @@
      "kind": "text",
      "text": "#214 の続き。3D セキュアから戻ってきたときの処理を作って",
      "isError": false,
-     "at": "2026-10-30T11:30:00+09:00"
+     "at": "2026-12-01T17:49:42+09:00"
     },
     {
      "id": "a1#0",
@@ -1263,7 +1696,7 @@
      "kind": "text",
      "text": "戻り先の画面と、決済の結果を確かめる API の呼び出しを作ります。まず今の画面の作りを読みます。",
      "isError": false,
-     "at": "2026-10-30T11:30:00+09:00"
+     "at": "2026-12-01T17:49:42+09:00"
     },
     {
      "id": "a1#1",
@@ -1271,7 +1704,7 @@
      "kind": "toolUse",
      "text": "app/checkout/confirm/page.tsx",
      "isError": false,
-     "at": "2026-10-30T11:30:00+09:00",
+     "at": "2026-12-01T17:49:42+09:00",
      "toolName": "Read",
      "toolID": "t1"
     },
@@ -1281,7 +1714,7 @@
      "kind": "toolResult",
      "text": "142 行を読みました",
      "isError": false,
-     "at": "2026-10-30T11:31:00+09:00",
+     "at": "2026-12-01T17:50:42+09:00",
      "toolID": "t1"
     },
     {
@@ -1290,7 +1723,7 @@
      "kind": "toolUse",
      "text": "app/checkout/return/page.tsx",
      "isError": false,
-     "at": "2026-10-30T11:33:00+09:00",
+     "at": "2026-12-01T17:52:42+09:00",
      "toolName": "Write",
      "toolID": "t2"
     },
@@ -1300,7 +1733,7 @@
      "kind": "toolResult",
      "text": "書き込みました",
      "isError": false,
-     "at": "2026-10-30T11:33:00+09:00",
+     "at": "2026-12-01T17:52:42+09:00",
      "toolID": "t2"
     },
     {
@@ -1309,7 +1742,7 @@
      "kind": "toolUse",
      "text": "pnpm test checkout",
      "isError": false,
-     "at": "2026-10-30T11:35:00+09:00",
+     "at": "2026-12-01T17:54:42+09:00",
      "toolName": "Bash",
      "toolID": "t3"
     },
@@ -1319,7 +1752,7 @@
      "kind": "toolResult",
      "text": "Tests  24 passed (24)\nDuration  3.81s",
      "isError": false,
-     "at": "2026-10-30T11:36:00+09:00",
+     "at": "2026-12-01T17:55:42+09:00",
      "toolID": "t3"
     },
     {
@@ -1328,7 +1761,7 @@
      "kind": "text",
      "text": "戻り先の画面を足し、テストが 24 件通りました。\n\n- 決済の結果は戻り先の URL の値を信じず、サーバーから決済 API に問い合わせて決める\n- 認証に失敗したときは、カートを残したまま決済画面に戻す\n\n```ts\nconst result = await payments.retrieve(session.paymentId)\nif (result.status !== \"succeeded\") redirect(\"/checkout?error=auth\")\n```",
      "isError": false,
-     "at": "2026-10-30T11:37:00+09:00"
+     "at": "2026-12-01T17:56:42+09:00"
     },
     {
      "id": "u5",
@@ -1336,7 +1769,7 @@
      "kind": "text",
      "text": "いいね。E2E も新しい API に向けて",
      "isError": false,
-     "at": "2026-10-30T11:39:00+09:00"
+     "at": "2026-12-01T17:58:42+09:00"
     }
    ],
    "events": [
@@ -1388,7 +1821,7 @@
      "kind": "text",
      "text": "検索が遅い原因を調べて、直せるなら直して",
      "isError": false,
-     "at": "2026-10-30T11:00:00+09:00"
+     "at": "2026-12-01T17:19:42+09:00"
     },
     {
      "id": "a1#0",
@@ -1396,7 +1829,7 @@
      "kind": "text",
      "text": "遅いのは商品名の部分一致で、全件を読んでいました。全文検索の index を足し、前後でベンチマークを比べます。",
      "isError": false,
-     "at": "2026-10-30T11:34:00+09:00"
+     "at": "2026-12-01T17:53:42+09:00"
     }
    ]
   },
@@ -1408,7 +1841,7 @@
      "kind": "text",
      "text": "会員ランクの計画書を作って。決めることがあれば聞いて",
      "isError": false,
-     "at": "2026-10-30T11:10:00+09:00"
+     "at": "2026-12-01T17:29:42+09:00"
     },
     {
      "id": "a1#0",
@@ -1416,7 +1849,7 @@
      "kind": "text",
      "text": "計画書の下書きを #216 に載せました。ランクを決める期間だけは方針が分かれるので、先に決めてください。",
      "isError": false,
-     "at": "2026-10-30T11:20:00+09:00"
+     "at": "2026-12-01T17:39:42+09:00"
     }
    ]
   },
@@ -1428,7 +1861,7 @@
      "kind": "text",
      "text": "inventory#88 をレビューして",
      "isError": false,
-     "at": "2026-10-30T10:00:00+09:00"
+     "at": "2026-12-01T16:19:42+09:00"
     },
     {
      "id": "a1#0",
@@ -1436,7 +1869,7 @@
      "kind": "text",
      "text": "レビューを書きました。CI の失敗は、カーソルの値を URL に載せるときに base64 の `+` が崩れているためです。修正の案をコメントに付けています。",
      "isError": false,
-     "at": "2026-10-30T10:10:00+09:00"
+     "at": "2026-12-01T16:29:42+09:00"
     }
    ]
   },
@@ -1448,7 +1881,7 @@
      "kind": "text",
      "text": "major を上げるときに壊れるところを洗い出して",
      "isError": false,
-     "at": "2026-10-30T11:00:00+09:00"
+     "at": "2026-12-01T17:19:42+09:00"
     },
     {
      "id": "a1#0",
@@ -1456,7 +1889,7 @@
      "kind": "text",
      "text": "変更履歴を読み、使っている API の変わったところを一覧にしています。",
      "isError": false,
-     "at": "2026-10-30T11:10:00+09:00"
+     "at": "2026-12-01T17:29:42+09:00"
     }
    ]
   },
@@ -1468,15 +1901,167 @@
      "kind": "text",
      "text": "今朝の様子を教えて",
      "isError": false,
-     "at": "2026-10-30T09:00:00+09:00"
+     "at": "2026-12-01T15:19:42+09:00"
     },
     {
      "id": "a1#0",
      "role": "assistant",
      "kind": "text",
-     "text": "応答を待っているのは 2 件です。#215 はベンチマークの実行の許可、#216 は計画書の質問への回答です。inventory#88 は CI が落ちています。",
+     "text": "2 台の Mac で動いている会話は 9 本です。あなたの判断を待っているのは 4 件です。\n\n- #215 ベンチマークの実行の許可\n- #216 計画書の質問（ランクを決める期間）\n- #217 計画の承認\n- #222 計画書の質問（送料無料クーポンの併用）\n\nレビュー依頼は 4 件で、inventory#88 は CI が落ちています。storefront#425 は ken さんが修正中です。",
      "isError": false,
-     "at": "2026-10-30T09:05:00+09:00"
+     "at": "2026-12-01T15:24:42+09:00"
+    },
+    {
+     "id": "u2",
+     "role": "user",
+     "kind": "text",
+     "text": "サポートのチャンネルに来ていた、問い合わせフォームに画像を付けたいという話をタスクにして着手しておいて",
+     "isError": false,
+     "at": "2026-12-01T18:07:42+09:00"
+    },
+    {
+     "id": "a2#0",
+     "role": "assistant",
+     "kind": "toolUse",
+     "text": "task_create: 問い合わせフォームで画像を添付できるようにする",
+     "isError": false,
+     "at": "2026-12-01T18:08:42+09:00",
+     "toolName": "mcp__taskboard__task_create",
+     "toolID": "o1"
+    },
+    {
+     "id": "u3#0",
+     "role": "user",
+     "kind": "toolResult",
+     "text": "#223 を作りました（ストアフロント・未着手）",
+     "isError": false,
+     "at": "2026-12-01T18:08:42+09:00",
+     "toolID": "o1"
+    },
+    {
+     "id": "a3#0",
+     "role": "assistant",
+     "kind": "toolUse",
+     "text": "session_start: #223",
+     "isError": false,
+     "at": "2026-12-01T18:09:42+09:00",
+     "toolName": "mcp__taskboard__session_start",
+     "toolID": "o2"
+    },
+    {
+     "id": "u4#0",
+     "role": "user",
+     "kind": "toolResult",
+     "text": "会話を起動しました",
+     "isError": false,
+     "at": "2026-12-01T18:10:42+09:00",
+     "toolID": "o2"
+    },
+    {
+     "id": "a4#0",
+     "role": "assistant",
+     "kind": "text",
+     "text": "#223 を起票し、会話を起動しました。添付の上限は 10 MB で計画を立てるよう伝えています。計画ができたら #223 に載ります。",
+     "isError": false,
+     "at": "2026-12-01T18:11:42+09:00"
+    }
+   ]
+  },
+  "d-lead": {
+   "messages": [
+    {
+     "id": "u1",
+     "role": "user",
+     "kind": "text",
+     "text": "ストアフロントのタスクを見ておいて。決めることはまとめて聞いて",
+     "isError": false,
+     "at": "2026-12-01T15:49:42+09:00"
+    },
+    {
+     "id": "a1#0",
+     "role": "assistant",
+     "kind": "toolUse",
+     "text": "session_list: ストアフロント",
+     "isError": false,
+     "at": "2026-12-01T17:59:42+09:00",
+     "toolName": "mcp__taskboard__session_list",
+     "toolID": "l1"
+    },
+    {
+     "id": "u2#0",
+     "role": "user",
+     "kind": "toolResult",
+     "text": "会話 7 本（実行中 2・入力待ち 3・待機 2）",
+     "isError": false,
+     "at": "2026-12-01T17:59:42+09:00",
+     "toolID": "l1"
+    },
+    {
+     "id": "a2#0",
+     "role": "assistant",
+     "kind": "toolUse",
+     "text": "session_start: #214 E2E を新しい API に向ける（codex）",
+     "isError": false,
+     "at": "2026-12-01T18:00:42+09:00",
+     "toolName": "mcp__taskboard__session_start",
+     "toolID": "l2"
+    },
+    {
+     "id": "u3#0",
+     "role": "user",
+     "kind": "toolResult",
+     "text": "委譲先の会話を起動しました",
+     "isError": false,
+     "at": "2026-12-01T18:00:42+09:00",
+     "toolID": "l2"
+    },
+    {
+     "id": "a3#0",
+     "role": "assistant",
+     "kind": "text",
+     "text": "#214 の会話から決済の戻り先ができたと届いたので、E2E の書き換えを委譲先の会話に渡しました。#216 と #222 は回答待ちです。",
+     "isError": false,
+     "at": "2026-12-01T18:00:42+09:00"
+    }
+   ]
+  },
+  "d-e2e": {
+   "messages": [
+    {
+     "id": "u1",
+     "role": "user",
+     "kind": "text",
+     "text": "lead からの依頼: E2E の購入・3D セキュア・失敗の 3 本を、新しい決済 API のテスト用のカードで通るように書き換えて",
+     "isError": false,
+     "at": "2026-12-01T18:01:42+09:00"
+    },
+    {
+     "id": "a1#0",
+     "role": "assistant",
+     "kind": "text",
+     "text": "購入と 3D セキュアのシナリオを書き換えました。残りは失敗のシナリオです。",
+     "isError": false,
+     "at": "2026-12-01T18:03:42+09:00"
+    }
+   ]
+  },
+  "d-coupon": {
+   "messages": [
+    {
+     "id": "u1",
+     "role": "user",
+     "kind": "text",
+     "text": "Slack のスレッドの議論を元に、クーポンの併用ルールの案を作って",
+     "isError": false,
+     "at": "2026-12-01T16:59:42+09:00"
+    },
+    {
+     "id": "a1#0",
+     "role": "assistant",
+     "kind": "text",
+     "text": "併用の実績をまとめ、計画書を #222 に載せました。送料無料クーポンの扱いだけ決めてください。",
+     "isError": false,
+     "at": "2026-12-01T17:24:42+09:00"
     }
    ]
   }

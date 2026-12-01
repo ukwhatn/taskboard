@@ -1,40 +1,39 @@
 #!/bin/bash
 # README の画面（docs/images）を、架空のデータの fixtures（scripts/fixtures/make-demo.py）で撮り直す。
-# Mac はアプリの中で描く /screenshot で撮る（screencapture は画面収録の許可が要る）。/screenshot はサイドバーの material を描かないので、
-# サイドバーが出ていて無地の帯になったときはその幅を切り落とす。iPhone はシミュレータで撮る。
+# Mac は実際の窓を screencapture で撮る（サイドバーも写る。ターミナルに画面収録の許可が要る）。iPhone はシミュレータで撮る。
+# アプリは「N日更新なし」などを実際の時刻から数えるので、撮る前に `python3 scripts/fixtures/make-demo.py --now` で作り直し、Mac アプリをビルドし直す。
 #
-#   scripts/ui/demo-shots.sh            先に scripts/build-mac.sh と iOS シミュレータのビルド（scripts/sync-strings.sh と同じ置き場）を済ませておく
-#   SIMULATOR（既定 iPhone 18 Pro の名前）、WIDTH（既定 1760）、HEIGHT（既定 1000）
+#   scripts/ui/demo-shots.sh            先に Mac アプリ（DerivedDataOpt）と iOS シミュレータのビルド（scripts/sync-strings.sh と同じ置き場）を済ませておく
+#   SIMULATOR（既定 iPhone 18 Pro の名前）、WIDTH（既定 1760）、HEIGHT（既定 1100）、MAC_ONLY=1 で iPhone を撮らない
 set -uo pipefail
 export SCENARIO=demo+demo-laptop PORT=${PORT:-5793}
 source "$(dirname "$0")/lib.sh"
 images="$root/docs/images"
 
 ui_launch >/dev/null 2>&1
-ui_frame "${WIDTH:-1760}" "${HEIGHT:-1000}"
-mac_shot() { # 名前 URL 外観
+ui_frame "${WIDTH:-1760}" "${HEIGHT:-1100}"
+# サイドバーは状態ごとに並べ、lead と進行中の 1 件をピン留めする
+ui_post /sidebar/arrangement '{"grouping": "state", "order": "recent"}' >/dev/null
+for number in 200 214; do ui_post /sidebar/pin "{\"number\": $number, \"machine\": \"demo-studio\", \"pinned\": true}" >/dev/null; done
+mac_shot() { # 名前 URL 外観 [右の欄]
     ui_post /appearance "{\"scheme\": \"$3\"}" >/dev/null
     ui_post /navigate "{\"url\": \"$2\"}" >/dev/null
+    sleep 1
+    [ -n "${4:-}" ] && ui_post /side-pane "{\"tab\": \"$4\"}" >/dev/null
     sleep 1.5
-    ui_post /screenshot >"$out/demo-raw.png"
-    python3 - "$out/demo-raw.png" "$images/$1-$3.png" <<'EOF'
-import sys
-from PIL import Image, ImageStat
-src, dst = sys.argv[1:]
-im = Image.open(src).convert("RGB")
-cut = 966  # サイドバーの幅（2 倍の画素）
-band = im.crop((0, im.height // 4, cut - 20, im.height * 3 // 4))
-(im.crop((cut, 0, im.width, im.height)) if max(ImageStat.Stat(band).stddev) < 3 else im).save(dst)
-EOF
+    ui_post /window/order '{"back": true}' >/dev/null
+    ui_capture "$out/demo-raw.png"
+    sips -Z 2400 "$out/demo-raw.png" --out "$images/$1-$3.png" >/dev/null
     echo "$images/$1-$3.png"
 }
-# 全体のボードはタスクを開く前に撮る（開いたタスクの選択の枠がボードに残る）
-for scheme in light dark; do mac_shot board taskboard://boards "$scheme"; done
 for scheme in light dark; do
-    mac_shot task taskboard://task/demo-studio/214 "$scheme"
-    mac_shot ask taskboard://conversation/demo-studio/d-rank "$scheme"
+    mac_shot board taskboard://boards "$scheme"
+    mac_shot task taskboard://task/demo-studio/214 "$scheme" work
+    mac_shot orchestrator taskboard://conversation/demo-studio/d-orch "$scheme"
+    mac_shot ask taskboard://conversation/demo-studio/d-rank "$scheme" docs
 done
 kill "$pid" 2>/dev/null
+[ -n "${MAC_ONLY:-}" ] && exit 0
 
 sim=$(xcrun simctl list devices available | sed -nE "s/^ *${SIMULATOR:-iPhone 18 Pro} \(([0-9A-F-]+)\).*/\1/p" | head -1)
 ios_app="$root/.build/DerivedData-iOS/Build/Products/Debug-iphonesimulator/Taskboard.app"
