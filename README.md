@@ -22,7 +22,7 @@ In taskboard, one task is one card. The card shows the current state: whether th
 - Cards from every Mac sit in per-project columns on one screen. A card moves to the review column when its pull request is ready for review, and to the deploy column when it is merged.
 - Launch Claude Code or Codex from a card and read and write the conversation as a chat. You can attach images, or open the session's terminal as it is.
 - AskUserQuestion and permission prompts appear as cards in the conversation, and you answer them with buttons. Notifications reach your iPhone and iPad too.
-- Through MCP, agents post work-item progress and the reason they are blocked, publish plans, and request reviews on the task.
+- Through MCP, agents post work-item progress and the reason they are blocked, publish plans, and request reviews on the task. Documents can be Markdown with diagrams and tables, or HTML, and you answer questions and approve draft messages right inside them.
 - The CI and review state of linked pull requests, and the remaining Claude Code and Codex usage, show next to the tasks.
 - Routine jobs start on a cron schedule, and an orchestrator session that is not tied to any task takes whatever you hand it.
 
@@ -41,6 +41,21 @@ The full list is in [docs/features.md](docs/features.md) (Japanese).
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ask-dark.png">
   <img src="docs/images/ask-light.png" alt="Answering an agent's question by picking an option">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/doc-plan-dark.png">
+  <img src="docs/images/doc-plan-light.png" alt="A plan document with a diagram and questions to answer in place">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/doc-draft-dark.png">
+  <img src="docs/images/doc-draft-light.png" alt="A draft message to approve and a before-and-after change inside the document">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/doc-html-dark.png">
+  <img src="docs/images/doc-html-light.png" alt="An HTML report with metric cards, a bar chart and a table">
 </picture>
 
 <p>

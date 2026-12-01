@@ -4,6 +4,7 @@
 # アプリは「N日更新なし」などを実際の時刻から数えるので、撮る前に `python3 scripts/fixtures/make-demo.py --now` で作り直し、Mac アプリをビルドし直す。
 #
 #   scripts/ui/demo-shots.sh            先に Mac アプリ（DerivedDataOpt）と iOS シミュレータのビルド（scripts/sync-strings.sh と同じ置き場）を済ませておく
+# 文書の画面（doc-*.png）は fixtures で本文を出せないので、scripts/ui/demo-doc-shots.sh が一時の daemon で撮る。
 #   SIMULATOR（既定 iPhone 18 Pro の名前）、WIDTH（既定 1760）、HEIGHT（既定 1100）、MAC_ONLY=1 で iPhone を撮らない
 set -uo pipefail
 export SCENARIO=demo+demo-laptop PORT=${PORT:-5793}

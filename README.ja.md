@@ -26,7 +26,7 @@ taskboard では 1 つのタスクが 1 枚のカードになり、カードの�
 - **全部の Mac を 1 枚のボードに**：案件ごとの列にカードを並べ、マシンをまたいで 1 画面に出す。PR を出したら「レビュー中」へ、マージしたら「デプロイ中」へとカードが進む
 - **カードから起動して、会話で続ける**：Claude Code か Codex をカードから起こし、会話をチャットの形で読み書きする。画像を添えて送れ、端末の画面をそのまま開くこともできる
 - **質問と承認にボタンで答える**：AskUserQuestion と権限の確認は、会話の中のカードで答える。iPhone と iPad にも通知が届く
-- **エージェントが自分で報告する**：作業項目の進みと待ちの理由、計画書、レビューの依頼を、エージェントが MCP でタスクに載せる
+- **エージェントが自分で報告する**：作業項目の進みと待ちの理由、計画書、レビューの依頼を、エージェントが MCP でタスクに載せる。文書は markdown（図・表）でも HTML でもよく、本文の中で質問に答え、送る文面を承認できる
 - **PR と利用枠を一緒に見る**：結んだ PR の CI とレビュー、Claude Code と Codex の利用枠の残りを同じ画面に出す
 - **定期起動とオーケストレーター**：cron で決まった仕事を起こし、タスクに結ばない窓口のセッションに何でも頼める
 
@@ -45,6 +45,21 @@ taskboard では 1 つのタスクが 1 枚のカードになり、カードの�
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ask-dark.png">
   <img src="docs/images/ask-light.png" alt="エージェントの質問に選択肢で答える画面">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/doc-plan-dark.png">
+  <img src="docs/images/doc-plan-light.png" alt="図と、その場で答える質問を載せた計画書">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/doc-draft-dark.png">
+  <img src="docs/images/doc-draft-light.png" alt="文書の中の承認待ちの送る文面と、前の版からの変更">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/doc-html-dark.png">
+  <img src="docs/images/doc-html-light.png" alt="数値のカード・棒グラフ・表を載せた HTML の報告">
 </picture>
 
 <p>

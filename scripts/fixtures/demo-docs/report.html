@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+:root{color-scheme:light dark}
+body{font-family:-apple-system,sans-serif;margin:24px;color:CanvasText}
+h1{font-size:22px;margin:0 0 4px} .sub{color:#888;font-size:13px;margin-bottom:20px}
+.cards{display:flex;gap:12px;margin-bottom:24px}.card{flex:1;border:1px solid rgba(127,127,127,.25);border-radius:10px;padding:14px}
+.card .v{font-size:26px;font-weight:600}.card .l{font-size:12px;color:#888}.good{color:#2e9d5b}@media (prefers-color-scheme:dark){.good{color:#5fcf8a}}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid rgba(127,127,127,.2);padding:6px 8px;text-align:left}td.n{text-align:right;font-variant-numeric:tabular-nums}
+</style></head><body>
+<h1>商品検索の速さ：全文検索の index を加えた前後</h1>
+<div class="sub">ステージング・10 万商品・同じ 500 クエリを 3 回ずつ</div>
+<div class="cards">
+<div class="card"><div class="l">p50</div><div class="v">38 ms</div><div class="good">412 ms → 38 ms</div></div>
+<div class="card"><div class="l">p95</div><div class="v">121 ms</div><div class="good">1,860 ms → 121 ms</div></div>
+<div class="card"><div class="l">DB の CPU</div><div class="v">18%</div><div class="good">71% → 18%</div></div>
+</div>
+<svg viewBox="0 0 640 220" width="100%" role="img" aria-label="クエリの種類ごとの p95">
+<g font-size="12" fill="#888">
+<text x="0" y="40">商品名の部分一致</text><text x="0" y="90">カテゴリ＋価格</text><text x="0" y="140">ブランド名</text><text x="0" y="190">型番</text></g>
+<g>
+<rect x="140" y="26" width="460" height="10" fill="#c8c8c8"/><rect x="140" y="40" width="30" height="10" fill="#3b82f6"/>
+<rect x="140" y="76" width="210" height="10" fill="#c8c8c8"/><rect x="140" y="90" width="40" height="10" fill="#3b82f6"/>
+<rect x="140" y="126" width="150" height="10" fill="#c8c8c8"/><rect x="140" y="140" width="24" height="10" fill="#3b82f6"/>
+<rect x="140" y="176" width="60" height="10" fill="#c8c8c8"/><rect x="140" y="190" width="18" height="10" fill="#3b82f6"/></g>
+<g font-size="11" fill="#888"><rect x="470" y="205" width="10" height="8" fill="#c8c8c8"/><text x="485" y="213">前</text><rect x="520" y="205" width="10" height="8" fill="#3b82f6"/><text x="535" y="213">後</text></g>
+</svg>
+<h2 style="font-size:16px;margin-top:20px">遅かったクエリ（前）</h2>
+<table><tr><th>クエリ</th><th>前</th><th>後</th><th>原因</th></tr>
+<tr><td>「ワイヤレス イヤホン」</td><td class="n">2,310 ms</td><td class="n">44 ms</td><td>商品名の LIKE '%…%' で全件を読んでいた</td></tr>
+<tr><td>「冬 コート メンズ」</td><td class="n">1,940 ms</td><td class="n">52 ms</td><td>同上</td></tr>
+<tr><td>「SK-200」</td><td class="n">310 ms</td><td class="n">9 ms</td><td>型番の索引が無かった</td></tr></table>
+</body></html>
