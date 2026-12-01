@@ -121,6 +121,9 @@ struct BoardCommands: Commands {
             // Codex Desktop の「Next chat needing attention」と同じキー
             Button("次の入力待ちへ移動") { model.openNextAttention() }
                 .keyboardShortcut("a", modifiers: [.option, .command])
+            Button("最近見た会話…") { model.paletteOpen = true }
+            Button("直前の会話へ移動") { model.openPreviousConversation(from: .key) }
+                .keyboardShortcut("[", modifiers: .command)
             Divider()
             // 案件はサイドバーの順に 1〜9。メニューは描き直されないので、名前は番号で固定する
             ForEach(1...9, id: \.self) { slot in

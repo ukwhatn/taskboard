@@ -144,6 +144,7 @@ struct ConversationView: View {
             addFiles: addDroppedFiles)
         .onAppear {
             feed.start()
+            model.recentConversations.note(key)
             model.activeConversation = feed
             #if os(macOS)
             focusesComposer = true

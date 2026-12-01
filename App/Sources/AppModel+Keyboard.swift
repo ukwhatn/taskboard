@@ -128,6 +128,9 @@ extension AppModel {
         }
         if newTaskBoard != nil { add("newTask", String(localized: "タスクを追加"), "⌘N", keywords: ["new task", "起票"]) }
         add("nextAttention", String(localized: "次の入力待ちへ移動"), "⌥⌘A", keywords: ["attention", "next", "応答待ち", "回答待ち", "承認待ち"])
+        if previousConversation != nil {
+            add("previousConversation", String(localized: "直前の会話へ移動"), "⌘[", keywords: ["back", "previous", "recent", "戻る", "履歴", "セッション"])
+        }
         if newBoardMachine != nil { add("newBoard", String(localized: "案件を追加"), keywords: ["new board", "board", "ボード"]) }
         if keyboardTarget != nil {
             add("launch", String(localized: "セッションを起動"), keywords: ["launch", "start", "claude", "codex"])
@@ -168,7 +171,7 @@ extension AppModel {
     }
 
     var paletteEntries: [PaletteEntry] {
-        var entries = paletteCommands
+        var entries = recentConversationEntries + paletteCommands
         for machine in orderedMachines {
             let name = machineName(fleetID: machine.id, state: machine.state)
             let boards = orderedBoards(machine.state, fleetID: machine.id)
@@ -190,6 +193,30 @@ extension AppModel {
                 urls: [pr.url], destination: .pullRequest(url: pr.url)))
         }
         return entries
+    }
+
+    /// 最近画面に出した会話の行（新しい順）。今画面に出ている会話は飛ばす（開き直す先にならない）。
+    /// id は全文検索の行と同じにし、パレットで重ねない
+    private var recentConversationEntries: [PaletteEntry] {
+        recentConversations.keys.compactMap { key -> PaletteEntry? in
+            guard let conversation = fleet.conversation(for: key), conversationFeeds.peek(key)?.isOnScreen != true else { return nil }
+            let task = conversation.taskNumber.flatMap { fleet.task(for: TaskKey(machine: key.machine, number: $0)) }
+            return PaletteEntry(
+                id: "conversation:\(key.machine.rawValue)/\(key.id)", kind: .conversation, title: conversation.displayTitle,
+                subtitle: [task.map { "#\($0.number) \($0.title)" }, machineName(key.machine)].compactMap { $0 }.joined(separator: "・"),
+                destination: .conversation(key), recent: true)
+        }
+    }
+
+    /// 直前に画面に出した会話（今出ている会話を除いて、いちばん新しいもの）
+    var previousConversation: ConversationKey? {
+        recentConversations.keys.first { fleet.conversation(for: $0) != nil && conversationFeeds.peek($0)?.isOnScreen != true }
+    }
+
+    /// ⌘[・メニュー・パレットの［直前の会話へ移動］。2 回押すと元の会話に戻る。メニューは描き直されないので、行き先が無ければ何もしない
+    func openPreviousConversation(from source: NavigationSource) {
+        guard let key = previousConversation else { return }
+        navigate(to: .conversation(key), from: source)
     }
 
     /// 接続しているマシンの会話を全文検索し、一致の新しい順に会話の行にする。引けないマシン（前の版の daemon の 404・切れた接続）は飛ばす。
@@ -238,6 +265,7 @@ extension AppModel {
         case "newTask": startNewTask()
         case "newBoard": startNewBoard()
         case "nextAttention": openNextAttention()
+        case "previousConversation": openPreviousConversation(from: .palette)
         case "launch": launchForTarget()
         case "moveLeft": moveSelectedTask(by: -1)
         case "moveRight": moveSelectedTask(by: 1)

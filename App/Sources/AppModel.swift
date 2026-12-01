@@ -675,4 +675,6 @@ final class AppModel {
     var unreadMarks = UnreadMarks(store: AppDefaults.store) {
         didSet { fleet.unreadConversations = unreadMarks.unread }
     }
+    /// この端末で最近画面に出した会話。⌘K の空欄の先頭と［直前の会話へ移動］が使う
+    var recentConversations = RecentConversations(store: AppDefaults.store)
 }

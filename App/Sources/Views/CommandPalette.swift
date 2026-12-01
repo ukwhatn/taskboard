@@ -17,7 +17,10 @@ struct CommandPalette: View {
 
     var body: some View {
         let all = model.paletteEntries
-        let results = PaletteSearch.rank(all, query: query) + conversations
+        let ranked = PaletteSearch.rank(all, query: query)
+        // 最近見た会話と全文検索の一致は同じ id になるので、先に出した方だけ残す
+        let shown = Set(ranked.map(\.id))
+        let results = ranked + conversations.filter { !shown.contains($0.id) }
         VStack(spacing: 0) {
             HStack(spacing: Space.row) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)

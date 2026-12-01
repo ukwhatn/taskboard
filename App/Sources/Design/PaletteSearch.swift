@@ -20,16 +20,22 @@ struct PaletteEntry: Identifiable, Equatable {
     var shortcut: String?
     /// 選んだときの行き先（コマンドの行は無し）
     var destination: Destination?
+    /// 最近画面に出した会話の行（空の欄でコマンドより上に出す）
+    var recent = false
 }
 
 enum PaletteSearch {
     static let limit = 50
+    /// 空の欄に出す最近見た会話の数
+    static let recentLimit = 10
 
-    /// 空の欄ではコマンドだけ。語は空白で区切り、すべてを含む行を、強い一致から並べる:
+    /// 空の欄では最近見た会話、コマンドの順。語は空白で区切り、すべてを含む行を、強い一致から並べる:
     /// タスクの番号か紐づく URL の先頭 → 題の先頭（コマンドは検索語の先頭も）→ 題に全部 → 副題や keywords まで含めて全部。同じ強さなら種類、元の順
     static func rank(_ entries: [PaletteEntry], query: String) -> [PaletteEntry] {
         let trimmed = query.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !trimmed.isEmpty else { return Array(entries.filter { $0.kind == .command }.prefix(limit)) }
+        guard !trimmed.isEmpty else {
+            return Array((entries.filter(\.recent).prefix(recentLimit) + entries.filter { $0.kind == .command }).prefix(limit))
+        }
         let tokens = trimmed.split(separator: " ").map(String.init)
         let number = trimmed.hasPrefix("#") ? String(trimmed.dropFirst()) : trimmed
         let isNumber = !number.isEmpty && number.allSatisfy(\.isASCII) && number.allSatisfy(\.isNumber)
