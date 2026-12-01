@@ -2,7 +2,7 @@ import Foundation
 import Hummingbird
 import TaskboardKit
 
-/// 使っていない worktree の一覧と削除。端末の token でも通す（`docs/daemon.md`「認証」。iPhone のマシンの行からも使う）
+/// 使っていない worktree の一覧と削除。端末の token でも通す（`docs/daemon/api.md`「認証」。iPhone のマシンの行からも使う）
 extension APIServer {
     static func registerWorktreeRoutes(v1: RouterGroup<TaskboardRequestContext>, dependencies: Dependencies, encoder: JSONEncoder) {
         @Sendable func cleaner() throws -> WorktreeCleaner {

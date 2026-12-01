@@ -24,14 +24,12 @@ flowchart LR
   - **hook**：起動のたびにセッションをタスクに結び、タスクの番号と列の説明を会話に入れる
   - **MCP**（`taskboard mcp`）：ボード、タスク、作業項目、文書、セッション、定期起動を扱うツールを持つ。エージェントはここからカードと文書を扱う
 
-仕様の細部は [daemon.md](daemon.md)。
+daemon の仕様の細部は [daemon.md](daemon.md)、アプリの画面ごとの挙動は [app/](app/README.md)。
 
 ## リポジトリの中身
 
-| 場所 | 中身 |
-|---|---|
-| `Sources/TaskboardKit` | アプリと daemon が共有するモデルと API の型、daemon の client |
-| `Sources/TaskboardDaemon` | daemon。会話、状態、保存（GRDB）、HTTP と WebSocket の API（Hummingbird） |
-| `Sources/taskboard` | CLI。`serve`、`mcp`、`hook`、`agent-host`、`install-launchd` など |
-| `App/` | SwiftUI のアプリ（`project.yml` から XcodeGen で生成）、fixtures、snapshot test |
-| `scripts/` | ビルド、snapshot test、画面の確かめ方、fixtures の生成 |
+- `Sources/TaskboardKit`: アプリと daemon が共有するモデルと API の型、daemon の client
+- `Sources/TaskboardDaemon`: daemon。会話、状態、保存（GRDB）、HTTP と WebSocket の API（Hummingbird）
+- `Sources/taskboard`: CLI。`serve`、`mcp`、`hook`、`agent-host`、`install-launchd` など
+- `App/`: SwiftUI のアプリ（`project.yml` から XcodeGen で生成）、fixtures、snapshot test
+- `scripts/`: ビルド、snapshot test、画面の確かめ方、fixtures の生成

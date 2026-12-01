@@ -3,7 +3,7 @@
 # 使い方: scripts/install-cli.sh [実行ファイル（既定 .build/debug/taskboard）]
 # 写すのは、repo のビルド（swift test でも作り直される）で動いている daemon の実行ファイルが替わらないようにするため。
 # 署名は team の証明書（無ければ ad hoc）。再起動の後の LaunchAgent は BTM が実行ファイルの署名に結んだ起動の制約を持ち、
-# ad hoc ではハッシュに結ばれて、ビルドし直すたびに起動を断られる（docs/daemon.md「起動を断られ続ける job の登録し直し」）
+# ad hoc ではハッシュに結ばれて、ビルドし直すたびに起動を断られる（docs/daemon/conversations.md「launchd の job の登録し直し」）
 set -euo pipefail
 cd "$(dirname "$0")/.."
 src="${1:-.build/debug/taskboard}"

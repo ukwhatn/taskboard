@@ -2,7 +2,7 @@
 
 作者の環境で動かすために作っていて、ほかの環境でそのまま動くとは限らない。
 CLI と daemon は `swift build` で作れる。
-アプリは既定で ad hoc 署名でビルドする（下の「署名」）。iPhone と iPad への通知（APNs）には、自分の Apple Developer の鍵が要る（[daemon.md](daemon.md)）。
+アプリは既定で ad hoc 署名でビルドする（下の「署名」）。iPhone と iPad への通知（APNs）には、自分の Apple Developer の鍵が要る（[daemon/integrations.md](daemon/integrations.md)「iPhone・iPad への通知（APNs）」）。
 
 ## 必要なもの
 
@@ -105,5 +105,5 @@ settings:
 ## 次に読む
 
 - [architecture.md](architecture.md)：しくみ
-- [daemon.md](daemon.md)：コマンドと API
+- [daemon.md](daemon.md)：daemon の入口とコマンド。仕様の細部は [daemon/](daemon/) の各文書
 - [development.md](development.md)：ビルドとテスト、動作確認

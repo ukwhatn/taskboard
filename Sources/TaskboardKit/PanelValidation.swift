@@ -1,6 +1,6 @@
 import Foundation
 
-/// 部品の中身の量の予算。超えた登録は daemon が誤りで返す（黙って切らない）。値は docs/daemon.md「概況の部品」と同じ。場所ごとの数は `PanelPlace.limit`
+/// 部品の中身の量の予算。超えた登録は daemon が誤りで返す（黙って切らない）。値は docs/daemon/board.md「予算と書式」と同じ。場所ごとの数は `PanelPlace.limit`
 public enum PanelBudget {
     public static let columns = 5
     public static let cellChars = 20

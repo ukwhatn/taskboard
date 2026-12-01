@@ -88,14 +88,15 @@ scripts/build-mac.sh                     # Mac のアプリを ~/Applications �
 
 ## ドキュメント
 
-| 文書 | 中身 |
-|---|---|
-| [docs/getting-started.md](docs/getting-started.md) | 必要なもの、入れ方、別の端末から繋ぐ方法 |
-| [docs/features.md](docs/features.md) | できることの一覧 |
-| [docs/architecture.md](docs/architecture.md) | しくみとリポジトリの中身 |
-| [docs/daemon.md](docs/daemon.md) | daemon の動きと API の仕様 |
-| [docs/development.md](docs/development.md) | ビルド、テスト、動作確認、依存の版 |
-| [docs/ui-system.md](docs/ui-system.md)・[docs/ui-copy.md](docs/ui-copy.md) | 画面の作りと文言の決まり |
+入口は [docs/README.md](docs/README.md)。
+
+- [docs/getting-started.md](docs/getting-started.md): 必要なもの、入れ方、別の端末から繋ぐ方法
+- [docs/features.md](docs/features.md): できることの一覧
+- [docs/architecture.md](docs/architecture.md): しくみとリポジトリの中身
+- [docs/daemon.md](docs/daemon.md): daemon の入口。会話・ボード・自動実行・連携・保存・API・MCP の文書は [docs/daemon/](docs/daemon/) にある
+- [docs/app/](docs/app/README.md): アプリの画面ごとの挙動
+- [docs/development.md](docs/development.md): ビルド、テスト、動作確認、依存の版
+- [docs/ui-system.md](docs/ui-system.md)・[docs/ui-copy.md](docs/ui-copy.md): 画面の作りと文言の決まり
 
 ## 状態
 

@@ -6,7 +6,7 @@ import Logging
 import NIOCore
 import TaskboardKit
 
-/// host の会話（`ConversationService`）。端末の token でも通す（端末の token は、この Mac の操作を全部できる資格情報として扱う。`docs/daemon.md`「認証」）
+/// host の会話（`ConversationService`）。端末の token でも通す（端末の token は、この Mac の操作を全部できる資格情報として扱う。`docs/daemon/api.md`「認証」）
 extension APIServer {
     static func registerConversationRoutes(
         v1: RouterGroup<TaskboardRequestContext>, daemonOnly: RouterGroup<TaskboardRequestContext>, dependencies: Dependencies, encoder: JSONEncoder, logger: Logger

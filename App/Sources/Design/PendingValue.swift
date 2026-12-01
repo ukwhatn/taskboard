@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 押した値を先に出し、daemon の値が届くか保存に失敗するまで持つ（docs/ui-system.md「設定」）。
+/// 押した値を先に出し、daemon の値が届くか保存に失敗するまで持つ（docs/app/settings.md「反映の仕方」）。
 /// 失敗で戻すのは、押した値がまだその値のときだけ（続けて押し直していたら、後に押した値を残す）
 struct PendingValue<Value: Equatable> {
     private var value: Value?

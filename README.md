@@ -84,16 +84,15 @@ Connecting from another Mac or an iPhone, and where to run the daemon safely, ar
 
 ## Documentation
 
-The app and the documentation are in Japanese.
+The app and the documentation are in Japanese. Start from [docs/README.md](docs/README.md).
 
-| Document | Contents |
-|---|---|
-| [docs/getting-started.md](docs/getting-started.md) | Requirements, installation, connecting other devices, signing |
-| [docs/features.md](docs/features.md) | What taskboard can do |
-| [docs/architecture.md](docs/architecture.md) | How it works and what is in the repository |
-| [docs/daemon.md](docs/daemon.md) | Daemon behavior and the API |
-| [docs/development.md](docs/development.md) | Building, testing, checking changes, dependency versions |
-| [docs/ui-system.md](docs/ui-system.md), [docs/ui-copy.md](docs/ui-copy.md) | Layout rules and UI copy rules |
+- [docs/getting-started.md](docs/getting-started.md): requirements, installation, connecting other devices, signing
+- [docs/features.md](docs/features.md): what taskboard can do
+- [docs/architecture.md](docs/architecture.md): how it works and what is in the repository
+- [docs/daemon.md](docs/daemon.md): the daemon overview, with the details on conversations, the board, automation, integrations, storage, the API and MCP under [docs/daemon/](docs/daemon/)
+- [docs/app/](docs/app/README.md): how each screen of the app behaves
+- [docs/development.md](docs/development.md): building, testing, checking changes, dependency versions
+- [docs/ui-system.md](docs/ui-system.md), [docs/ui-copy.md](docs/ui-copy.md): layout rules and UI copy rules
 
 ## Status
 
