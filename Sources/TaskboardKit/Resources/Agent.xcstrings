@@ -4665,6 +4665,17 @@
         }
       }
     },
+    "agent.mcp.panel.summary.closed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "利用者が承認せずに閉じた"
+          }
+        }
+      }
+    },
     "agent.mcp.panel.summary.none" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -18,6 +18,12 @@ public protocol DaemonWriter: Sendable {
     /// 手作業待ちの作業項目を済ませる（作業中に戻し、済んだことを会話へ届ける）。`POST /v1/work/{id}/finish`
     func finishManualWork(id: Int64) async throws
     func approvePanelDraft(task: Int, part: String, body: String) async throws -> OverviewPanel
+    /// 送る文面を承認せずに閉じる（会話には何も送らない）。`POST /v1/tasks/{number}/panel/parts/{id}/close`
+    func closePanelDraft(task: Int, part: String) async throws -> OverviewPanel
+    /// 文書の送る文面を承認せずに閉じる（会話には何も送らない）。`POST /v1/docs/{id}/drafts/{draft}/close`
+    func closeDocDraft(doc: Int64, draft: String) async throws
+    /// レビュー依頼をレビューを送らずに閉じる（会話には何も送らない）。`DELETE /v1/tasks/{number}/review-request`
+    func closeReviewRequest(task: Int) async throws
     func submitDoc(doc: Int64, _ request: DocSubmitRequest) async throws -> Document
     func startDocRun(doc: Int64, _ body: ConversationRunRequest) async throws -> ConversationRun
     func conversationRun(_ id: String, run: String) async throws -> ConversationRun

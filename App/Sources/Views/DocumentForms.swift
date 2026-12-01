@@ -98,6 +98,8 @@ enum DocumentForms {
         /// 承認の表示（「承認済み（10:42）」）。承認を待つ間は nil
         var approved: String?
         var approvedBody: String?
+        /// 利用者が承認せずに閉じた
+        var closed: Bool
     }
 
     struct CheckItem: Encodable {
@@ -135,7 +137,8 @@ enum DocumentForms {
         }
         return DraftItem(
             id: draft.id, title: draft.draft.title, to: String(localized: "宛先：\(draft.draft.to)"), body: draft.draft.body,
-            checks: draft.draft.checks.map { CheckItem(label: $0.label, ok: $0.ok, note: $0.note) }, approved: approved, approvedBody: draft.answer?.body)
+            checks: draft.draft.checks.map { CheckItem(label: $0.label, ok: $0.ok, note: $0.note) }, approved: approved, approvedBody: draft.answer?.body,
+            closed: draft.answer == nil && draft.closedAt != nil)
     }
 
     /// 見本は本文と同じ組み立ての頁にし、script を止めた iframe に載せる
@@ -170,6 +173,8 @@ enum DocumentForms {
             "marked": String(localized: "承認する"),
             "markRequired": String(localized: "承認する文面を選ぶと送信できます。"),
             "restore": String(localized: "元の本文に戻す"),
+            "closeDraft": String(localized: "文面を閉じる"),
+            "closeDraftHelp": String(localized: "承認せずに閉じる（送らないことにしたとき）"),
             "checkOK": String(localized: "問題なし"),
             "checkNG": String(localized: "要確認"),
         ]
@@ -250,7 +255,7 @@ enum DocumentForms {
           const selected = q.options.map(o => o.label).filter(l => picks(ask.askID, q.id).includes(l));
           return { questionID: q.id, selected: selected, freeText: text ? text : null };
         }
-        function openDrafts(){ return F.data ? F.data.drafts.filter(d => !d.approved) : []; }
+        function openDrafts(){ return F.data ? F.data.drafts.filter(d => !d.approved && !d.closed) : []; }
         function approvals(){ return openDrafts().filter(d => F.marked[d.id] && F.drafts[d.id] && F.drafts[d.id].text.trim()).map(d => ({ draftID: d.id, body: F.drafts[d.id].text })); }
         function unanswered(ask){ return ask.questions.filter(q => { const a = answerFor(ask, q); return a.selected.length === 0 && !a.freeText; }); }
         function pending(){
@@ -326,13 +331,15 @@ enum DocumentForms {
         }
         function updatePreview(card, ask, q){ const box = card.querySelector('.tb-preview'); const o = previewOption(ask, q); if (box && o) fillPreview(box, o); }
         function draftCard(d){
-          const live = !d.approved && writable();
-          const card = el('section', 'tb-form' + (d.approved ? '' : ' tb-open'));
+          const done = d.approved || d.closed;
+          const live = !done && writable();
+          const card = el('section', 'tb-form' + (done ? '' : ' tb-open'));
           card.dataset.tbCard = 'draft:' + d.id;
           const head = el('div', 'tb-form-head');
           head.append(el('span', 'tb-form-kind', L('draft')));
           if (d.title) head.append(el('span', null, d.title));
-          if (!d.approved && F.marked[d.id]) head.append(el('span', 'tb-chip tb-accent', L('marked')));
+          if (!done && F.marked[d.id]) head.append(el('span', 'tb-chip tb-accent', L('marked')));
+          if (d.closed) head.append(el('span', 'tb-chip', L('cancelled')));
           card.append(head);
           card.append(el('div', 'tb-status', d.to));
           if (d.approved) {
@@ -340,6 +347,7 @@ enum DocumentForms {
             card.append(el('div', 'tb-status', '✓ ' + d.approved));
             return card;
           }
+          if (d.closed) { card.append(el('div', 'tb-answer', d.body)); return card; }
           const state = F.drafts[d.id] && F.drafts[d.id].original === d.body ? F.drafts[d.id] : (F.drafts[d.id] = { original: d.body, text: d.body });
           const area = el('textarea'); area.rows = Math.min(16, Math.max(4, d.body.split('\\n').length + 1)); area.value = state.text; area.setAttribute('aria-label', L('body')); area.disabled = !live;
           card.append(area);
@@ -361,8 +369,16 @@ enum DocumentForms {
           approve.disabled = !live || !state.text.trim() || !!F.busy['forms'];
           approve.addEventListener('click', () => toggleDraft(d));
           area.addEventListener('input', () => { state.text = area.value; restore.hidden = state.text === d.body; approve.disabled = !live || !state.text.trim(); updateBar(); pending(); });
-          actions.append(restore, approve); card.append(actions);
+          const close = el('button', 'tb-button', L('closeDraft')); close.type = 'button'; close.title = L('closeDraftHelp');
+          close.disabled = !live || !!F.busy['forms'];
+          close.addEventListener('click', () => closeDraft(d));
+          actions.append(close, restore, approve); card.append(actions);
           return card;
+        }
+        function closeDraft(d){
+          if (!writable() || F.busy['forms']) return;
+          F.busy['forms'] = true; F.errors['forms'] = null; delete F.marked[d.id]; render();
+          post({ type: 'closeDraft', draftID: d.id });
         }
         function toggleDraft(d){
           if (!writable() || F.busy['forms']) return;
@@ -421,7 +437,7 @@ enum DocumentForms {
           F.data = data;
           const now = openAsk();
           if (!now || (before && before.askID !== now.askID)) { F.busy['forms'] = false; }
-          for (const id of Object.keys(F.marked)) { if (!data.drafts.some(d => d.id === id && !d.approved)) delete F.marked[id]; }
+          for (const id of Object.keys(F.marked)) { if (!data.drafts.some(d => d.id === id && !d.approved && !d.closed)) delete F.marked[id]; }
           render(); pending();
         };
         F.result = function(kind, id, error){

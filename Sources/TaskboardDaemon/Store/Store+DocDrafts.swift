@@ -28,6 +28,14 @@ extension Store {
         }
     }
 
+    /// 利用者が答えずに閉じた送る文面（文書と概況）。会話が本文を書き換えると外れる
+    static func registerDraftClosedMigration(_ migrator: inout DatabaseMigrator) {
+        migrator.registerMigration("v55 closed drafts") { db in
+            try db.alter(table: "docDraft") { t in t.add(column: "closedAt", .datetime) }
+            try db.alter(table: "panelPart") { t in t.add(column: "closedAt", .datetime) }
+        }
+    }
+
     struct DocDraftRow: Codable, FetchableRecord, MutablePersistableRecord {
         static let databaseTableName = "docDraft"
         var id: Int64?
@@ -38,6 +46,7 @@ extension Store {
         var updatedAt: Date
         var answerId: Int64?
         var requesterSessionId: String?
+        var closedAt: Date?
 
         mutating func didInsert(_ inserted: InsertionSuccess) { id = inserted.rowID }
     }
@@ -58,7 +67,7 @@ extension Store {
             let answer = row.answerId.flatMap { answers[$0] }.map {
                 PanelDraftAnswer(answerID: $0.id!, body: $0.body, edited: $0.body != $0.original, answeredAt: $0.answeredAt)
             }
-            return DocDraft(id: row.draftId, draft: draft, answer: answer, updatedAt: row.updatedAt)
+            return DocDraft(id: row.draftId, draft: draft, answer: answer, closedAt: row.closedAt, updatedAt: row.updatedAt)
         }
     }
 
@@ -79,12 +88,14 @@ extension Store {
                     row.spec = json
                     row.updatedAt = now
                     row.answerId = nil
+                    row.closedAt = nil
                     if let requester { row.requesterSessionId = requester }
                 }
                 try row.update(db)
             } else {
                 var row = DocDraftRow(
-                    id: nil, docId: docID, draftId: spec.id, position: position, spec: json, updatedAt: now, answerId: nil, requesterSessionId: requester)
+                    id: nil, docId: docID, draftId: spec.id, position: position, spec: json, updatedAt: now, answerId: nil, requesterSessionId: requester,
+                    closedAt: nil)
                 try row.insert(db)
             }
         }
@@ -107,7 +118,8 @@ extension Store {
                 guard var row = try DocDraftRow.filter(Column("docId") == docID && Column("draftId") == approval.id).fetchOne(db),
                     let draft = try? JSONDecoder().decode(PanelDraft.self, from: Data(row.spec.utf8))
                 else { throw StoreError.refused(.notFound, ["kind": "doc_draft"], Copy.text("agent.doc.drafts.notFound", ["id": approval.id])) }
-                guard row.answerId == nil else { continue }
+                // 閉じた文面は承認しない（閉じた後の古い画面から送られた承認）
+                guard row.answerId == nil, row.closedAt == nil else { continue }
                 var answer = PanelAnswerRow(
                     id: nil, taskNumber: number, partId: approval.id, title: draft.title, recipient: draft.to, original: draft.body, body: approval.body,
                     requesterSessionId: row.requesterSessionId, answeredAt: now, docName: doc["name"])
@@ -121,5 +133,21 @@ extension Store {
         changed(.document(docID), .task(number))
         if let askID { changed(.ask(askID), .workItems(task: number)) }
         return number
+    }
+
+    /// 利用者が文書の送る文面を承認せずに閉じた（不要になった依頼）。会話には何も送らない。承認済みか閉じた後なら何もしない
+    public func closeDocDraft(doc docID: Int64, draftID: String, now: Date = Date()) throws {
+        let number = try database.write { db -> Int? in
+            guard let number = try Int.fetchOne(db, sql: "SELECT taskNumber FROM doc WHERE id = ?", arguments: [docID]) else { throw StoreError.docNotFound(docID) }
+            guard var row = try DocDraftRow.filter(Column("docId") == docID && Column("draftId") == draftID).fetchOne(db) else {
+                throw StoreError.refused(.notFound, ["kind": "doc_draft"], Copy.text("agent.doc.drafts.notFound", ["id": draftID]))
+            }
+            guard row.answerId == nil, row.closedAt == nil else { return nil }
+            row.closedAt = now
+            try row.update(db)
+            try Self.touchTask(db, number: number, at: now)
+            return number
+        }
+        if let number { changed(.document(docID), .task(number)) }
     }
 }

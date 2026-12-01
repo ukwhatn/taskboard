@@ -69,6 +69,9 @@ struct TaskCardButton: View, @MainActor Equatable {
         // 受信箱を作り直すのは押したときだけにする（カードごとに描くたびに作ると、ボードが重くなる）。出すかはカードの待ち理由で決める
         if task.waitLine(signals)?.tone == .mine {
             Button("対応待ちを非表示", systemImage: "eye.slash") { model.dismiss(model.waitingItems(for: task.id)) }
+            if model.canWrite(task.machine) {
+                Button("判断待ちをすべて閉じる", systemImage: "xmark.circle") { model.close(model.closableJudgments(for: task.id)) }
+            }
         }
         Divider()
         TaskMoveMenu(task: task)

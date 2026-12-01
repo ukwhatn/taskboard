@@ -157,8 +157,31 @@ public final class DaemonClient: SessionSource, DaemonWriter, UsageHistorySource
 
     /// 送る文面の［承認］。承認と本文は登録した会話に届く
     public func approvePanelDraft(task: Int, part: String, body: String) async throws -> OverviewPanel {
-        let id = part.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? part
-        return try await send("POST", "/v1/tasks/\(task)/panel/parts/\(id)/approve", PanelDraftApproveRequest(body: body))
+        try await send("POST", "/v1/tasks/\(task)/panel/parts/\(Self.pathComponent(part))/approve", PanelDraftApproveRequest(body: body))
+    }
+
+    public func closePanelDraft(task: Int, part: String) async throws -> OverviewPanel {
+        try await send("POST", "/v1/tasks/\(task)/panel/parts/\(Self.pathComponent(part))/close", EmptyBody())
+    }
+
+    public func closeDocDraft(doc: Int64, draft: String) async throws {
+        try await sendNoContent("POST", "/v1/docs/\(doc)/drafts/\(Self.pathComponent(draft))/close")
+    }
+
+    public func closeReviewRequest(task: Int) async throws {
+        try await sendNoContent("DELETE", "/v1/tasks/\(task)/review-request")
+    }
+
+    /// path に載せる id（`/` も符号にする）
+    static func pathComponent(_ id: String) -> String {
+        id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? id
+    }
+
+    private func sendNoContent(_ method: String, _ path: String) async throws {
+        var req = request(for: path)
+        req.httpMethod = method
+        let (_, response) = try await session.data(for: req)
+        try expectNoContent(response)
     }
 
     /// 文書の欄（質問の回答と送る文面の承認）を 1 回で送る。publish した会話に 1 通で届く

@@ -14,6 +14,9 @@ struct DocumentJudgments: View {
         var symbol: String
         var title: String
         var detail: String
+        var close: JudgmentClose
+        /// ［閉じる］の名前。質問は束ごと閉じる
+        var closeLabel: String
     }
 
     /// 文書の新しい順に、質問（束の中は並び順）、送る文面の順
@@ -24,14 +27,16 @@ struct DocumentJudgments: View {
                     let recommended = q.options.first(where: \.isRecommended).map { String(localized: "推奨：\($0.displayLabel)") }
                     return Item(
                         id: "ask/\(ask.askID)/\(q.id)", doc: doc, slot: AppModel.formSlot(for: ask, question: q.id), symbol: "questionmark.bubble",
-                        title: q.question, detail: [doc.displayTitle, recommended].compactMap { $0 }.joined(separator: "・"))
+                        title: q.question, detail: [doc.displayTitle, recommended].compactMap { $0 }.joined(separator: "・"), close: .ask(ask),
+                        closeLabel: String(localized: "質問を閉じる"))
                 }
             }
             let drafts = doc.openDrafts.map { draft in
                 Item(
                     id: "draft/\(doc.docID)/\(draft.id)", doc: doc, slot: DocMarker(kind: .draft, id: draft.id).slot, symbol: "paperplane",
                     title: draft.draft.title.isEmpty ? String(localized: "送る文面の承認") : draft.draft.title,
-                    detail: [String(localized: "宛先：\(draft.draft.to)"), doc.displayTitle].joined(separator: "・"))
+                    detail: [String(localized: "宛先：\(draft.draft.to)"), doc.displayTitle].joined(separator: "・"),
+                    close: .docDraft(doc.id, draft: draft.id), closeLabel: String(localized: "文面を閉じる"))
             }
             return questions + drafts
         }
@@ -46,26 +51,72 @@ struct DocumentJudgments: View {
             VStack(alignment: .leading, spacing: Space.inline) {
                 Text("判断待ち").textRole(.sectionTitle)
                 ForEach(items) { item in
-                    Button {
-                        model.openDocument(item.doc.id, at: item.slot, from: .link)
-                    } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: Space.row) {
-                            Image(systemName: item.symbol).foregroundStyle(.orange).accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.title).font(.callout).lineLimit(1).truncationMode(.tail)
-                                Text(item.detail).textRole(.caption).lineLimit(1).truncationMode(.tail)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .padding(.vertical, Space.inline)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityElement(children: .combine)
-                    .help(item.title)
+                    JudgmentRow(item: item, canClose: model.canWrite(task.machine))
                 }
             }
             .padding(.bottom, Space.block)
         }
     }
+}
+
+/// 判断待ちの 1 行。押すと本文の欄へ移る。Mac は載せている間だけ右端に［閉じる］の印を出し、どの端末も右クリック（長押し）で閉じられる
+private struct JudgmentRow: View {
+    @Environment(AppModel.self) private var model
+    let item: DocumentJudgments.Item
+    let canClose: Bool
+    @State private var hovering = false
+
+    var body: some View {
+        Button {
+            model.openDocument(item.doc.id, at: item.slot, from: .link)
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: Space.row) {
+                Image(systemName: item.symbol).foregroundStyle(.orange).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title).font(.callout).lineLimit(1).truncationMode(.tail)
+                    Text(item.detail).textRole(.caption).lineLimit(1).truncationMode(.tail)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // 載せている間だけ印の幅を空け、ほかのときは題に全幅を使わせる
+                .padding(.trailing, showsCloseButton && hovering ? Self.buttonWidth : 0)
+            }
+            .padding(.vertical, Space.inline)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .help(item.title)
+        .overlay(alignment: .trailing) {
+            if showsCloseButton {
+                Button { model.close([item.close]) } label: {
+                    Image(systemName: "xmark")
+                        .foregroundStyle(.secondary)
+                        .frame(width: Self.buttonWidth)
+                        .frame(maxHeight: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .opacity(hovering ? 1 : 0)
+                .help(item.closeLabel)
+                .accessibilityLabel(item.closeLabel)
+            }
+        }
+        .onHover { hovering = $0 }
+        .contextMenu {
+            if canClose {
+                Button(item.closeLabel, systemImage: "xmark.circle") { model.close([item.close]) }
+            }
+        }
+    }
+
+    private var showsCloseButton: Bool {
+        #if os(macOS)
+        canClose
+        #else
+        false
+        #endif
+    }
+
+    /// 押せる範囲の最小より広く取る（文書の一覧の目の印と同じ幅）
+    private static let buttonWidth = HitTarget.size + Space.block
 }

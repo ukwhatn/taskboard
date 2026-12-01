@@ -114,8 +114,8 @@ public struct Document: Codable, Hashable, Identifiable, Sendable {
         try c.encode(updatedAt, forKey: .updatedAt)
     }
 
-    /// 承認を待つ送る文面
-    public var openDrafts: [DocDraft] { drafts.filter { $0.answer == nil } }
+    /// 承認を待つ送る文面（承認したものと、利用者が答えずに閉じたものを除く）
+    public var openDrafts: [DocDraft] { drafts.filter { $0.answer == nil && $0.closedAt == nil } }
 
     /// 一覧に出す名前。title があればそれ、無ければファイル名
     public var displayTitle: String { title?.isEmpty == false ? title! : name }
@@ -273,17 +273,20 @@ public struct DocDraftSpec: Codable, Hashable, Sendable, Identifiable {
     public static let maxCount = 8
 }
 
-/// 文書に置いた送る文面と、人の承認。会話が本文を書き換えると承認は外れる
+/// 文書に置いた送る文面と、人の承認か閉じた時刻。会話が本文を書き換えると、承認も閉じた印も外れる
 public struct DocDraft: Codable, Hashable, Sendable, Identifiable {
     public var id: String
     public var draft: PanelDraft
     public var answer: PanelDraftAnswer?
+    /// 利用者が承認せずに閉じた時刻。会話には何も送らない
+    public var closedAt: Date?
     public var updatedAt: Date
 
-    public init(id: String, draft: PanelDraft, answer: PanelDraftAnswer? = nil, updatedAt: Date) {
+    public init(id: String, draft: PanelDraft, answer: PanelDraftAnswer? = nil, closedAt: Date? = nil, updatedAt: Date) {
         self.id = id
         self.draft = draft
         self.answer = answer
+        self.closedAt = closedAt
         self.updatedAt = updatedAt
     }
 }

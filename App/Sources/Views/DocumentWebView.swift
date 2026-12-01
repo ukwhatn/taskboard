@@ -428,6 +428,8 @@ enum DocumentFormAction: Equatable {
     /// 下の帯の［送信］：質問の回答（質問が無ければ nil と空）と、承認の印を付けた送る文面
     case submit(DocSubmitRequest)
     case cancel(askID: Int64)
+    /// 文面の［文面を閉じる］：承認せずに閉じる
+    case closeDraft(id: String)
 
     init?(message body: [String: Any]) {
         switch body["type"] as? String {
@@ -445,6 +447,9 @@ enum DocumentFormAction: Equatable {
         case "cancelAsk":
             guard let id = (body["askID"] as? NSNumber)?.int64Value else { return nil }
             self = .cancel(askID: id)
+        case "closeDraft":
+            guard let id = body["draftID"] as? String else { return nil }
+            self = .closeDraft(id: id)
         default:
             return nil
         }

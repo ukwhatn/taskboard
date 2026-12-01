@@ -587,7 +587,10 @@ private struct PanelDraftView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.block) {
             Text("宛先：\(draft.to)").textRole(.secondary)
-            if let answer = part.answer {
+            if part.answer == nil, part.closedAt != nil {
+                Text(verbatim: draft.body).textRole(.secondary).textSelection(.enabled)
+                Label("取り下げ済み", systemImage: "xmark.circle").textRole(.caption)
+            } else if let answer = part.answer {
                 Text(verbatim: answer.body).textRole(.body).textSelection(.enabled)
                 Label(
                     answer.edited
@@ -613,6 +616,9 @@ private struct PanelDraftView: View {
                     }
                 }
                 HStack(spacing: Space.row) {
+                    Button("文面を閉じる") { model.close([.panelDraft(task.id, part: part.id)]) }
+                        .help("承認せずに閉じる（送らないことにしたとき）")
+                        .disabled(!model.canWrite(task.machine))
                     Button("承認") { model.approvePanelDraft(task: task, part: part.id, body: text) }
                         .buttonStyle(.borderedProminent)
                         .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !model.canWrite(task.machine))
@@ -624,7 +630,7 @@ private struct PanelDraftView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(DraftCard(open: part.answer == nil))
+        .modifier(DraftCard(open: part.answer == nil && part.closedAt == nil))
         .onAppear {
             guard !loaded else { return }
             loaded = true

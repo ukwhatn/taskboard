@@ -600,6 +600,15 @@ extension Store {
         return result
     }
 
+    /// 利用者がレビュー依頼をレビューを送らずに閉じた（不要になった依頼）。会話には何も送らない。書きかけのレビューとコメントは残す
+    public func closeReviewRequest(task number: Int) throws {
+        let removed = try database.write { db -> Bool in
+            try db.execute(sql: "DELETE FROM reviewRequest WHERE taskNumber = ?", arguments: [number])
+            return db.changesCount > 0
+        }
+        if removed { changed(.reviewRequest(task: number), .task(number)) }
+    }
+
     // MARK: フィードバック（セッションへの配送）
 
     /// 利用者が手作業を済ませた。手作業待ちの項目を作業中に戻し、頼んだ文を未受領の知らせとして残す（`FeedbackService` が会話へ届ける）。

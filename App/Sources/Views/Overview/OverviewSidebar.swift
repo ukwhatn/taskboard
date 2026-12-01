@@ -492,7 +492,7 @@ private struct TaskRowActionSlot: PreferenceKey {
 }
 #endif
 
-/// タスクの行の右クリック（長押し）のメニュー。開く・既読にする・対応待ちを非表示・ピン留めと、動いている会話ごとの停止（タスク画面の札と同じ項目）と［すべて終了］。
+/// タスクの行の右クリック（長押し）のメニュー。開く・既読にする・対応待ちを非表示・判断待ちをすべて閉じる・ピン留めと、動いている会話ごとの停止（タスク画面の札と同じ項目）と［すべて終了］。
 /// 会話が 2 つ以上あれば、名前ごとのサブメニューにする
 struct TaskRowMenuItems: View {
     @Environment(AppModel.self) private var model
@@ -507,6 +507,9 @@ struct TaskRowMenuItems: View {
         }
         if status?.isMine == true {
             Button("対応待ちを非表示", systemImage: "eye.slash") { model.dismiss(model.waitingItems(for: task.id)) }
+            if model.canWrite(task.machine) {
+                Button("判断待ちをすべて閉じる", systemImage: "xmark.circle") { model.close(model.closableJudgments(for: task.id)) }
+            }
         }
         if model.pinnedTasks.contains(task.id) {
             Button("ピン留めを外す") { model.setPinned(task, false) }

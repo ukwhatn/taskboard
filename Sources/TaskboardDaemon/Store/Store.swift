@@ -120,6 +120,7 @@ public final class Store: Sendable {
         registerClientPrefsMigration(&migrator)  // v52（Store+ClientPrefs）
         registerTaskStatusMigration(&migrator)  // v53（Store+TaskStatus）
         registerDocHiddenMigration(&migrator)  // v54（Store+Documents）
+        registerDraftClosedMigration(&migrator)  // v55（Store+DocDrafts）
         return migrator
     }
 

@@ -73,6 +73,7 @@ extension Store {
         var updatedTurn: Int
         var answerId: Int64?
         var requesterSessionId: String?
+        var closedAt: Date?
 
         mutating func didInsert(_ inserted: InsertionSuccess) { id = inserted.rowID }
     }
@@ -124,7 +125,7 @@ extension Store {
             let answer = row.answerId.flatMap { answers[$0] }.map {
                 PanelDraftAnswer(answerID: $0.id!, body: $0.body, edited: $0.body != $0.original, answeredAt: $0.answeredAt)
             }
-            return PanelPart(spec: spec, updatedAt: row.updatedAt, updatedTurn: row.updatedTurn, answer: answer)
+            return PanelPart(spec: spec, updatedAt: row.updatedAt, updatedTurn: row.updatedTurn, answer: answer, closedAt: row.closedAt)
         }
         return OverviewPanel(machine: machine, taskNumber: number, parts: parts, turn: head?.turn ?? 0, updatedAt: head?.updatedAt ?? rows[0].updatedAt)
     }
@@ -202,7 +203,8 @@ extension Store {
             guard var row = try PanelPartRow.filter(Column("taskNumber") == number && Column("partId") == partID).fetchOne(db),
                 let spec = try? JSONDecoder().decode(PanelPartSpec.self, from: Data(row.spec.utf8)), case .draft(let draft) = spec.content
             else { throw StoreError.refused(.notFound, ["kind": "panel_part"], Copy.text("agent.panel.notFound", ["id": partID])) }
-            if row.answerId == nil {
+            // 閉じた文面は承認しない（閉じた後の古い画面から送られた承認）
+            if row.answerId == nil, row.closedAt == nil {
                 let now = Date()
                 var answer = PanelAnswerRow(
                     id: nil, taskNumber: number, partId: partID, title: draft.title, recipient: draft.to, original: draft.body, body: trimmed,
@@ -215,6 +217,26 @@ extension Store {
             return try Self.fetchPanel(db, task: number, machine: machineID)
         }
         changed(.panel(task: number), .task(number))
+        guard let panel else { throw StoreError.refused(.notFound, ["kind": "panel_part"], Copy.text("agent.panel.notFound", ["id": partID])) }
+        return panel
+    }
+
+    /// 利用者が送る文面を承認せずに閉じた（不要になった依頼）。会話には何も送らない。承認済みか閉じた後なら何もしない
+    public func closePanelDraft(task number: Int, partID: String, now: Date = Date()) throws -> OverviewPanel {
+        let (panel, closed) = try database.write { db -> (OverviewPanel?, Bool) in
+            guard var row = try PanelPartRow.filter(Column("taskNumber") == number && Column("partId") == partID).fetchOne(db),
+                let spec = try? JSONDecoder().decode(PanelPartSpec.self, from: Data(row.spec.utf8)), case .draft = spec.content
+            else { throw StoreError.refused(.notFound, ["kind": "panel_part"], Copy.text("agent.panel.notFound", ["id": partID])) }
+            var closed = false
+            if row.answerId == nil, row.closedAt == nil {
+                row.closedAt = now
+                try row.update(db)
+                try Self.touchTask(db, number: number, at: now)
+                closed = true
+            }
+            return (try Self.fetchPanel(db, task: number, machine: machineID), closed)
+        }
+        if closed { changed(.panel(task: number), .task(number)) }
         guard let panel else { throw StoreError.refused(.notFound, ["kind": "panel_part"], Copy.text("agent.panel.notFound", ["id": partID])) }
         return panel
     }
@@ -283,15 +305,16 @@ extension Store {
                 row.spec = json
                 row.updatedAt = now
                 row.updatedTurn = turn
-                // 本文が変わった送る文面は、承認を待ち直す
+                // 本文が変わった送る文面は、承認を待ち直す（閉じていても出し直す）
                 row.answerId = nil
+                row.closedAt = nil
                 if let requester { row.requesterSessionId = requester }
             }
             try row.update(db)
         } else {
             var row = PanelPartRow(
                 id: nil, taskNumber: number, partId: spec.id, position: position, spec: json, updatedAt: now, updatedTurn: turn, answerId: nil,
-                requesterSessionId: requester)
+                requesterSessionId: requester, closedAt: nil)
             try row.insert(db)
         }
     }

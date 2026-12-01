@@ -39,5 +39,10 @@ extension APIServer {
             try await dependencies.requireFeedback().notify(task: number)
             return try json(panel, encoder)
         }
+        v1.post("tasks/{number}/panel/parts/{id}/close") { _, context in
+            let number = try context.parameters.require("number", as: Int.self)
+            let id = try context.parameters.require("id").removingPercentEncoding ?? context.parameters.require("id")
+            return try json(try mapStoreError { try dependencies.requireStore().closePanelDraft(task: number, partID: id) }, encoder)
+        }
     }
 }

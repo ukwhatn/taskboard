@@ -63,6 +63,11 @@ extension AppModel {
         try await requireSource(ask.machine).cancelAsk(id: ask.askID)
     }
 
+    /// 文書の送る文面を承認せずに閉じる。エージェントには何も届けない
+    func closeDocDraft(_ key: DocKey, draft: String) async throws {
+        try await requireSource(key.machine).closeDocDraft(doc: key.id, draft: draft)
+    }
+
     /// 文書を開いて、本文の中の質問か送る文面の欄（`ask:q1`・`draft:id`）まで送る
     func openDocument(_ key: DocKey, at slot: String?, from source: NavigationSource) {
         navigate(to: .doc(key), from: source)

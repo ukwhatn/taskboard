@@ -550,17 +550,20 @@ public struct PanelPart: Codable, Hashable, Sendable, Identifiable {
     /// 更新したときのタスクのターン数（`OverviewPanel.turn`）
     public var updatedTurn: Int
     public var answer: PanelDraftAnswer?
+    /// 送る文面を利用者が承認せずに閉じた時刻。会話には何も送らない
+    public var closedAt: Date?
 
     public var id: String { spec.id }
 
-    public init(spec: PanelPartSpec, updatedAt: Date, updatedTurn: Int, answer: PanelDraftAnswer? = nil) {
+    public init(spec: PanelPartSpec, updatedAt: Date, updatedTurn: Int, answer: PanelDraftAnswer? = nil, closedAt: Date? = nil) {
         self.spec = spec
         self.updatedAt = updatedAt
         self.updatedTurn = updatedTurn
         self.answer = answer
+        self.closedAt = closedAt
     }
 
-    private enum CodingKeys: String, CodingKey { case spec, updatedAt, updatedTurn, answer }
+    private enum CodingKeys: String, CodingKey { case spec, updatedAt, updatedTurn, answer, closedAt }
 }
 
 /// タスクの概況（会話が登録した部品の並び）
@@ -592,10 +595,10 @@ public struct OverviewPanel: Codable, Hashable, Sendable, Identifiable {
         Array(parts.filter { $0.spec.place == place && place.kinds.contains($0.spec.content.kind) }.prefix(place.limit))
     }
 
-    /// 承認を待つ送る文面
+    /// 承認を待つ送る文面（承認したものと、利用者が答えずに閉じたものを除く）
     public var openDrafts: [PanelPart] {
         parts.filter { part in
-            if case .draft = part.spec.content { return part.answer == nil }
+            if case .draft = part.spec.content { return part.answer == nil && part.closedAt == nil }
             return false
         }
     }

@@ -106,7 +106,11 @@ extension TaskboardTools {
             if let bind = part.spec.bind { notes.append(Copy.text("agent.mcp.panel.summary.bound", ["source": bind.source.rawValue])) }
             if panel.isStale(part) { notes.append(Copy.text("agent.mcp.panel.summary.stale", ["turns": "\(panel.turn - part.updatedTurn)"])) }
             if case .draft = part.spec.content {
-                notes.append(part.answer == nil ? Copy.text("agent.mcp.panel.summary.waiting") : Copy.text("agent.mcp.panel.summary.approved"))
+                if part.answer != nil {
+                    notes.append(Copy.text("agent.mcp.panel.summary.approved"))
+                } else {
+                    notes.append(Copy.text(part.closedAt == nil ? "agent.mcp.panel.summary.waiting" : "agent.mcp.panel.summary.closed"))
+                }
             }
             let tail = notes.isEmpty ? "" : " ・ " + notes.joined(separator: " ・ ")
             return "- \(part.id)（\(part.spec.content.kind.rawValue)・\(part.spec.place.rawValue)）" + Copy.text("agent.mcp.panel.summary.updated", ["at": formatter.string(from: part.updatedAt)]) + tail

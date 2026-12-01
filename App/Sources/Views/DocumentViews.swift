@@ -497,7 +497,7 @@ struct DocumentScreen: View {
     /// 欄の中身を決める値（変わったら描き直す）
     func formsInput(_ doc: Document) -> String {
         let askPart = formAsks.map { "\($0.askID):\($0.status.rawValue):\($0.deliveredAt != nil)" }.joined(separator: ",")
-        let draftPart = doc.drafts.map { "\($0.id):\($0.draft.body.hashValue):\($0.answer?.answerID ?? 0)" }.joined(separator: ",")
+        let draftPart = doc.drafts.map { "\($0.id):\($0.draft.body.hashValue):\($0.answer?.answerID ?? 0):\($0.closedAt != nil)" }.joined(separator: ",")
         return "\(askPart)|\(draftPart)|\(model.canWrite(key.machine))|\(bodyTextSize)"
     }
 
@@ -540,6 +540,15 @@ struct DocumentScreen: View {
                     await loadSide(task: TaskKey(machine: doc.machine, number: doc.taskNumber))
                 } catch {
                     web?.formResult(kind: "ask", id: "\(id)", error: UserFacingError("質問を閉じられませんでした", error: error)?.text)
+                }
+            }
+        case .closeDraft(let id):
+            Task {
+                do {
+                    try await model.closeDocDraft(key, draft: id)
+                    web?.formResult(kind: "draft", id: id, error: nil)
+                } catch {
+                    web?.formResult(kind: "draft", id: id, error: UserFacingError("文面を閉じられませんでした", error: error)?.text)
                 }
             }
         }

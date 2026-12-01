@@ -132,6 +132,18 @@ extension APIServer {
             let (result, _) = try mapStoreError { try dependencies.requireStore().requestReview(task: number, note: body.note, requester: requester) }
             return try json(result, encoder)
         }
+        v1.delete("tasks/{number}/review-request") { _, context in
+            let number = try context.parameters.require("number", as: Int.self)
+            try mapStoreError { try dependencies.requireStore().closeReviewRequest(task: number) }
+            return Response(status: .noContent)
+        }
+        v1.post("docs/{id}/drafts/{draft}/close") { _, context in
+            let id = try context.parameters.require("id", as: Int64.self)
+            // Hummingbird は path の引数を decode しない
+            let draft = try context.parameters.require("draft").removingPercentEncoding ?? context.parameters.require("draft")
+            try mapStoreError { try dependencies.requireStore().closeDocDraft(doc: id, draftID: draft) }
+            return Response(status: .noContent)
+        }
         v1.get("tasks/{number}/asks") { _, context in
             let number = try context.parameters.require("number", as: Int.self)
             return try json(try mapStoreError { try dependencies.requireStore().asks(task: number) }, encoder)
