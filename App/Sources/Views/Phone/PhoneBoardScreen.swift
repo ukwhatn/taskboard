@@ -6,7 +6,6 @@ import TaskboardKit
 /// 終わりの列（完了・見送り）は畳んでおき、見出しを押すと開く。Mac と iPad は全体のボード（`OverviewBoard`）
 struct PhoneBoardScreen: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.pageInset) private var inset
     let machine: MachineID
     let id: String
     @State private var filter: BoardFilter = .all

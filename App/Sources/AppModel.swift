@@ -141,6 +141,7 @@ final class AppModel {
             if selectedTask != oldValue {
                 phoneTaskItem = nil
                 phoneTaskDrawerOpen = false
+                phoneShowsTaskScreen = false
             }
         }
     }

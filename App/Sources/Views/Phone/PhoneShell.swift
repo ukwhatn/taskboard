@@ -155,7 +155,7 @@ private struct PhoneScopeMenuItems: View {
             Label("すべての案件", systemImage: current == .overview ? "checkmark" : "square.grid.2x2")
         }
         ForEach(model.phoneScopeGroups) { group in
-            Section(group.name ?? "") {
+            Section {
                 ForEach(group.boards, id: \.item) { board in
                     Button {
                         model.choosePhoneScope(board.item)
@@ -171,6 +171,8 @@ private struct PhoneScopeMenuItems: View {
                 if let item = group.orchestrator {
                     Button { model.choosePhoneScope(item) } label: { Label("オーケストレーター", systemImage: "sparkles") }
                 }
+            } header: {
+                if let name = group.name { Text(verbatim: name) }
             }
         }
     }
