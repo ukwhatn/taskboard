@@ -48,6 +48,14 @@ final class DocumentWebController: NSObject {
     var onRunAction: (@MainActor (DocumentRunAction) -> Void)?
     /// コードブロックの欄の中身（`DocumentRuns.Payload` の JSON）。読み込み直したら入れ直す
     private var runsJSON: String?
+    /// 本文のスレッドと帯のレビューの中身（`DocumentThreads.Payload` の JSON）。読み込み直したら入れ直す
+    private var threadsJSON: String?
+    /// 本文のコメントの入力欄の文。開いていなければ nil（Esc で、空なら欄だけ閉じ、書きかけなら止まる）
+    private(set) var composerText: String?
+    /// 返信の書きかけがある
+    private(set) var repliesPendingInput = false
+    /// スレッドと帯のレビューでした操作（`DocumentScreen` が daemon に送る）
+    var onThreadAction: (@MainActor (DocumentThreadAction) -> Void)?
 
     /// 文書の中の `taskboard://` を押したときの開き先（`AppModel.open(_:)`）。チャットと PR の本文と同じくアプリの中で開く
     var openInApp: (@MainActor (URL) -> Void)?
@@ -143,6 +151,7 @@ final class DocumentWebController: NSObject {
     }
 
     private func applyHighlights() {
+        defer { applyThreads() }
         let payload = highlights.map { ["id": $0.id, "exact": $0.anchor.exact, "prefix": $0.anchor.prefix] as [String: Any] }
         guard let data = try? JSONSerialization.data(withJSONObject: payload), let json = String(data: data, encoding: .utf8) else { return }
         webView.evaluateJavaScript("window.__tb && __tb.highlight(\(json), \(activeID.map(String.init) ?? "null"))") { _, _ in }
@@ -153,6 +162,39 @@ final class DocumentWebController: NSObject {
         guard let data = try? JSONEncoder().encode(payload), let json = String(data: data, encoding: .utf8) else { return }
         formsJSON = json
         applyForms()
+    }
+
+    /// スレッドと帯のレビューを描き直す。書きかけの入力欄・返信・総括は残る
+    func setThreads(_ payload: DocumentThreads.Payload) {
+        guard let data = try? JSONEncoder().encode(payload), let json = String(data: data, encoding: .utf8) else { return }
+        threadsJSON = json
+        applyThreads()
+    }
+
+    /// 引用の検索（`__tb.rangeFor`）で置き場を決めるので、ハイライトの橋渡しの後に呼ぶ
+    private func applyThreads() {
+        guard let threadsJSON else { return }
+        webView.evaluateJavaScript("window.__tbThreads && __tbThreads.set(\(threadsJSON))") { _, _ in }
+    }
+
+    /// 選んだ所の下（anchor が無ければ末尾）にコメントの入力欄を開く
+    func compose(_ anchor: CommentAnchor?) {
+        let value: Any = anchor.map { ["exact": $0.exact, "prefix": $0.prefix, "suffix": $0.suffix] } ?? NSNull()
+        guard let data = try? JSONSerialization.data(withJSONObject: [value]), let json = String(data: data, encoding: .utf8) else { return }
+        webView.evaluateJavaScript("window.__tbThreads && __tbThreads.compose(\(json)[0])") { _, _ in }
+        selectionRect = nil
+    }
+
+    func closeComposer() {
+        webView.evaluateJavaScript("window.__tbThreads && __tbThreads.closeComposer()") { _, _ in }
+    }
+
+    /// 操作の結果をスレッドに返す（`kind` は add・reply・comment・review。失敗なら欄に文を出し、ボタンを戻す）
+    func threadResult(kind: String, id: Int64? = nil, error: String?) {
+        guard let data = try? JSONSerialization.data(withJSONObject: [kind, id.map { NSNumber(value: $0) } ?? NSNull(), error as Any]),
+            let json = String(data: data, encoding: .utf8)
+        else { return }
+        webView.evaluateJavaScript("window.__tbThreads && __tbThreads.result.apply(null, \(json))") { _, _ in }
     }
 
     /// コードブロックの欄を描き直す
@@ -202,10 +244,6 @@ final class DocumentWebController: NSObject {
         try? await webView.evaluateJavaScript(script)
     }
     #endif
-
-    func scroll(to commentID: Int64) {
-        webView.evaluateJavaScript("window.__tb && __tb.scrollTo(\(commentID))") { _, _ in }
-    }
 
     /// 今の選択範囲（引用のアンカー）。無ければ nil
     func selection() async -> CommentAnchor? {
@@ -260,8 +298,9 @@ final class DocumentWebController: NSObject {
 
     /// `forms` は本文の印を質問と送る文面の欄の置き場にし、欄の見た目と動きを足す（選択肢の見本の頁では足さない）
     static func html(for content: DocContent, textSize: Double, forms: Bool = true) -> String {
-        let formsStyle = forms ? DocumentForms.style : ""
+        let formsStyle = forms ? DocumentForms.style + DocumentThreads.style : ""
         let formsTail = forms ? DocumentForms.endSlot + "<script>\(DocumentForms.script)</script>" : ""
+        let threadsTail = forms ? "<script>\(DocumentThreads.script)</script>" : ""
         switch content.format {
         case .markdown:
             var escaping = HTMLEscaping()
@@ -273,7 +312,7 @@ final class DocumentWebController: NSObject {
             // シェルのコードブロックの［実行］は markdown の文書だけに置く（html の文書は見た目を変えない）
             let runsStyle = forms ? DocumentRuns.style : ""
             let runsTail = forms ? "<script>\(DocumentRuns.script)</script>" : ""
-            return "<!doctype html><html style=\"--tb-size:\(textSize)px\"><head><meta charset=\"utf-8\">\(viewport)<meta name=\"color-scheme\" content=\"light dark\"><style>\(markdownStyle)\(highlightStyle)\(formsStyle)\(runsStyle)\(scripts.style)</style></head><body class=\"tb-markdown\"><main>\(body)</main>\(scripts.script)\(formsTail)\(runsTail)<script>\(bridgeScript)</script></body></html>"
+            return "<!doctype html><html style=\"--tb-size:\(textSize)px\"><head><meta charset=\"utf-8\">\(viewport)<meta name=\"color-scheme\" content=\"light dark\"><style>\(markdownStyle)\(highlightStyle)\(formsStyle)\(runsStyle)\(scripts.style)</style></head><body class=\"tb-markdown\"><main>\(body)</main>\(scripts.script)\(formsTail)\(runsTail)<script>\(bridgeScript)</script>\(threadsTail)</body></html>"
         case .html:
             // 文書の見た目は変えない。ハイライトの見た目と選択の橋渡し、欄の置き場だけ足す。viewport が無ければ足す（iPhone で縮んで出る）
             var html = forms ? DocumentForms.placeSlots(in: content.content, changes: content.changes) : content.content
@@ -284,7 +323,7 @@ final class DocumentWebController: NSObject {
                     html = viewport + html
                 }
             }
-            let injection = "<style>\(highlightStyle)\(formsStyle)</style>\(formsTail)<script>\(bridgeScript)</script>"
+            let injection = "<style>\(highlightStyle)\(formsStyle)</style>\(formsTail)<script>\(bridgeScript)</script>\(threadsTail)"
             if let range = html.range(of: "</body>", options: [.caseInsensitive, .backwards]) {
                 return html.replacingCharacters(in: range, with: injection + "</body>")
             }
@@ -319,7 +358,10 @@ final class DocumentWebController: NSObject {
     static let bridgeScript = """
         (function(){
         const TB = window.__tb = { ranges: {} };
-        function textNodes(){ const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); const nodes = []; let n; while ((n = w.nextNode())) { if (n.parentElement && n.parentElement.closest('script,style')) continue; nodes.push(n); } return nodes; }
+        // アプリが本文に足した欄（スレッド・質問・帯）の文は、引用の検索と選択の対象にしない
+        const UI = 'script,style,[data-tb-ui],.tb-form,.tb-threads,.tb-run,.tb-run-bar';
+        function inUI(node){ const e = node && (node.nodeType === 1 ? node : node.parentElement); return !!(e && e.closest(UI)); }
+        function textNodes(){ const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); const nodes = []; let n; while ((n = w.nextNode())) { if (inUI(n)) continue; nodes.push(n); } return nodes; }
         function rangeFor(exact, prefix){
           const nodes = textNodes(); let full = ''; const starts = [];
           for (const n of nodes) { starts.push(full.length); full += n.nodeValue; }
@@ -335,24 +377,35 @@ final class DocumentWebController: NSObject {
           }
           return null;
         }
+        TB.rangeFor = rangeFor;
         TB.highlight = function(items, activeId){
           TB.ranges = {}; if (!('highlights' in CSS)) return;
           const all = [], active = [];
           for (const it of items) { const r = rangeFor(it.exact, it.prefix); if (!r) continue; TB.ranges[it.id] = r; (it.id === activeId ? active : all).push(r); }
           CSS.highlights.set('tb-comment', new Highlight(...all)); CSS.highlights.set('tb-comment-active', new Highlight(...active));
         };
-        TB.scrollTo = function(id){ const r = TB.ranges[id]; if (!r) return false; const el = r.startContainer.parentElement || document.body; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); return true; };
         TB.selection = function(){
           const s = window.getSelection(); if (!s || s.isCollapsed || s.rangeCount === 0) return null;
-          const r = s.getRangeAt(0); const exact = r.toString(); if (!exact.trim()) return null;
-          const pre = document.createRange(); pre.setStart(document.body, 0); pre.setEnd(r.startContainer, r.startOffset);
-          const post = document.createRange(); post.setStart(r.endContainer, r.endOffset); post.setEnd(document.body, document.body.childNodes.length);
-          return { exact: exact, prefix: pre.toString().slice(-64), suffix: post.toString().slice(0, 64) };
+          const r = s.getRangeAt(0); if (inUI(r.commonAncestorContainer)) return null;
+          const exact = r.toString(); if (!exact.trim()) return null;
+          // 前後の文は本文の文字だけで数える（間にスレッドがあると、引用の検索の前後と合わなくなる）
+          const nodes = textNodes(); let full = ''; let start = -1, end = -1;
+          for (const n of nodes) {
+            if (n === r.startContainer) start = full.length + r.startOffset;
+            if (n === r.endContainer) end = full.length + r.endOffset;
+            full += n.nodeValue;
+          }
+          if (start < 0 || end < 0) {
+            const pre = document.createRange(); pre.setStart(document.body, 0); pre.setEnd(r.startContainer, r.startOffset);
+            const post = document.createRange(); post.setStart(r.endContainer, r.endOffset); post.setEnd(document.body, document.body.childNodes.length);
+            return { exact: exact, prefix: pre.toString().slice(-64), suffix: post.toString().slice(0, 64) };
+          }
+          return { exact: exact, prefix: full.slice(Math.max(0, start - 64), start), suffix: full.slice(end, end + 64) };
         };
         let queued = false;
         function report(){
           queued = false;
-          const s = window.getSelection(); const has = !!(s && !s.isCollapsed && s.rangeCount > 0 && s.toString().trim().length > 0);
+          const s = window.getSelection(); const has = !!(s && !s.isCollapsed && s.rangeCount > 0 && s.toString().trim().length > 0 && !inUI(s.getRangeAt(0).commonAncestorContainer));
           const b = has ? s.getRangeAt(0).getBoundingClientRect() : null;
           const rect = b ? { x: b.left, y: b.top, width: b.width, height: b.height } : null;
           if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tb) window.webkit.messageHandlers.tb.postMessage({ type: 'selection', has: has, rect: rect });
@@ -371,6 +424,19 @@ final class DocumentWebController: NSObject {
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? [String: Any] else { return }
+            if body["type"] as? String == "threadsPending" {
+                let text = body["composer"] as? String
+                let replies = body["replies"] as? Bool ?? false
+                Task { @MainActor in
+                    self.owner?.composerText = text
+                    self.owner?.repliesPendingInput = replies
+                }
+                return
+            }
+            if let action = DocumentThreadAction(message: body) {
+                Task { @MainActor in self.owner?.onThreadAction?(action) }
+                return
+            }
             if body["type"] as? String == "formsPending" {
                 let value = body["value"] as? Bool ?? false
                 Task { @MainActor in self.owner?.formsPendingInput = value }

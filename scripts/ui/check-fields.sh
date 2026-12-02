@@ -54,16 +54,6 @@ for kind in title memo; do
     check "$kind: フォーカスが外れたら確定する" "$(events)" "commit"
 done
 
-# コメント・返信: ⇧↩ と ⌥↩ は改行、↩ は何もしない（送信はボタン）
-for kind in comment reply; do
-    open $kind "文"
-    key return '["shift"]'
-    key return '["option"]'
-    check "$kind: ⇧↩ と ⌥↩ は改行する" "$(text)" "3"
-    key return
-    check "$kind: ↩ は送らず、改行も入れない" "$(events)$(text)" "3"
-done
-
 # 待ち理由: ↩ と ⇧↩ は保存、⌥↩ は改行、Esc は取り消し
 open blocker "理由"
 key return

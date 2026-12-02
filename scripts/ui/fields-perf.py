@@ -103,14 +103,6 @@ def open_settings(app):
     time.sleep(2)
 
 
-def open_document(app):
-    app.post("/presentation", {"mode": "modal"})
-    app.post("/navigate", {"url": "taskboard://task/fixture-studio/120"})
-    time.sleep(1.5)
-    app.post("/doc/open", {"id": 1, "number": 120})
-    time.sleep(2.5)
-
-
 def open_conversation(app):
     app.post("/navigate", {"url": "taskboard://conversation/fixture-studio/c-gen"})
     time.sleep(4)
@@ -161,12 +153,8 @@ CASES = [
     ("列の説明", "stress", open_settings, nth(2)),
     ("案件の起動プロンプト", "stress", open_settings, nth(17)),
     ("列の起動プロンプト", "stress", open_settings, nth(18)),
-    ("文書の質問の自由記述", "stress", open_document, nth(0)),
-    ("レビューの総括", "stress", open_document, nth(2)),
     ("題のその場の編集", "stress", open_lab("title"), lab_field),
     ("メモのその場の編集", "stress", open_lab("memo"), lab_field),
-    ("コメント", "stress", open_lab("comment"), lab_field),
-    ("返信", "stress", open_lab("reply"), lab_field),
     ("待ち理由", "stress", open_lab("blocker"), lab_field),
     ("会話の入力欄", "conversations", open_conversation, nth(0)),
 ]
@@ -180,8 +168,6 @@ IOS_CASES = [
     ("列の起動プロンプト", "stress", open_settings, scrolled(38)),
     ("題のその場の編集", "stress", open_lab("title"), lab_field),
     ("メモのその場の編集", "stress", open_lab("memo"), lab_field),
-    ("コメント", "stress", open_lab("comment"), lab_field),
-    ("返信", "stress", open_lab("reply"), lab_field),
     ("待ち理由", "stress", open_lab("blocker"), lab_field),
     ("会話の入力欄", "conversations", open_conversation, nth(0)),
 ]

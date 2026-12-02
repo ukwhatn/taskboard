@@ -9,11 +9,8 @@ extension DocKey: @retroactive Identifiable {}
 
 /// 文書の画面の寸法
 enum DocumentMetrics {
-    /// 本文の欄の最小の幅。これとコメントの欄が並んで入らなければ、コメントは本文と切り替えて出す
+    /// 本文の欄の最小の幅
     static let bodyMinWidth: CGFloat = 640
-    /// コメントの欄の幅
-    static let comments: ClosedRange<CGFloat> = 300...380
-    static let commentsShare: CGFloat = 0.3
 }
 
 /// タスクの文書の一覧（詳細の欄の「文書」の節）。押すとパネルの帯の下を文書の画面にする（iPhone はシート）。
@@ -171,8 +168,7 @@ struct DocumentRow: View {
     }
 }
 
-/// 文書の画面。本文は読める幅（`ReadableWidth.text`）で中央に置き、右にコメントの欄（質問・コメント・レビューの送信）。
-/// 本文とコメントの欄が並んで入らない幅では、コメントの欄を本文と切り替えて出す。
+/// 文書の画面。質問・送る文面・コメントのスレッドは本文の中に、回答とレビューの送信は本文の下の帯に置く（`DocumentForms`・`DocumentThreads`）。
 /// パネル（会話の右の欄か、帯の下の全体）・別ウィンドウ・iPhone のシートで使う
 struct DocumentScreen: View {
     @Environment(AppModel.self) var model
@@ -206,14 +202,11 @@ struct DocumentScreen: View {
     @State private var selectedRev: Int?
     @State private var comments: [DocComment] = []
     @State private var asks: [Ask] = []
+    /// タスクのレビューの下書き（総括と、全文書の下書きのコメント）
+    @State private var reviewDraft: ReviewDraft?
     @State private var sideFailure: UserFacingError?
-    @State private var activeComment: Int64?
-    @State private var composer: Composer?
-    /// 選んだ所に重ねて書いているコメントと、その枠（web view の座標）
-    @State private var floating: Composer?
-    @State private var floatingRect: CGRect = .zero
-    /// nil は既定（質問・コメント・レビュー依頼があれば開く）
-    @State private var showsComments: Bool?
+    /// 削除を確かめている下書きのコメント
+    @State private var deleteTarget: DocComment?
     @State private var confirmDelete = false
     @State private var exported: ExportedFile?
     /// 前の版との差分を描いている（版の選択は差分の新しい側を選ぶ）
@@ -221,18 +214,10 @@ struct DocumentScreen: View {
     /// 今描いている差分の新しい側の版。本文を描いていれば nil
     @State private var shownDiff: Int?
     @State private var exportFailure: UserFacingError?
-    @State private var width: CGFloat = 0
-    /// 返信・質問の回答の書きかけがあるか（中の部品が `DocumentPendingInputKey` で知らせる）
+    /// 質問の回答の書きかけがあるか（中の部品が `DocumentPendingInputKey` で知らせる）
     @State private var pendingInput = false
     /// 今の本文のリモートコンテンツを許したか（許した値は `DocumentRemoteContent` が覚える。ここは描き直しのため）
     @State private var remoteAllowed = false
-
-    struct Composer: Identifiable {
-        var id = UUID()
-        var anchor: CommentAnchor?
-        var text = ""
-        var failure: UserFacingError?
-    }
 
     var body: some View {
         if let doc = model.fleet.document(for: key) {
@@ -251,49 +236,40 @@ struct DocumentScreen: View {
     @ViewBuilder
     private func screen(_ doc: Document) -> some View {
         let task = TaskKey(machine: doc.machine, number: doc.taskNumber)
-        let sideBySide = width >= DocumentMetrics.bodyMinWidth + DocumentMetrics.comments.lowerBound
-        // 狭い幅は本文から読む（質問があれば本文の上に帯を出す）
-        let commentsShown = showsComments ?? (sideBySide && defaultShowsComments(doc))
         VStack(spacing: 0) {
             if !inSheet {
-                bar(doc, commentsShown: commentsShown, sideBySide: sideBySide)
+                bar(doc)
                 Divider()
             }
-            HStack(spacing: 0) {
-                if sideBySide || !commentsShown {
-                    VStack(spacing: 0) {
-                        if let hosts = blockedRemoteHosts {
-                            Banner(kind: .notice, message: String(localized: "リモートコンテンツを読み込んでいません"),
-                                   detail: String(localized: "読み込み先：\(hosts.joined(separator: "・"))")) {
-                                Button("読み込む") { allowRemoteContent() }.controlSize(.small)
-                            }
-                            .padding(.horizontal, inset)
-                            .padding(.vertical, Space.row)
-                        }
-                        if !sideBySide || !commentsShown, let ask = openAsk {
-                            Banner(kind: .waiting, message: String(localized: "質問が\(ask.questions.count)件あります")) {
-                                Button("回答する") { focusForm(AppModel.formSlot(for: ask)) }.controlSize(.small)
-                            }
-                            .padding(.horizontal, inset)
-                            .padding(.vertical, Space.row)
-                        }
-                        reader(doc)
-                    }
+            if let hosts = blockedRemoteHosts {
+                Banner(kind: .notice, message: String(localized: "リモートコンテンツを読み込んでいません"),
+                       detail: String(localized: "読み込み先：\(hosts.joined(separator: "・"))")) {
+                    Button("読み込む") { allowRemoteContent() }.controlSize(.small)
                 }
-                if commentsShown {
-                    if sideBySide { Divider() }
-                    commentsPane(doc, task: task)
-                        .frame(width: sideBySide ? min(max(width * DocumentMetrics.commentsShare, DocumentMetrics.comments.lowerBound), DocumentMetrics.comments.upperBound) : nil)
-                        .frame(maxWidth: sideBySide ? nil : .infinity)
-                }
+                .padding(.horizontal, inset)
+                .padding(.vertical, Space.row)
             }
+            if let sideFailure {
+                Banner(kind: .error, message: sideFailure.text) {
+                    Button("再読み込み") { Task { await loadSide(task: task) } }.controlSize(.small)
+                }
+                .padding(.horizontal, inset)
+                .padding(.vertical, Space.row)
+            }
+            if let ask = openAsk {
+                Banner(kind: .waiting, message: String(localized: "質問が\(ask.questions.count)件あります")) {
+                    Button("回答する") { focusForm(AppModel.formSlot(for: ask)) }.controlSize(.small)
+                }
+                .padding(.horizontal, inset)
+                .padding(.vertical, Space.row)
+            }
+            reader(doc)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onPreferenceChange(DocumentPendingInputKey.self) { pendingInput = $0 }
         // タスクのパネルも Esc の前に見る（フォーカスが帯にあると、Esc はパネルが受ける）
         .transformPreference(DocumentPendingInputKey.self) {
-            $0 = $0 || web?.formsPendingInput == true
-                || [composer, floating].contains { $0?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false }
+            $0 = $0 || web?.formsPendingInput == true || web?.repliesPendingInput == true
+                || web?.composerText?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
         }
         #if os(macOS)
         // パネルの中だけ。別ウィンドウの Esc は何もしない（iPhone のシートは下の見えないボタン）
@@ -314,14 +290,11 @@ struct DocumentScreen: View {
         .toolbar {
             if inSheet {
                 ToolbarItem(placement: .cancellationAction) { Button("閉じる") { close() } }
-                ToolbarItem(placement: .principal) {
-                    readerSwitch(commentsShown: commentsShown, doc: doc)
-                }
                 ToolbarItem(placement: .primaryAction) {
                     moreMenu(doc)
                 }
                 #if os(iOS)
-                // 題は上のバーに出ない（本文とコメントの切り替えが中央にある）ので、切り替えは題と一緒に下のバーに置く
+                // 同じタスクの文書の切り替えは、題のメニューと一緒に下のバーに置く
                 if sequence.canSwitch {
                     ToolbarItemGroup(placement: .bottomBar) {
                         DocumentStepButtons(sequence: sequence) { switchDocument(to: $0) }
@@ -341,6 +314,7 @@ struct DocumentScreen: View {
             controller.openInApp = { [model] url in model.open(url, from: .link) }
             controller.onFormAction = { action in handleForm(action, doc: doc) }
             controller.onRunAction = { [runner, model, key] action in runner.handle(action, doc: key, model: model) }
+            controller.onThreadAction = { action in handleThread(action, doc: doc) }
             web = controller
         }
         .onChange(of: runner.payloadJSON) { _, json in web?.setRuns(json) }
@@ -354,13 +328,20 @@ struct DocumentScreen: View {
         .onChange(of: key) { _, _ in showsDiff = false }
         .task(id: "\(key)/\(doc.openComments)/\(doc.draftComments)/\(askSignature)") { await loadSide(task: task) }
         .onChange(of: comments) { _, _ in pushHighlights() }
-        .onChange(of: activeComment) { _, _ in pushHighlights() }
         .onChange(of: bodyTextSize) { _, size in web?.setTextSize(size) }
         .confirmationDialog("文書の削除", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("削除", role: .destructive) { delete() }
             Button("キャンセル", role: .cancel) {}
         } message: {
             Text("「\(doc.displayTitle)」を削除しますか？　コメントと質問も削除されます。この操作は元に戻せません。")
+        }
+        .confirmationDialog(
+            "コメントの削除", isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }), titleVisibility: .visible, presenting: deleteTarget
+        ) { comment in
+            Button("削除", role: .destructive) { deleteComment(comment, doc: doc) }
+            Button("キャンセル", role: .cancel) {}
+        } message: { _ in
+            Text("下書きのコメントを削除しますか？　この操作は元に戻せません。")
         }
         .fileExporter(isPresented: Binding(get: { exported != nil }, set: { if !$0 { exported = nil } }),
                       document: exported, contentType: exported?.type ?? .pdf, defaultFilename: exported?.name) { result in
@@ -400,8 +381,8 @@ struct DocumentScreen: View {
         }
     }
 
-    /// 上の帯。戻る・前と次の文書・題（押すと同じタスクの文書を選べる）・版・コメントの追加・コメントの欄の開閉（狭い幅では本文とコメントの切り替え）・その他
-    private func bar(_ doc: Document, commentsShown: Bool, sideBySide: Bool) -> some View {
+    /// 上の帯。戻る・前と次の文書・題（押すと同じタスクの文書を選べる）・版・コメントの追加・その他
+    private func bar(_ doc: Document) -> some View {
         HStack(spacing: Space.row) {
             if !inWindow, !inPane {
                 Button("戻る", systemImage: "chevron.left") { model.closeDoc() }
@@ -444,11 +425,6 @@ struct DocumentScreen: View {
                 .disabled(content == nil || showsDiff)
                 .controlSize(.small)
             }
-            if sideBySide {
-                commentToggle(commentsShown: commentsShown)
-            } else {
-                readerSwitch(commentsShown: commentsShown, doc: doc)
-            }
             moreMenu(doc)
             if inPane {
                 Button("閉じる", systemImage: "xmark") { model.closeDoc() }
@@ -460,18 +436,6 @@ struct DocumentScreen: View {
         }
         .padding(.horizontal, inset)
         .padding(.vertical, Space.inline)
-    }
-
-    /// 狭い幅（とiPhone）の、本文とコメントの切り替え
-    private func readerSwitch(commentsShown: Bool, doc: Document) -> some View {
-        let count = comments.isEmpty ? doc.openComments + doc.draftComments : comments.count
-        return Picker("表示", selection: Binding(get: { commentsShown }, set: { showsComments = $0 })) {
-            Text("本文").tag(false)
-            Text(count > 0 ? String(localized: "コメント\(count)") : String(localized: "コメント")).tag(true)
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .fixedSize()
     }
 
     /// 止めているリモートコンテンツのホスト。無いか許してあれば nil
@@ -520,9 +484,8 @@ struct DocumentScreen: View {
         model.docFormFocus = nil
     }
 
-    /// 欄の位置まで送る（狭い幅でコメントを出していれば本文に切り替える）
+    /// 欄の位置まで送る
     private func focusForm(_ slot: String?) {
-        if width < DocumentMetrics.bodyMinWidth + DocumentMetrics.comments.lowerBound { showsComments = false }
         guard let slot else { return }
         web?.scroll(toForm: slot)
     }
@@ -567,19 +530,6 @@ struct DocumentScreen: View {
         }
     }
 
-    private func commentToggle(commentsShown: Bool) -> some View {
-        Button {
-            showsComments = !commentsShown
-        } label: {
-            Label("コメント", systemImage: "sidebar.trailing")
-        }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
-        .hitTarget()
-        .accessibilityValue(commentsShown ? "開いています" : "閉じています")
-        .help(commentsShown ? "コメントを非表示" : "コメントを表示")
-    }
-
     private func moreMenu(_ doc: Document) -> some View {
         Menu {
             if supportsMultipleWindows && !inWindow {
@@ -612,13 +562,6 @@ struct DocumentScreen: View {
         .help("その他")
     }
 
-    /// 質問・コメント・レビュー依頼があればコメントの欄を開いて出す
-    private func defaultShowsComments(_ doc: Document) -> Bool {
-        doc.openComments > 0 || doc.draftComments > 0
-            || model.fleet.machineState(for: key.machine)?.reviewRequests[TaskKey(machine: doc.machine, number: doc.taskNumber)] != nil
-            || composer != nil
-    }
-
     @ViewBuilder
     private func reader(_ doc: Document) -> some View {
         Group {
@@ -632,70 +575,13 @@ struct DocumentScreen: View {
                 DocumentWebView(controller: web)
                     .overlay { if content == nil { ProgressView("読み込み中…") } }
                     .overlay {
-                        if model.canWrite(key.machine), content != nil, floating == nil, !showsDiff {
-                            FloatingCommentButton(web: web) { rect in Task { await startFloatingComment(at: rect) } }
+                        if model.canWrite(key.machine), content != nil, !showsDiff {
+                            FloatingCommentButton(web: web) { Task { await startComment() } }
                         }
-                    }
-                    .popover(item: $floating, attachmentAnchor: .rect(.rect(floatingRect)), arrowEdge: .bottom) { _ in
-                        CommentComposer(composer: Binding(get: { floating ?? Composer() }, set: { floating = $0 }), submit: submitFloatingComment) {
-                            floating = nil
-                            web.clearSelection()
-                        }
-                        #if os(macOS)
-                        .frame(width: DocumentMetrics.comments.upperBound)
-                        #else
-                        .presentationCompactAdaptation(.sheet)
-                        .presentationDetents([.medium])
-                        #endif
                     }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private func commentsPane(_ doc: Document, task: TaskKey) -> some View {
-        let draftCount = comments.filter { $0.state == .draft }.count + comments.flatMap(\.replies).filter { $0.state == .draft }.count
-        return VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.section) {
-                    if let sideFailure {
-                        Banner(kind: .error, message: sideFailure.text) {
-                            Button("再読み込み") { Task { await loadSide(task: task) } }.controlSize(.small)
-                        }
-                    }
-                    // 答えるのは本文の欄。ここは回答の状況と、欄へ送る入口だけ
-                    if let open = openAsk {
-                        HStack(alignment: .firstTextBaseline, spacing: Space.row) {
-                            Label(String(localized: "質問\(open.questions.count)件の回答待ち"), systemImage: "questionmark.bubble")
-                                .font(.callout).foregroundStyle(.orange)
-                            Spacer(minLength: Space.row)
-                            Button("質問へ移動") { focusForm(AppModel.formSlot(for: open)) }.controlSize(.small)
-                        }
-                    }
-                    let answered = asks.filter { $0.status == .answered }
-                    if !answered.isEmpty {
-                        AnsweredAsks(asks: answered)
-                    }
-                    if composer != nil {
-                        CommentComposer(composer: Binding(get: { composer ?? Composer() }, set: { composer = $0 }), submit: submitComment) {
-                            composer = nil
-                            web?.clearSelection()
-                        }
-                    }
-                    CommentsSection(comments: $comments, machine: key.machine, active: $activeComment) { id in
-                        // 引用を押したら本文へ（狭い幅では本文に切り替える）
-                        activeComment = activeComment == id ? nil : id
-                        if width < DocumentMetrics.bodyMinWidth + DocumentMetrics.comments.lowerBound { showsComments = false }
-                    }
-                }
-                .padding(Space.block)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            Divider()
-            ReviewComposer(task: task, draftCount: draftCount) { await loadSide(task: task) }
-                .padding(Space.block)
-        }
-        .background(.background.secondary)
     }
 
     private func close() {
@@ -714,10 +600,10 @@ struct DocumentScreen: View {
     /// 切り替えで移ってきても、前の文書には戻らない
     private func escape() {
         // 本文の欄の書きかけは、この画面の onPreferenceChange より外で足すので、ここで直接見る
-        switch DocumentEscape.action(composerText: composer?.text, pendingInput: pendingInput || web?.formsPendingInput == true) {
+        let pending = pendingInput || web?.formsPendingInput == true || web?.repliesPendingInput == true
+        switch DocumentEscape.action(composerText: web?.composerText, pendingInput: pending) {
         case .closeComposer:
-            composer = nil
-            web?.clearSelection()
+            web?.closeComposer()
         case .keep:
             break
         case .closeDocument:
@@ -769,9 +655,11 @@ struct DocumentScreen: View {
         do {
             async let comments = model.comments(key)
             async let asks = model.asks(task: task)
-            let loaded = (try await comments, try await asks)
+            async let review = model.reviewDraft(task: task)
+            let loaded = (try await comments, try await asks, try await review)
             self.comments = loaded.0
             self.asks = loaded.1.filter { $0.docID == key.id }
+            reviewDraft = loaded.2
             sideFailure = nil
         } catch {
             sideFailure = UserFacingError("コメントと質問を読み込めませんでした", error: error)
@@ -787,44 +675,96 @@ struct DocumentScreen: View {
     }
 
     private func pushHighlights() {
-        web?.setHighlights(highlightItems(), active: activeComment)
-        if let activeComment { web?.scroll(to: activeComment) }
+        web?.setHighlights(highlightItems(), active: nil)
     }
 
     // MARK: コメント
 
+    /// 選んだ所の下に入力欄を開く。選んでいなければ文書全体へのコメントとして末尾に開く
     private func startComment() async {
-        let anchor = await web?.selection()
-        composer = Composer(anchor: anchor)
-        showsComments = true
+        web?.compose(await web?.selection())
     }
 
-    /// 浮かせた［コメント］から、選んだ所に重ねて書く
-    private func startFloatingComment(at rect: CGRect) async {
-        guard let anchor = await web?.selection() else { return }
-        floatingRect = rect
-        floating = Composer(anchor: anchor)
+    /// スレッドの欄を描き直す値（変わったら描き直す）
+    func threadsPayload(_ doc: Document) -> DocumentThreads.Payload {
+        let requested = model.fleet.machineState(for: key.machine)?.reviewRequests[TaskKey(machine: doc.machine, number: doc.taskNumber)] != nil
+        return DocumentThreads.payload(
+            comments: comments, rev: content?.rev ?? doc.latestRev, review: reviewDraft, requested: requested,
+            canWrite: model.canWrite(key.machine), blocked: model.writeBlock(key.machine, "送信できません")?.text)
     }
 
-    /// 失敗したら書いた文を残し、入力欄の下に知らせる
-    private func submitComment(_ draft: Composer) async {
-        if let failure = await addComment(draft) { composer?.failure = failure } else { composer = nil }
+    /// 描き直すかを決める値。中身を JSON にして比べる
+    func threadsSignature(_ doc: Document) -> String {
+        (try? JSONEncoder().encode(threadsPayload(doc))).flatMap { String(data: $0, encoding: .utf8) } ?? ""
     }
 
-    private func submitFloatingComment(_ draft: Composer) async {
-        if let failure = await addComment(draft) { floating?.failure = failure } else { floating = nil }
+    func pushThreads(_ doc: Document) {
+        web?.setThreads(threadsPayload(doc))
     }
 
-    /// 足せたら一覧に入れて選択を外す。足せなければ知らせる文を返す
-    private func addComment(_ draft: Composer) async -> UserFacingError? {
-        guard let content, !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        do {
-            let added = try await model.addComment(key, rev: content.rev, anchor: draft.anchor, body: draft.text)
-            comments.append(added)
-            web?.clearSelection()
-            return nil
-        } catch {
-            return UserFacingError("コメントを追加できませんでした", error: error)
+    /// スレッドの操作を daemon に送り、コメントと下書きを読み直す（件数と状態は daemon の値で描く）
+    private func handleThread(_ action: DocumentThreadAction, doc: Document) {
+        let task = TaskKey(machine: doc.machine, number: doc.taskNumber)
+        switch action {
+        case .add(let anchor, let body):
+            guard let content else { return }
+            Task {
+                do {
+                    _ = try await model.addComment(key, rev: content.rev, anchor: anchor, body: body)
+                    await loadSide(task: task)
+                    web?.threadResult(kind: "add", error: nil)
+                } catch {
+                    web?.threadResult(kind: "add", error: UserFacingError("コメントを追加できませんでした", error: error)?.text)
+                }
+            }
+        case .reply(let id, let body):
+            guard let comment = comments.first(where: { $0.id == id }) else { return }
+            Task {
+                do {
+                    _ = try await model.replyComment(comment, on: key.machine, body: body)
+                    await loadSide(task: task)
+                    web?.threadResult(kind: "reply", id: id, error: nil)
+                } catch {
+                    web?.threadResult(kind: "reply", id: id, error: UserFacingError("返信を追加できませんでした", error: error)?.text)
+                }
+            }
+        case .resolve(let id, let resolved):
+            guard let comment = comments.first(where: { $0.id == id }) else { return }
+            Task {
+                do {
+                    _ = try await model.resolveComment(comment, on: key.machine, resolved)
+                    await loadSide(task: task)
+                    web?.threadResult(kind: "comment", id: id, error: nil)
+                } catch {
+                    let failure = resolved ? UserFacingError("コメントを解決にできませんでした", error: error) : UserFacingError("コメントを未解決に戻せませんでした", error: error)
+                    web?.threadResult(kind: "comment", id: id, error: failure?.text)
+                }
+            }
+        case .delete(let id):
+            deleteTarget = comments.first { $0.id == id }
+        case .saveSummary(let summary):
+            Task { try? await model.saveReviewSummary(task: task, summary: summary) }
+        case .submitReview(let summary):
+            Task {
+                do {
+                    try await model.submitReview(task: task, summary: summary)
+                    await loadSide(task: task)
+                    web?.threadResult(kind: "review", error: nil)
+                } catch {
+                    web?.threadResult(kind: "review", error: UserFacingError("レビューを送信できませんでした", error: error)?.text)
+                }
+            }
+        }
+    }
+
+    private func deleteComment(_ comment: DocComment, doc: Document) {
+        Task {
+            do {
+                try await model.deleteComment(comment, on: key.machine)
+                await loadSide(task: TaskKey(machine: doc.machine, number: doc.taskNumber))
+            } catch {
+                web?.threadResult(kind: "comment", id: comment.id, error: UserFacingError("コメントを削除できませんでした", error: error)?.text)
+            }
         }
     }
 
@@ -848,8 +788,10 @@ private struct FormsHandling: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: screen.formsInput(doc), initial: true) { screen.pushForms(doc) }
+            .onChange(of: screen.threadsSignature(doc), initial: true) { screen.pushThreads(doc) }
             .onChange(of: screen.web != nil) {
                 screen.pushForms(doc)
+                screen.pushThreads(doc)
                 screen.takeFormFocus()
             }
             .onChange(of: screen.model.docFormFocus, initial: true) { screen.takeFormFocus() }

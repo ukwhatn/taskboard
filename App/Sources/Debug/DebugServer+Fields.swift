@@ -175,13 +175,13 @@ extension DebugServer {
             // 測りの欄で呼ばれた確定・取り消し・送信の記録（古い順）と、欄の文
             return .json(200, ["events": LabField.events, "text": LabField.text])
         case ("POST", "/lab/field"):
-            // {"kind": "title" | "memo" | "link" | "comment" | "reply" | "blocker", "width": 400}。fixtures では書き込めず開けない欄（その場の編集・コメント・返信・待ち理由）を、
-            // その部品のまま載せた窓を開く（Mac は後ろに、iPhone と iPad は画面の上に重ねる。返信は一覧の中の private な関数なので、同じ指定の欄 `LabField.reply`）。{"close": true} で閉じる
+            // {"kind": "title" | "memo" | "link" | "blocker", "width": 400}。fixtures では書き込めず開けない欄（その場の編集・待ち理由）を、
+            // その部品のまま載せた窓を開く（Mac は後ろに、iPhone と iPad は画面の上に重ねる）。{"close": true} で閉じる
             let body = request.jsonBody ?? [:]
             Self.closeLabWindow()
             LabField.events = []
             if body["close"] as? Bool == true { return .json(200, ["ok": true]) }
-            guard let kind = LabField.Kind(rawValue: body["kind"] as? String ?? "") else { return .json(400, ["error": "kind は title / memo / link / comment / reply / blocker"]) }
+            guard let kind = LabField.Kind(rawValue: body["kind"] as? String ?? "") else { return .json(400, ["error": "kind は title / memo / link / blocker"]) }
             let item = model.fleet.machines.values.lazy.flatMap(\.workItems.values).first
             guard kind != .blocker || item != nil else { return .json(404, ["error": "fixtures に作業項目が無い"]) }
             guard let window = Self.openLabWindow(LabField(kind: kind, item: item).modifier(WindowRoot(model: model)), width: body["width"] as? Double ?? 400) else {
@@ -358,13 +358,12 @@ extension DebugServer {
 
 /// 測り用の窓の中身。欄の部品をそのまま、書いた文の持ち主（@State）と一緒に置く。確定・取り消し・送信は `events` に残す
 private struct LabField: View {
-    enum Kind: String { case title, memo, link, comment, reply, blocker }
+    enum Kind: String { case title, memo, link, blocker }
     @MainActor static var events: [String] = []
     @MainActor static var text = ""
     let kind: Kind
     let item: WorkItem?
     @State private var text = ""
-    @State private var composer = DocumentScreen.Composer()
 
     var body: some View {
         VStack(alignment: .leading) {
@@ -377,11 +376,6 @@ private struct LabField: View {
                 InlineField(
                     label: String(localized: "リンクのURL"), text: $text, font: .callout, lines: 1...1, prompt: "https://", commit: { Self.events.append("commit") },
                     cancel: { Self.events.append("cancel") })
-            case .comment:
-                CommentComposer(composer: $composer, submit: { _ in Self.events.append("submit") }, cancel: { Self.events.append("cancel") })
-            case .reply:
-                // `CommentsSection` の返信の欄と同じ指定
-                MultilineTextField(label: String(localized: "返信"), placeholder: String(localized: "返信"), text: $text, lines: 1...4, font: .callout, style: .roundedBorder)
             case .blocker:
                 if let item { BlockerEditor(item: item, save: { _, _ in Self.events.append("save") }, cancel: { Self.events.append("cancel") }) }
             }
@@ -389,7 +383,6 @@ private struct LabField: View {
         }
         .padding(Space.card)
         .onChange(of: text) { _, text in Self.text = text }
-        .onChange(of: composer.text) { _, text in Self.text = text }
     }
 }
 #endif

@@ -223,7 +223,7 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
 - `POST /field/key {"index","key","modifiers"}`: その欄の窓に /key と同じキーを直に渡す（Mac だけ。窓が前面に無くても届く）
 - `POST /field/scroll {"index","to":"bottom"}` か `{"index","dy"}`: iPhone と iPad で、欄を中に持つ一覧を送る（どちらも無ければその欄が見える所まで。Form は画面に出た行の欄しか作らない）
 - `POST /field/return {"index"}`: iPhone と iPad で、キーボードの ↩ と同じく delegate に聞いてから末尾に改行を入れる
-- `POST /lab/field {"kind":"memo"}`: fixtures では書き込めず開けない欄（title・memo・link のその場の編集、comment、reply、blocker）を、部品のまま載せた窓「測りの欄」に開く
+- `POST /lab/field {"kind":"memo"}`: fixtures では書き込めず開けない欄（title・memo・link のその場の編集、blocker）を、部品のまま載せた窓「測りの欄」に開く
   - Mac は後ろに、iPhone と iPad は画面の上に重ねる
   - `GET /lab/field` は、その欄で呼ばれた確定・取り消し・送信の記録
 - `POST /conversation/type {"text":"…","gapMs":80,"caret":false,"noop":false,"keep":false}`: 開いている会話の入力欄の文を 1 字ずつ伸ばし、打鍵ごとの主スレッドの時間・画面の更新間隔・body の回数を返す

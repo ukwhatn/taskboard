@@ -202,31 +202,3 @@ struct AskForm: View {
         }
     }
 }
-
-/// 回答済みの質問（読むだけ）
-struct AnsweredAsks: View {
-    let asks: [Ask]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.row) {
-            Text("回答済みの質問").textRole(.sectionTitle)
-            ForEach(asks) { ask in
-                ForEach(ask.questions) { q in
-                    let answer = ask.answers?.first { $0.questionID == q.id }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(q.question).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                        if let selected = answer?.selected, !selected.isEmpty {
-                            Text(selected.joined(separator: "、")).font(.callout)
-                        }
-                        if let text = answer?.freeText, !text.isEmpty {
-                            Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-                if ask.deliveredAt == nil {
-                    Text("セッションへの送信待ち").textRole(.caption)
-                }
-            }
-        }
-    }
-}

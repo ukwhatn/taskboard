@@ -36,7 +36,14 @@ enum DocumentForms {
             .replacingOccurrences(of: "\"", with: "&quot;")
     }
 
-    static let endSlot = "<div id=\"tb-forms-end\" class=\"tb-forms-end\"></div><div id=\"tb-forms-bar\" class=\"tb-forms-bar\" hidden></div>"
+    /// 末尾の置き場（印の無い質問と文面、そのほかのコメント）と下の帯。帯はレビューの区画（`DocumentThreads`）と質問の区画を並べ、両方が空なら隠す
+    static let endSlot = """
+        <div id="tb-forms-end" class="tb-forms-end"></div><div id="tb-threads-end" class="tb-threads-end"></div>\
+        <div id="tb-forms-bar" class="tb-forms-bar" data-tb-ui="bar" hidden><div class="tb-bar-inner"><div id="tb-bar-review"></div><div id="tb-bar-forms"></div></div></div>\
+        <script>window.__tbBar = { sync: function(){ const bar = document.getElementById('tb-forms-bar'); if (!bar) return; \
+        const shown = ['tb-bar-review', 'tb-bar-forms'].some(id => { const e = document.getElementById(id); return e && e.childElementCount > 0; }); \
+        bar.hidden = !shown; document.body.classList.toggle('tb-has-bar', shown); } };</script>
+        """
 
     /// 欄に出す質問の束: 本文と一緒に出した最新の束（印の位置）と、その後に `ask_user` で付けた束（末尾）
     static func shownAsks(_ asks: [Ask]) -> [Ask] {
@@ -232,7 +239,7 @@ enum DocumentForms {
         .tb-button:disabled{opacity:.45;cursor:default}
         .tb-error{color:#d70015;font-size:.86em;margin-top:\(Int(Space.inline))px} @media (prefers-color-scheme: dark){.tb-error{color:#ff6961}}
         .tb-forms-bar{position:fixed;left:0;right:0;bottom:0;padding:\(Int(Space.row))px \(Int(Space.block))px;background:color-mix(in srgb,Canvas 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid rgba(255,149,0,.35);font:13px -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:CanvasText}
-        .tb-forms-bar .tb-actions{margin:0;max-width:760px;margin:0 auto}
+        .tb-forms-bar .tb-actions{margin:0}
         body.tb-has-bar{padding-bottom:96px}
         """
     }
@@ -406,10 +413,9 @@ enum DocumentForms {
           const rest = unanswered(ask); if (rest.length) F.scrollTo(cardName(ask, rest[0]));
         }
         function updateBar(){
-          const bar = document.getElementById('tb-forms-bar'); if (!bar) return;
+          const bar = document.getElementById('tb-bar-forms'); if (!bar) return;
           const ask = openAsk(), drafts = openDrafts();
-          if (!ask && !drafts.length) { bar.hidden = true; document.body.classList.remove('tb-has-bar'); return; }
-          bar.hidden = false; document.body.classList.add('tb-has-bar');
+          if (!ask && !drafts.length) { bar.replaceChildren(); window.__tbBar && __tbBar.sync(); return; }
           const rest = ask ? unanswered(ask) : [], busy = !!F.busy['forms'], marked = approvals().length;
           const actions = el('div', 'tb-actions');
           const hint = el('span', 'tb-hint', F.errors['forms'] || F.data.blocked || (rest.length ? L('allRequired') : (!ask && !marked ? L('markRequired') : '')));
@@ -422,6 +428,7 @@ enum DocumentForms {
           s.disabled = !canSend(); s.addEventListener('click', send);
           actions.append(s);
           bar.replaceChildren(actions);
+          window.__tbBar && __tbBar.sync();
         }
         function render(){
           document.querySelectorAll('[data-tb-slot]').forEach(s => s.replaceChildren());
@@ -453,6 +460,7 @@ enum DocumentForms {
         F.firstOpen = function(){ const ask = openAsk(); if (ask && ask.questions.length) return cardName(ask, ask.questions[0]); const d = openDrafts()[0]; return d ? 'draft:' + d.id : null; };
         document.addEventListener('keydown', e => {
           if (e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return;
+          if (e.target && e.target.closest && e.target.closest('.tb-thread,.tb-review-panel')) return;
           if (openAsk() || openDrafts().length) { e.preventDefault(); send(); }
         });
         })();
