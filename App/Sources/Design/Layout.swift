@@ -214,6 +214,27 @@ enum WorkItemGraphMetrics {
     }
 }
 
+/// iPhone の右下のボタン、案件の切り替えの一覧、会話の画面の右から引き出す欄
+enum PhoneMetrics {
+    /// 右下のボタンの径
+    static let actionButton: CGFloat = 56
+    /// 根の一覧の下端に空ける分（最後の行が右下のボタンに隠れないように）
+    static let actionButtonClearance: CGFloat = 88
+    /// 長押しで切り替えの一覧を開くまでの秒数
+    static let switcherPress: Double = 0.3
+    static let switcherWidth: CGFloat = 300
+    static let switcherRow: CGFloat = 40
+    /// 長押しの後、ボタンからこれ以上指を離してから一覧の外で離すと、一覧を閉じる（ボタンの上で離したときは開いたまま残す）
+    static let switcherDismissDistance: CGFloat = 24
+    /// 引き出す欄の幅（画面の幅に対する割合と上限）
+    static let drawerShare: CGFloat = 0.88
+    static let drawerMaxWidth: CGFloat = 440
+    /// 右端のなぞりを受ける幅
+    static let edgeGrip: CGFloat = 20
+    /// 指を離したとき、欄の幅のこの割合より引いていれば開き切る（閉じるときも同じ）
+    static let drawerSnap: CGFloat = 0.35
+}
+
 /// 押せる範囲の最小の大きさ
 enum HitTarget {
     #if os(iOS)

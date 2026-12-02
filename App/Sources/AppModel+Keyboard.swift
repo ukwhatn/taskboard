@@ -53,12 +53,20 @@ extension AppModel {
 
     /// ⌘N の行き先: サイドバーで選んだ案件 → キーで選んでいるタスクの案件 → 先頭の案件
     var newTaskBoard: Board? {
-        if case .board(let machine, let id) = phoneTaskPath.last ?? sidebar, let board = fleet.board(id: id, on: machine) { return board }
+        let scope = Self.isPhone ? phoneTaskPath.last ?? phoneScope : sidebar
+        if case .board(let machine, let id) = scope, let board = fleet.board(id: id, on: machine) { return board }
+        // iPhone の根がオーケストレーターかタスクなしなら、そのマシンの先頭の案件
+        if case .orchestrator(let machine) = scope, let board = firstBoard(on: machine) { return board }
+        if case .unassigned(let machine) = scope, let board = firstBoard(on: machine) { return board }
         if let key = keyboardTarget, let task = fleet.task(for: key), let board = fleet.board(id: task.boardID, on: task.machine) { return board }
         for machine in orderedMachines {
             if let board = orderedBoards(machine.state, fleetID: machine.id).first { return board }
         }
         return nil
+    }
+
+    private func firstBoard(on machine: MachineID) -> Board? {
+        orderedMachines.first { $0.state.machine?.id == machine }.flatMap { orderedBoards($0.state, fleetID: $0.id).first }
     }
 
     func startNewTask() {

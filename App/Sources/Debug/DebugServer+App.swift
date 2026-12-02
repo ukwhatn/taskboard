@@ -17,6 +17,27 @@ extension DebugServer {
             }
             model.open(url, from: .debug)
             return .json(200, ["ok": true])
+        #if os(iOS)
+        case ("POST", "/phone"):
+            // iPhone の殻の操作（指の長押しとなぞりを simctl で送れないための代わり）。
+            // {"scope": "board/<machine>/<id>" | "overview" | "unassigned/<machine>" | "orchestrator/<machine>", "switcher": true, "drawer": true, "openTask": "<machine>/<n>", "newTask": true}
+            let body = request.jsonBody ?? [:]
+            if let id = body["scope"] as? String {
+                guard let item = SidebarItem(id: id) else { return .json(400, ["error": "scope の形が違う"]) }
+                model.choosePhoneScope(item)
+            }
+            if let open = body["switcher"] as? Bool { model.phoneScopeSwitcherOpen = open }
+            if let task = body["openTask"] as? String {
+                let parts = task.split(separator: "/").map(String.init)
+                guard parts.count == 2, let number = Int(parts[1]), let found = model.fleet.task(for: TaskKey(machine: MachineID(rawValue: parts[0]), number: number)) else {
+                    return .json(404, ["error": "タスクが無い"])
+                }
+                model.openFromPhoneList(found)
+            }
+            if let open = body["drawer"] as? Bool { model.phoneTaskDrawerOpen = open }
+            if body["newTask"] as? Bool == true { model.startNewTask() }
+            return .json(200, ["ok": true, "scope": model.phoneScope.id, "routes": model.phoneTaskRoutes.map(String.init(describing:))])
+        #endif
         case ("POST", "/appearance"):
             switch request.jsonBody?["scheme"] as? String {
             case "light": model.appearanceOverride = .light

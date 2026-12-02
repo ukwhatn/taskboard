@@ -41,6 +41,15 @@ extension AppModel {
         }
     }
 
+    /// iPhone の根の題（題を決める部品は iPhone の殻にだけある）
+    private var phoneScopeDebugTitle: String {
+        #if os(iOS)
+        phoneScopeTitle(phoneScope)
+        #else
+        ""
+        #endif
+    }
+
     /// DebugServer の `/state` が返す、画面の今。
     var debugDescription: [String: Any] {
         [
@@ -51,6 +60,11 @@ extension AppModel {
             "sessionFocus": sessionFocus.map { "\($0.scope)/\($0.item)" } as Any,
             "selectedTask": selectedTask.map { "\($0.machine.rawValue)/\($0.number)" } as Any,
             "phoneTaskConversation": phoneTaskItem?.description as Any,
+            "phone": [
+                "scope": phoneScope.id, "title": phoneScopeDebugTitle, "path": phoneTaskPath.map(\.id), "routes": phoneTaskRoutes.map(String.init(describing:)),
+                "showsTaskScreen": phoneShowsTaskScreen, "drawerOpen": phoneTaskDrawerOpen, "switcherOpen": phoneScopeSwitcherOpen,
+                "settingsOpen": phoneSettingsOpen,
+            ] as [String: Any],
             "activeConversation": activeConversation?.debugDescription as Any,
             "subscribedConversations": fleet.subscribedConversations.map { ["key": $0.key.description, "count": $0.value] },
             "keepsSubscriptions": fleet.keepsSubscriptions,

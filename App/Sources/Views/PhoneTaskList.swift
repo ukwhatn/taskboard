@@ -2,9 +2,8 @@
 import SwiftUI
 import TaskboardKit
 
-/// iPhone の「タスク」タブの一覧。先頭に対応待ち、次にピン留め、続けてマシンごとにオーケストレーターとタスクなし、列（並べ方で分けた組）の節を並べる。
-/// 字下げの木にせず、列は節の見出しにする（Mac・iPad のサイドバーの `SidebarTree` と出すタスクは同じ）。
-/// タブを押し直すとシステムが先頭へ戻すので、対応待ちの節は先頭に置く
+/// iPhone の根の「すべての案件」の一覧。先頭に対応待ち、次にピン留め、続けてマシンごとにオーケストレーターとタスクなし、列（並べ方で分けた組）の節を並べる。
+/// 字下げの木にせず、列は節の見出しにする（Mac・iPad のサイドバーの `SidebarTree` と出すタスクは同じ）
 struct PhoneTaskList: View {
     @Environment(AppModel.self) private var model
 
@@ -15,16 +14,7 @@ struct PhoneTaskList: View {
         let problems = model.fleet.conversationTiles.waiting.filter { if case .problem = $0.state { true } else { false } }
         let showsMachine = model.orderedMachines.count > 1
         List {
-            if !attention.isEmpty || !problems.isEmpty {
-                Section("対応待ち") {
-                    ForEach(attention) { item in
-                        PhoneAttentionRow(item: item, machine: showsMachine ? model.machineName(item.machine) : nil)
-                    }
-                    ForEach(problems) { tile in
-                        PhoneProblemRow(tile: tile, machine: showsMachine ? model.machineName(tile.id.machine) : nil)
-                    }
-                }
-            }
+            PhoneAttentionSection(items: attention, problems: problems, showsMachine: showsMachine)
             let pinned = model.pinnedSidebarTasks()
             if !pinned.isEmpty {
                 PhoneTaskSection(label: String(localized: "ピン留め"), rows: pinned.map { ($0, model.rowStatus(of: $0, waiting: waiting[$0.id] ?? [])) })
@@ -38,6 +28,33 @@ struct PhoneTaskList: View {
         }
         .toolbar {
             ToolbarItem { SidebarArrangementMenu() }
+        }
+    }
+}
+
+/// 対応待ちの節。見出しに数（アプリのアイコンのバッジと同じ集合）
+struct PhoneAttentionSection: View {
+    @Environment(AppModel.self) private var model
+    let items: [InboxItem]
+    let problems: [ConversationTile]
+    let showsMachine: Bool
+
+    var body: some View {
+        if !items.isEmpty || !problems.isEmpty {
+            Section {
+                ForEach(items) { item in
+                    PhoneAttentionRow(item: item, machine: showsMachine ? model.machineName(item.machine) : nil)
+                }
+                ForEach(problems) { tile in
+                    PhoneProblemRow(tile: tile, machine: showsMachine ? model.machineName(tile.id.machine) : nil)
+                }
+            } header: {
+                HStack {
+                    Text("対応待ち")
+                    Spacer()
+                    Text(verbatim: "\(items.count + problems.count)")
+                }
+            }
         }
     }
 }
@@ -174,8 +191,8 @@ private struct PhoneTaskSection: View {
     }
 }
 
-/// タスクの 1 行。番号と題を 2 行まで、下に札と委譲先の進み。会話が 1 つなら押すとその会話を、2 つ以上か無ければタスクの画面を開く
-private struct PhoneTaskRow: View {
+/// タスクの 1 行。番号と題を 2 行まで、下に札と委譲先の進み。押すと主の会話を、会話が無ければタスクの画面を開く（`AppModel.openFromPhoneList`）
+struct PhoneTaskRow: View {
     @Environment(AppModel.self) private var model
     let task: BoardTask
     let status: TaskRowStatus?
@@ -230,21 +247,6 @@ private struct PhoneListRow<Glyph: View, Caption: View>: View {
             Spacer(minLength: 0)
         }
         .contentShape(Rectangle())
-    }
-}
-
-extension AppModel {
-    /// iPhone の一覧の行を押したとき。会話が 1 つだけのタスクはその会話を、ほかはタスクの画面を積む。どちらも戻ると一覧
-    func openFromPhoneList(_ task: BoardTask) {
-        let rows = taskSessions(for: task).rows
-        guard rows.count == 1, let only = rows.first else {
-            navigate(to: .task(task.id, revealBoard: false), from: .sidebar)
-            // `navigate` は裏に案件のボードを積む（通知から開いたとき用）。一覧から開いたときは戻り先を一覧にする
-            phoneTaskPath = []
-            return
-        }
-        markRead(task)
-        phoneTaskRoutes = [.conversation(only.conversation.key)]
     }
 }
 #endif

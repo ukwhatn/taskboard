@@ -41,6 +41,8 @@ struct ConversationView: View {
     @State private var openFile: ChatFileRef?
     /// 会話の欄の高さ。問いのカードの高さの上限（半分）に使う
     @State private var height: CGFloat = 0
+    /// iPhone で右端から引き出しているタスクの詳細の量（指を離すまで）
+    @State private var drawerPull: CGFloat = 0
 
     /// `draft`・`revealedMenu`・`openFile` は snapshot 用（入力欄の文、ボタンを出しておく発言、開いた状態で出すファイル）
     init(
@@ -106,6 +108,9 @@ struct ConversationView: View {
                     stopGenerating: interrupting || !model.canWrite(key.machine) ? nil : { interrupt() },
                     backgroundTasks: ChatBackgroundTasks(conversation: conversation), jump: jump)
                 .equatable()
+                #if os(iOS)
+                .phoneTaskDrawerEdge(enabled: AppModel.isPhone && phoneTask != nil && !model.phoneTaskDrawerOpen, pull: $drawerPull)
+                #endif
             }
             if let conversation, feed.phase != .removed, openable {
                 // 会話の一覧より先に高さを取る（取らないと、狭いときに問いのカードが潰れる）
@@ -122,18 +127,25 @@ struct ConversationView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         #if os(iOS)
-        // iPhone は題と上の帯の操作を戻るボタンの行に置き、タブバーを隠して会話に高さを回す。状態と欄はシートで開く
+        // iPhone は題と上の帯の操作を戻るボタンの行に置く。状態と欄はシートで開き、タスクの詳細は右から引き出す
         .toolbar {
             if AppModel.isPhone, let conversation {
                 ToolbarItem(placement: .principal) { PhoneConversationTitle(conversation: conversation) }
+                if phoneTask != nil {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("タスクの詳細", systemImage: "sidebar.right") {
+                            withAnimation(.snappy) { model.phoneTaskDrawerOpen = true }
+                        }
+                    }
+                }
                 if feed.phase != .removed, openable {
                     ToolbarItem(placement: .topBarTrailing) { topBar(conversation, inNavigationBar: true) }
                 }
             }
         }
         .navigationBarTitleDisplayMode(AppModel.isPhone ? .inline : .automatic)
-        .toolbar(AppModel.isPhone ? .hidden : .automatic, for: .tabBar)
         .modifier(PhoneConversationSheets(conversation: conversation, feed: feed, fail: { failure = $0 }))
+        .phoneTaskDrawer(task: AppModel.isPhone ? phoneTask : nil, pull: $drawerPull)
         #endif
         .chatFilePane(feed, selection: $openFile, fontSize: size)
         .sheet(item: Binding(get: { feed.sheet }, set: { feed.sheet = $0 })) { sheet in
@@ -174,6 +186,13 @@ struct ConversationView: View {
             }
         }
     }
+
+    #if os(iOS)
+    /// iPhone で右から引き出すタスク（この会話が結ばれた、今あるタスク）
+    private var phoneTask: TaskKey? {
+        model.fleet.conversation(for: key).flatMap(model.taskKey(of:))
+    }
+    #endif
 
     private func topBar(_ conversation: Conversation, inNavigationBar: Bool = false) -> ConversationTopBar {
         ConversationTopBar(

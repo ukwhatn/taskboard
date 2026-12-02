@@ -1,41 +1,64 @@
 import SwiftUI
 import TaskboardKit
 
-/// iPhone のタスク画面。題と待ち理由（会話が帯に置いた計器を含む）、会話が会話の頭に置いた部品、会話（委譲先を含む）、右の欄と同じ切り替え（文書・作業項目・状態・差分と、右の欄の部品）を縦に並べる。
-/// 会話を押すとその画面へ進む。題とメモは押してその場で直し、リンクはチップの並びの＋で足す。削除は上のバーのメニュー、リンクを外すのは長押し。Mac と iPad はパネル（`TaskPanel`）
+/// iPhone のタスクの画面（会話の無いタスク）。中身は会話の画面の右から引き出す欄と同じ（`TaskDetailBody`）。
+/// 上のバーに［起動］と削除。Mac と iPad はパネル（`TaskPanel`）
 struct TaskDetailScreen: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.pageInset) private var inset
     let key: TaskKey
     @State private var deleting: BoardTask?
-    @State private var editing: TaskEditSheet?
 
     var body: some View {
         if let task = model.fleet.task(for: key) {
-            content(task)
+            TaskDetailBody(task: task) { model.phoneTaskItem = $0 }
+                .navigationTitle("#\(task.number)")
+                .navigationBarTitleDisplayModeInline()
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("起動", systemImage: "play.fill") { model.launchSheet = model.launchDraft(for: task) }
+                            .disabled(!model.canWrite(key.machine))
+                    }
+                    if model.canWrite(task.machine) {
+                        ToolbarItem(placement: .secondaryAction) {
+                            TaskDeleteButton(task: task, target: $deleting)
+                        }
+                    }
+                }
+                .taskDeleteDialog($deleting)
         } else {
             EmptyState("このタスクはありません", symbol: "questionmark.square.dashed", message: "削除されたか、接続していないMacのタスクです。")
         }
     }
+}
 
-    private func content(_ task: BoardTask) -> some View {
-        let sessions = model.taskSessions(for: task)
-        let conversations = sessions.conversations
-        let canLaunch = model.canWrite(key.machine)
+/// iPhone のタスクの詳細。題と待ち理由（会話が帯に置いた計器を含む）、会話が会話の頭に置いた部品、会話（委譲先を含む）、
+/// 右の欄と同じ切り替え（文書・作業項目・状態・差分と、右の欄の部品）を縦に並べる。題とメモは押してその場で直し、リンクはチップの並びの＋で足す。
+/// リンクを外すのは長押し。会話を押すと `openConversation`
+struct TaskDetailBody: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.pageInset) private var inset
+    let task: BoardTask
+    let openConversation: (ConversationKey) -> Void
+    @State private var editing: TaskEditSheet?
+
+    var body: some View {
+        let conversations = model.taskSessions(for: task).conversations
         let canEdit = model.canWrite(task.machine)
-        return ScrollView {
+        ScrollView {
             VStack(alignment: .leading, spacing: Space.section) {
                 TaskHeader(task: task, signals: model.cardSignals(for: task), showsNote: false, editable: canEdit)
                 VStack(alignment: .leading, spacing: Space.section) {
                     // 会話が会話の頭に置いた部品（初めは折りたたむ）
-                    PanelHead(task: key, divided: false)
+                    PanelHead(task: task.id, divided: false)
                         .environment(\.pageInset, 0)
                     if !conversations.isEmpty || canEdit {
                         PageSection("会話") {
                             VStack(alignment: .leading, spacing: Space.row) {
                                 ForEach(conversations) { conversation in
-                                    NavigationLink(value: PhoneRoute.conversation(conversation.key)) {
-                                        ConversationLinkRow(conversation: conversation)
+                                    Button {
+                                        openConversation(conversation.key)
+                                    } label: {
+                                        ConversationLinkRow(conversation: conversation, current: conversation.key == model.phoneTaskItem)
                                     }
                                     .buttonStyle(.plain)
                                     .contextMenu { ConversationMenuItems(conversation: conversation) }
@@ -48,41 +71,14 @@ struct TaskDetailScreen: View {
                             }
                         }
                     }
-                    TaskSidePane(task: task, editable: canEdit) { model.phoneTaskItem = $0 }
+                    TaskSidePane(task: task, editable: canEdit, openConversation: openConversation)
                         .environment(\.pageInset, 0)
                 }
                 .padding(.horizontal, inset)
             }
         }
         .contentMargins(.vertical, Space.block, for: .scrollContent)
-        .navigationTitle("#\(task.number)")
-        .navigationBarTitleDisplayModeInline()
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("起動", systemImage: "play.fill") { model.launchSheet = model.launchDraft(for: task) }
-                    .disabled(!canLaunch)
-            }
-            if model.canWrite(task.machine) {
-                ToolbarItem(placement: .secondaryAction) {
-                    TaskDeleteButton(task: task, target: $deleting)
-                }
-            }
-        }
-        .taskDeleteDialog($deleting)
         .taskSessionSheets(task: task, launch: Binding(get: { model.launchSheet }, set: { model.launchSheet = $0 }), editing: $editing)
-        // 文書の切り替えでシートを出し直さないよう、出すかどうかだけを item にせず Bool で持ち、中身が開いている文書を読む
-        .sheet(isPresented: docSheetShown) {
-            NavigationStack {
-                DocumentSheetContent(task: key)
-            }
-        }
-    }
-
-    /// 文書はシートで出す
-    private var docSheetShown: Binding<Bool> {
-        Binding(
-            get: { model.openDoc(in: key) != nil },
-            set: { if !$0 { model.closeDoc() } })
     }
 }
 
@@ -106,11 +102,12 @@ struct DocumentSheetContent: View {
     }
 }
 
-/// 会話の 1 行（iPhone のタスク画面、タスクなしの画面、紐づけのシート）。状態・題
+/// 会話の 1 行（iPhone のタスクの詳細、タスクなしの画面、紐づけのシート）。状態・題。`current` は今出している会話（右の矢印の代わりに印）
 struct ConversationLinkRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.today) private var today
     let conversation: Conversation
+    var current = false
 
     var body: some View {
         HStack(spacing: Space.row) {
@@ -123,11 +120,16 @@ struct ConversationLinkRow: View {
                 }
             }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(.tertiary).accessibilityHidden(true)
+            if current {
+                Text("表示中").textRole(.caption)
+            } else {
+                Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(.tertiary).accessibilityHidden(true)
+            }
         }
         .frame(minHeight: HitTarget.size)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(current ? .isSelected : [])
     }
 }
 

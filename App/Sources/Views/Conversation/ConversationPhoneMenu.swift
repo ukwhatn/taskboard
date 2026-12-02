@@ -82,12 +82,37 @@ struct ConversationPhoneMenu: View {
     }
 }
 
-/// iPhone の戻るボタンの行の題。2 行目にタスクの番号とマシンを出す（上の帯を外した分の文脈）
+/// iPhone の戻るボタンの行の題。2 行目にタスクの番号とマシンを出す（上の帯を外した分の文脈）。
+/// 同じタスクに会話が 2 つ以上あれば、押すとその会話の一覧のメニューを開き、選んだ会話へ切り替える
 struct PhoneConversationTitle: View {
     @Environment(AppModel.self) private var model
     let conversation: Conversation
 
     var body: some View {
+        let siblings = model.taskKey(of: conversation).flatMap(model.fleet.task(for:)).map { model.taskSessions(for: $0).conversations } ?? []
+        if siblings.count > 1 {
+            Menu {
+                ForEach(siblings) { sibling in
+                    Button {
+                        model.phoneTaskItem = sibling.key
+                    } label: {
+                        Label(sibling.displayTitle, systemImage: sibling.key == conversation.key ? "checkmark" : "text.bubble")
+                    }
+                }
+            } label: {
+                HStack(spacing: Space.inline) {
+                    title
+                    Image(systemName: "chevron.down").imageScale(.small).foregroundStyle(.secondary).accessibilityHidden(true)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("同じタスクの別の会話へ切り替えます")
+        } else {
+            title
+        }
+    }
+
+    private var title: some View {
         HStack(spacing: Space.inline) {
             StatusGlyph(conversation: conversation)
             VStack(spacing: 0) {

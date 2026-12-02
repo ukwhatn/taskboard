@@ -166,13 +166,13 @@ struct ConversationTopBar: View {
         return Menu {
             if let task = model.taskKey(of: conversation) {
                 Button {
-                    model.openTaskFromPhoneConversation(conversation)
+                    withAnimation(.snappy) { model.phoneTaskDrawerOpen = true }
                 } label: {
                     Label {
-                        Text("タスクを開く")
+                        Text("タスクの詳細")
                         Text(verbatim: "#\(task.number)")
                     } icon: {
-                        Image(systemName: "rectangle.stack")
+                        Image(systemName: "sidebar.right")
                     }
                 }
             }

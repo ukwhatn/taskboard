@@ -15,7 +15,7 @@
 - 上に「すべての案件」、その下にマシン → 案件 → 列 → タスクの 1 本の木（`OverviewSidebar`・`SidebarTree`）
   - 列は、タスクのある列だけ出す。完了・見送りのように案件の設定で畳む列は、初めは畳む
   - 木に出すタスクは、終了していない会話か、無視していない対応待ちのあるものだけ（`AppModel.sidebarTasks`）。寝かせているタスクはボードから開く
-  - iPhone の「タスク」タブも同じ木を `List` に並べる
+  - iPhone の根の「すべての案件」も同じ木を `List` に並べる（[phone.md](phone.md)）
 - マシンの最後に、どのタスクにも結ばれていない会話・定期起動があるときだけ「タスクなし」を出す（`SidebarItem.unassigned`・`UnassignedScreen`、`taskboard://unassigned/<machine>`）
 - マシンと案件はドラッグで並べ替え、マシン・案件・列の畳みはこの端末に覚える（`toggledSidebarNodes`）
 
@@ -79,7 +79,7 @@
 
 ### 並べ方
 
-- サイドバーの右上の「並べ方」（`SidebarArrangementMenu`。iPhone の「タスク」タブも同じ）で替え、この端末に覚える（`SidebarArrangement`）
+- サイドバーの右上の「並べ方」（`SidebarArrangementMenu`。iPhone の「すべての案件」も同じ）で替え、この端末に覚える（`SidebarArrangement`）
   - マシンの下の分け方: 案件と列（既定）・状態・なし
   - タスクの並び順: 番号・最近の動き（タスクの更新と会話の最後の動きの新しい方）・追加日・タイトル
 - マシンの段はどの分け方でも残す。どの分け方でも出すタスクは同じ

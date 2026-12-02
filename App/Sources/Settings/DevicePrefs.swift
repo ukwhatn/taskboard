@@ -44,6 +44,18 @@ struct DevicePrefs {
         nonmutating set { defaults.set(newValue, forKey: AppPreferences.onlyMachineIDKey) }
     }
 
+    /// iPhone の根に出す案件（`SidebarItem.id`）。設定とオーケストレーターは根にしないので戻さない
+    var phoneScope: SidebarItem {
+        get {
+            let stored = defaults.string(forKey: AppPreferences.phoneScopeKey).flatMap(SidebarItem.init(id:))
+            switch stored {
+            case .board?, .unassigned?: return stored ?? .overview
+            default: return .overview
+            }
+        }
+        nonmutating set { defaults.set(newValue.id, forKey: AppPreferences.phoneScopeKey) }
+    }
+
     var taskPresentation: TaskPresentation {
         get { defaults.string(forKey: AppPreferences.taskPresentationKey).flatMap(TaskPresentation.init(rawValue:)) ?? .side }
         nonmutating set { defaults.set(newValue.rawValue, forKey: AppPreferences.taskPresentationKey) }

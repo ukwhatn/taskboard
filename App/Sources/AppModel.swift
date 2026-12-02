@@ -3,11 +3,7 @@ import Observation
 import SwiftUI
 import TaskboardKit
 
-enum PhoneTab: String, Hashable {
-    case tasks, settings
-}
-
-/// iPhone の「タスク」タブのスタックに積む画面。型の違う値を 1 つの path に積めないので、ボード・タスク・セッションを 1 つの型にまとめる
+/// iPhone のスタックに積む画面。型の違う値を 1 つの path に積めないので、案件・タスク・セッションを 1 つの型にまとめる
 enum PhoneRoute: Hashable {
     case item(SidebarItem)
     case task(TaskKey)
@@ -33,6 +29,18 @@ enum SidebarItem: Hashable, Identifiable {
         case .settings: "settings"
         case .orchestrator(let machine): "orchestrator/\(machine.rawValue)"
         case .unassigned(let machine): "unassigned/\(machine.rawValue)"
+        }
+    }
+
+    /// `id` から戻す（iPhone の根の保存）。知らない形は nil
+    init?(id: String) {
+        let parts = id.split(separator: "/", maxSplits: 2).map(String.init)
+        switch (parts.first, parts.count) {
+        case ("overview", 1): self = .overview
+        case ("board", 3): self = .board(machine: MachineID(rawValue: parts[1]), id: parts[2])
+        case ("orchestrator", 2): self = .orchestrator(machine: MachineID(rawValue: parts[1]))
+        case ("unassigned", 2): self = .unassigned(machine: MachineID(rawValue: parts[1]))
+        default: return nil
         }
     }
 }
@@ -99,11 +107,22 @@ final class AppModel {
         didSet { prefs.machineOrder = machineOrder }
     }
     private var boardOrders: [String: [String]] = [:]
-    /// iPhone のタブと、「タスク」タブのスタック（ボード・接続先）
-    var phoneTab: PhoneTab = .tasks
+    /// iPhone の根の画面に出す案件（「すべての案件」・案件・オーケストレーター・タスクなし）。右下のボタンの長押しと題のメニューで替える
+    var phoneScope: SidebarItem = DevicePrefs().phoneScope {
+        didSet { prefs.phoneScope = phoneScope }
+    }
+    /// iPhone のスタックで根の上に積んだ画面（通知・URL・一覧の行から開いた案件・オーケストレーター・タスクなし）
     var phoneTaskPath: [SidebarItem] = []
-    /// iPhone の「タスク」タブで、タスク・オーケストレーター・タスクなしの画面から開いた会話。開いているタスクが替わると閉じる
+    /// iPhone で、開いているタスクのタスクの画面を積むか。会話のあるタスクは会話を直接積み、詳細は会話の画面の右から引き出す
+    var phoneShowsTaskScreen = false
+    /// iPhone で、タスク・オーケストレーター・タスクなしの画面から開いた会話。開いているタスクが替わると閉じる
     var phoneTaskItem: ConversationKey?
+    /// iPhone の会話の画面で、右から引き出したタスクの詳細
+    var phoneTaskDrawerOpen = false
+    /// iPhone の設定のシート
+    var phoneSettingsOpen = false
+    /// iPhone の右下のボタンの長押しで開く、案件の切り替えの一覧
+    var phoneScopeSwitcherOpen = false
     /// 画面を開いたときに札で選ぶ会話（サイドバー・通知から開いたもの、起動・再開した会話）。
     /// 画面が受けたら nil に戻す。iPhone は代わりに `phoneTaskItem` に積む（`AppModel.focus(_:in:)`）
     var sessionFocus: SessionFocus?
@@ -119,7 +138,10 @@ final class AppModel {
     var sessionHistories: [String: SessionHistory] = [:]
     var selectedTask: TaskKey? {
         didSet {
-            if selectedTask != oldValue { phoneTaskItem = nil }
+            if selectedTask != oldValue {
+                phoneTaskItem = nil
+                phoneTaskDrawerOpen = false
+            }
         }
     }
     /// 最近開いた会話の手元（新しく開いた順に 16 会話まで）

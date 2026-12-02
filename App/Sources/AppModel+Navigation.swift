@@ -124,7 +124,7 @@ struct SessionFocus: Hashable {
 
 /// 画面の移り方（サイドバー・iPhone のタブとスタック・`taskboard://` の URL）
 extension AppModel {
-    /// iPhone の殻（タブ）を使う端末か。札で選ぶか画面に積むかもこれで分ける（`RootView`）
+    /// iPhone の殻（根の一覧とスタック）を使う端末か。札で選ぶか画面に積むかもこれで分ける（`RootView`）
     static var isPhone: Bool {
         #if os(iOS)
         UIDevice.current.userInterfaceIdiom == .phone
@@ -163,9 +163,13 @@ extension AppModel {
         case .task(let key, let doc, let focus, let revealBoard):
             openTask(key, revealBoard: revealBoard)
             if let doc { openDoc = doc }
-            if let focus { self.focus(focus, in: .task(key)) }
+            if let focus { self.focus(focus, in: .task(key)) } else { showPhoneTask(key) }
         case .doc(let key):
-            if let doc = fleet.document(for: key) { openTask(TaskKey(machine: doc.machine, number: doc.taskNumber), revealBoard: true) }
+            if let doc = fleet.document(for: key) {
+                let task = TaskKey(machine: doc.machine, number: doc.taskNumber)
+                openTask(task, revealBoard: true)
+                showPhoneTask(task)
+            }
             openDoc = key
         case .conversation(let key):
             open(key, in: conversationScope(for: key))
@@ -179,7 +183,7 @@ extension AppModel {
             }
             show(pr: url)
         case .orchestrator(let machine, let focus):
-            // 動いていても止まっていても同じ画面で、止まっていれば画面の［起動］から起こす。iPhone は「タスク」タブに積む
+            // 動いていても止まっていても同じ画面で、止まっていれば画面の［起動］から起こす。iPhone は根の上に積む
             guard let machine = machine ?? orchestratorMachine else { return }
             closeTask()
             sidebar = .orchestrator(machine: machine)
@@ -266,16 +270,31 @@ extension AppModel {
     func closeTask() {
         selectedTask = nil
         openDoc = nil
+        phoneShowsTaskScreen = false
     }
 
     func closeDoc() {
         openDoc = nil
     }
 
-    /// 会話の画面の［タスクを開く］。タスクの画面だけを積み直す（スタックはタスク → 会話の順にしか積めない）
-    func openTaskFromPhoneConversation(_ conversation: Conversation) {
-        guard let task = taskKey(of: conversation) else { return }
-        phoneTaskRoutes = [.task(task)]
+    /// iPhone の一覧の行を押したとき。会話のあるタスクは主の会話を、無ければタスクの画面を積む。戻ると一覧
+    func openFromPhoneList(_ task: BoardTask) {
+        logNavigation(.task(task.id, revealBoard: false), from: .sidebar)
+        markRead(task)
+        if selectedTask != task.id { openDoc = nil }
+        selectedTask = task.id
+        showPhoneTask(task.id)
+    }
+
+    /// iPhone で開いたタスクの積み方。このタスクの会話を出していればそのまま、主の会話（札の先頭）があればそれを、無ければタスクの画面を積む
+    private func showPhoneTask(_ key: TaskKey) {
+        guard Self.isPhone, phoneTaskItem == nil else { return }
+        if let task = fleet.task(for: key), let main = taskSessions(for: task).rows.first?.conversation.key {
+            phoneShowsTaskScreen = false
+            phoneTaskItem = main
+        } else {
+            phoneShowsTaskScreen = true
+        }
     }
 
     /// 会話が結ばれた、今あるタスク
@@ -285,37 +304,51 @@ extension AppModel {
         return fleet.task(for: key) == nil ? nil : key
     }
 
-    /// 「タスク」タブのスタックの中身。ボード・オーケストレーター・タスクなし、開いているタスク、そこから開いた会話の順に積む
+    /// iPhone のスタックの中身。根の上に積んだ案件・オーケストレーター・タスクなし、開いているタスクの画面（`phoneShowsTaskScreen` のとき）、そこから開いた会話の順に積む。
+    /// 会話のあるタスクは、タスクの画面を挟まずに会話を積む（タスクは `selectedTask` に開いたまま）
     var phoneTaskRoutes: [PhoneRoute] {
         get {
             var routes = phoneTaskPath.map(PhoneRoute.item)
-            if let selectedTask { routes.append(.task(selectedTask)) }
+            if let selectedTask, phoneShowsTaskScreen { routes.append(.task(selectedTask)) }
             if let phoneTaskItem { routes.append(.conversation(phoneTaskItem)) }
             return routes
         }
         set {
             phoneTaskPath = newValue.compactMap { if case .item(let item) = $0 { item } else { nil } }
             let task = newValue.lazy.compactMap { if case .task(let key) = $0 { key } else { nil } }.last
-            if selectedTask != task {
-                if task == nil { closeTask() } else { selectedTask = task }
+            let conversation = newValue.lazy.compactMap { if case .conversation(let key) = $0 { key } else { nil } }.last
+            if let task {
+                if selectedTask != task { selectedTask = task }
+                phoneShowsTaskScreen = true
+            } else if conversation == nil {
+                closeTask()
+            } else {
+                phoneShowsTaskScreen = false
             }
             // 開いているタスクが替わると `selectedTask` が積んだ画面を外すので、その後に入れる
-            phoneTaskItem = newValue.lazy.compactMap { if case .conversation(let key) = $0 { key } else { nil } }.last
+            phoneTaskItem = conversation
         }
     }
 
-    /// iPhone でその項目のタブを開く
+    /// iPhone でその項目を開く。根に出している案件はそのまま根に戻り、ほかは根の上に積む。設定はシート
     func showPhone(_ item: SidebarItem) {
         compactSettingsSection = nil
         switch item {
         case .settings:
-            phoneTab = .settings
+            phoneSettingsOpen = true
         case .overview:
-            phoneTab = .tasks
+            phoneSettingsOpen = false
             phoneTaskPath = []
         case .board, .orchestrator, .unassigned:
-            phoneTab = .tasks
-            phoneTaskPath = [item]
+            phoneSettingsOpen = false
+            phoneTaskPath = item == phoneScope ? [] : [item]
         }
+    }
+
+    /// iPhone の根に出す案件を替える（右下のボタンの長押し・題のメニュー）。積んでいた画面は閉じる
+    func switchPhoneScope(to item: SidebarItem) {
+        phoneScope = item
+        closeTask()
+        phoneTaskPath = []
     }
 }

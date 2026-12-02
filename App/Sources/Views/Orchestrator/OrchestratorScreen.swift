@@ -45,8 +45,6 @@ struct OrchestratorScreen: View {
         .navigationTitle("オーケストレーター")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        // 動いている間は入力欄がオーケストレーターへの送信だけになるよう、セッションの画面と同じくタブバーを隠す
-        .toolbar(conversation == nil ? .automatic : .hidden, for: .tabBar)
         #endif
     }
 }

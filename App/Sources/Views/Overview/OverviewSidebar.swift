@@ -67,7 +67,7 @@ struct SidebarArrangementMenu: View {
     }
 }
 
-/// 先頭にピン留めの組、続けてマシンごとの木（Mac・iPad のサイドバー）。iPhone の「タスク」タブは `PhoneTaskList` で、同じタスクを節に分けて出す
+/// 先頭にピン留めの組、続けてマシンごとの木（Mac・iPad のサイドバー）。iPhone の根の「すべての案件」は `PhoneTaskList` で、同じタスクを節に分けて出す
 struct SidebarTree: View {
     @Environment(AppModel.self) private var model
     let selectable: Bool
@@ -117,7 +117,7 @@ struct NoMachineRow: View {
     }
 }
 
-/// 押すと選ぶ行。Mac・iPad はサイドバーの選択（tag）、iPhone は「タスク」タブに積む
+/// 押すと選ぶ行。Mac・iPad はサイドバーの選択（tag）、iPhone は根の上に積む
 struct SidebarItemRow<Content: View>: View {
     let item: SidebarItem
     let selectable: Bool

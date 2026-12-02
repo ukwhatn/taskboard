@@ -9,21 +9,22 @@ Taskboard.app（Mac・iPad・iPhone）の画面ごとの挙動。レイアウト
 | [conversation.md](conversation.md) | 会話の画面（一覧・発言・ツールの行・入力欄・添付・音声入力・コネクタ・設定の書き込み・ファイルの欄） |
 | [documents.md](documents.md) | 文書の画面と、選んだ所へのコメント |
 | [settings.md](settings.md) | 設定の窓と利用状況 |
+| [phone.md](phone.md) | iPhone の画面の道筋（根の案件・右下のボタン・案件の節・右から引き出すタスクの詳細） |
 
 ## 画面の構成
 
 - 画面はタスクボード（サイドバーとホーム）とタスク画面の 2 つ
 - Mac のホームは、会話を札で並べる見張り盤（`ConversationBoard`。既定）と、全体のボード（`OverviewBoard`）を ⌘B で切り替え、この端末に覚える（`AppModel.homeLayout`）
-- iPad と iPhone のホームは全体のボードだけ
+- iPad のホームは全体のボードだけ。iPhone は今の案件の画面を根にする（[phone.md](phone.md)）
 - 受信箱・PR の一覧・セッションの一覧・定期起動の一覧の画面は置かない
-- 設定は、Mac は ⌘, の設定ウィンドウ、iPad はサイドバーの「設定」、iPhone は「設定」タブ（iPhone のタブは「タスク」と「設定」の 2 本）
+- 設定は、Mac は ⌘, の設定ウィンドウ、iPad はサイドバーの「設定」、iPhone は上のバーの左の［設定］から開くシート
 
 ## 会話の置き場と行き先
 
 - どの会話も、タスク・オーケストレーター・タスクなしのどれかの画面で開く（Kit の `MachineState.home(of:)`）
   - 委譲先は、起こした側の置き場に入る（`AppModel.conversationScope`）
 - サイドバー・パレット・メニュー・通知・URL のどれも、`Destination` 1 つで行き先を決め、その画面の札でその会話を選ぶ（`AppModel.sessionFocus`）
-  - iPhone は「タスク」タブに画面を積み、その上に会話を積む
+  - iPhone は根の上に画面を積む。会話のあるタスクはタスクの画面を挟まずに会話を積む
 - URL の組み立てと読み取りは Kit の `TaskboardLink`
 
 ## リンクを押したとき

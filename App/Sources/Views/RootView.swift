@@ -1,7 +1,7 @@
 import SwiftUI
 import TaskboardKit
 
-/// プラットフォームごとの殻。Mac と iPad はサイドバーと中身の 2 列、iPhone はタブ。
+/// プラットフォームごとの殻。Mac と iPad はサイドバーと中身の 2 列、iPhone は今の案件を根にしたスタック（`PhoneShell`）。
 struct RootView: View {
     @Environment(AppModel.self) private var model
     #if os(macOS)
@@ -14,7 +14,7 @@ struct RootView: View {
         Group {
             #if os(iOS)
             if AppModel.isPhone {
-                phoneTabs
+                PhoneShell()
             } else {
                 splitView
             }
@@ -50,51 +50,6 @@ struct RootView: View {
         }
         #endif
     }
-
-    #if os(iOS)
-    /// iPhone は「タスク」と「設定」の 2 本
-    private var phoneTabs: some View {
-        @Bindable var model = model
-        return TabView(selection: $model.phoneTab) {
-            Tab("タスク", systemImage: "rectangle.grid.2x2", value: PhoneTab.tasks) {
-                // タスクも path に積む。navigationDestination(item:) で出すと、別のタスクに替えたときに閉じた知らせで選択が消え、
-                // タスクの画面から開くセッションも path に載らずに押せなかった
-                NavigationStack(path: $model.phoneTaskRoutes) {
-                    PhoneTaskList()
-                        .navigationTitle("タスク")
-                        .navigationDestination(for: PhoneRoute.self) { route in
-                            switch route {
-                            case .item(.board(let machine, let id)):
-                                if let board = model.fleet.board(id: id, on: machine) {
-                                    BoardView(board: board)
-                                } else {
-                                    EmptyState("この案件はありません", symbol: "rectangle.grid.2x2", message: "一覧から別の案件を開いてください。")
-                                }
-                            case .item(.orchestrator(let machine)):
-                                OrchestratorScreen(machine: machine)
-                            case .item(.unassigned(let machine)):
-                                UnassignedScreen(machine: machine)
-                            case .item:
-                                EmptyView()
-                            case .task(let key):
-                                TaskDetailScreen(key: key)
-                            case .conversation(let key):
-                                ConversationView(key: key, feed: model.conversationFeed(for: key)).id(key)
-                            }
-                        }
-                }
-                .modifier(FailureBanner())
-            }
-            .badge(model.inboxWaitingCount)
-            Tab("設定", systemImage: "gearshape", value: PhoneTab.settings) {
-                NavigationStack {
-                    SettingsView()
-                }
-                .modifier(FailureBanner())
-            }
-        }
-    }
-    #endif
 
     /// Mac / iPad はサイドバーと、全体のボード（か一覧）。タスクはその右（サイド）・全面・中央に開く。
     private var splitView: some View {

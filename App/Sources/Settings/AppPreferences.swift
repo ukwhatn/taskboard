@@ -38,6 +38,8 @@ enum AppPreferences {
     static let onlyMachineEnabledKey = ClientPref.onlyMachineEnabled.rawValue
     static let onlyMachineIDKey = "onlyMachine.id"
     static let taskPresentationKey = ClientPref.taskPresentation.rawValue
+    /// iPhone の根に出す案件（`AppModel.phoneScope`）
+    static let phoneScopeKey = "phone.scope"
     /// ホームの形（`HomeLayout`。⌘B）
     static let homeLayoutKey = "home.layout"
     static let taskPanelWidthKey = "taskPanel.width"

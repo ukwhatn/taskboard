@@ -51,7 +51,7 @@ extension AppModel {
     /// （含めないと、戻したときや表示を戻したときに鳴り直す）
     var inboxItemsIncludingHidden: [InboxItem] { fleet.inboxIncludingHidden }
 
-    /// Dock とアプリのバッジ、iPhone の「タスク」タブの数。無視した対応待ちは数えない。
+    /// Dock とアプリのバッジの数（iPhone の対応待ちの節と同じ集合）。無視した対応待ちは数えない。
     /// 会話の分は見張り盤の対応待ちの札（止まりの異常を含む）で数え、見張り盤の「対応待ち」の数と揃える
     var inboxWaitingCount: Int { fleet.conversationTiles.waitingCount(with: inboxItems) }
 
