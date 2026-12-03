@@ -266,7 +266,10 @@ extension DebugServer {
                     "triangle": screen(outline.frameOfOutlineCell(atRow: row)),
                 ]
             }
-            return .json(200, ["rows": rows, "toggled": model.toggledSidebarNodes.sorted(), "collapsedMachines": model.collapsedMachines.sorted(), "expandedBoard": model.expandedSidebarBoard as Any])
+            return .json(200, [
+                "rows": rows, "toggled": model.toggledSidebarNodes.sorted(), "collapsedMachines": model.collapsedMachines.sorted(), "expandedBoard": model.expandedSidebarBoard as Any,
+                "pinned": model.pinnedTasks.map { "\($0.machine.rawValue)/\($0.number)" },
+            ])
             #else
             return .json(404, ["error": "macOS だけ"])
             #endif

@@ -351,9 +351,10 @@ private struct TaskGroupTreeRow: View {
         let isExpanded = model.isSidebarNodeExpanded(id)
         let expanded = Binding(get: { isExpanded }, set: { model.setSidebarNode(id, expanded: $0) })
         DisclosureGroup(isExpanded: expanded) {
-            ForEach(rows, id: \.task.id) { row in
-                TaskTreeRow(task: row.task, status: row.status)
-                    .id(scrollable ? SidebarNode.taskRow(row.task.id) : "\(id)/\(row.task.machine.rawValue)/\(row.task.number)")
+            // List の行の id は組ごとに分ける。ピン留めのタスクは木の列の行にも出ていて、同じ TaskKey にすると List がドラッグを木の側の行として扱い、並べ替えを断る
+            ForEach(rows.map { (key: "\(id)/\($0.task.machine.rawValue)/\($0.task.number)", row: $0) }, id: \.key) { item in
+                TaskTreeRow(task: item.row.task, status: item.row.status)
+                    .id(scrollable ? SidebarNode.taskRow(item.row.task.id) : item.key)
             }
             .onMove(perform: move)
         } label: {
