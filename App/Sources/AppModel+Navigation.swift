@@ -159,6 +159,7 @@ extension AppModel {
             // 案件を選び直したのにパネルが前のタスクのまま残らないよう、開いていたタスクは閉じる
             closeTask()
             sidebar = .board(machine: machine, id: id)
+            revealInSidebar(machine, board: id)
             showPhone(sidebar)
         case .task(let key, let doc, let focus, let revealBoard):
             openTask(key, revealBoard: revealBoard)
@@ -250,6 +251,8 @@ extension AppModel {
         cursorTask = key
         if let task = fleet.task(for: key) {
             markRead(task)
+            // ピン留め・受信箱・通知・ボードのどこから開いても、サイドバーの木はそのタスクの案件を開いてその行まで送る
+            revealInSidebar(key.machine, board: task.boardID, task: task)
             let item = SidebarItem.board(machine: key.machine, id: task.boardID)
             // 中央・全面ではボードがタスクに隠れるので、裏の画面は替えない。閉じると開く前の画面に戻る
             if taskPresentation == .side {

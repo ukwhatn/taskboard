@@ -227,4 +227,39 @@ extension AppModel {
     func setSidebarNode(_ id: String, expanded: Bool, collapsedByDefault: Bool = false) {
         if expanded == collapsedByDefault { toggledSidebarNodes.insert(id) } else { toggledSidebarNodes.remove(id) }
     }
+
+    func isSidebarBoardExpanded(_ machine: MachineID, _ board: String) -> Bool {
+        expandedSidebarBoard == SidebarNode.board(machine, board)
+    }
+
+    /// 案件の節を開くと、ほかのマシンのものも含めて開いていた案件を畳む
+    func setSidebarBoard(_ machine: MachineID, _ board: String, expanded: Bool) {
+        let node = SidebarNode.board(machine, board)
+        if expanded {
+            expandedSidebarBoard = node
+        } else if expandedSidebarBoard == node {
+            expandedSidebarBoard = nil
+        }
+    }
+
+    /// 開いた案件・タスクまでサイドバーの木を開く。マシンと案件を開き、タスクなら畳んだ列も開いてその行まで送る。
+    /// iPhone はサイドバーの木を出さないので何もしない
+    func revealInSidebar(_ machine: MachineID, board: String, task: BoardTask? = nil) {
+        guard !Self.isPhone else { return }
+        collapsedMachines.remove(machine.rawValue)
+        setSidebarBoard(machine, board, expanded: true)
+        guard let task else { return }
+        if let column = fleet.board(id: board, on: machine)?.columns.first(where: { $0.id == task.columnID }) {
+            setSidebarNode(SidebarNode.column(machine, board, column.id), expanded: true, collapsedByDefault: column.collapsed)
+        }
+        sidebarScrollTarget = SidebarNode.taskRow(task.id)
+    }
+}
+
+/// サイドバーの節と行の id（開閉の保存と `ScrollViewReader` の送り先）
+enum SidebarNode {
+    static func board(_ machine: MachineID, _ board: String) -> String { "board/\(machine.rawValue)/\(board)" }
+    static func column(_ machine: MachineID, _ board: String, _ column: String) -> String { "column/\(machine.rawValue)/\(board)/\(column)" }
+    /// 木の中のタスクの行。ピン留めの組の行には付けない（同じタスクが 2 行あると送り先が決まらない）
+    static func taskRow(_ task: TaskKey) -> String { "tree/\(task.machine.rawValue)/\(task.number)" }
 }

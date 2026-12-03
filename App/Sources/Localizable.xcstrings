@@ -23,6 +23,16 @@
     "%@" : {
 
     },
+    "%@ %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$lld"
+          }
+        }
+      }
+    },
     "%@ %lld件" : {
       "localizations" : {
         "ja" : {
@@ -3710,6 +3720,9 @@
 
     },
     "対応待ち%lld" : {
+
+    },
+    "対応待ち%lld件" : {
 
     },
     "対応待ちの会話はありません" : {

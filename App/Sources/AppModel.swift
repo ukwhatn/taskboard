@@ -75,10 +75,16 @@ final class AppModel {
     var collapsedMachines: Set<String> = DevicePrefs().collapsedMachines {
         didSet { prefs.collapsedMachines = collapsedMachines }
     }
-    /// サイドバーの案件と列の節のうち、初めの開き方から切り替えたもの（`AppModel.isSidebarNodeExpanded`）
+    /// サイドバーの列と組の節のうち、初めの開き方から切り替えたもの（`AppModel.isSidebarNodeExpanded`）
     var toggledSidebarNodes: Set<String> = DevicePrefs().toggledSidebarNodes {
         didSet { prefs.toggledSidebarNodes = toggledSidebarNodes }
     }
+    /// サイドバーで開いている案件の節。全マシンで 1 つだけ開く（`AppModel.setSidebarBoard`）
+    var expandedSidebarBoard: String? = DevicePrefs().expandedSidebarBoard {
+        didSet { prefs.expandedSidebarBoard = expandedSidebarBoard }
+    }
+    /// サイドバーをこの行まで送る（`SidebarNode.taskRow`）。送ったら空に戻す
+    var sidebarScrollTarget: String?
     /// サイドバーの分け方とタスクの並び順（右上のメニュー「並べ方」）
     var sidebarArrangement: SidebarArrangement = DevicePrefs().sidebarArrangement {
         didSet { prefs.sidebarArrangement = sidebarArrangement }

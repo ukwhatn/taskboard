@@ -27,6 +27,7 @@ enum AppPreferences {
     static let sidebarMachineOrderKey = "sidebar.machineOrder"
     static let sidebarCollapsedKey = "sidebar.collapsed"
     static let sidebarToggledNodesKey = "sidebar.toggledNodes"
+    static let sidebarExpandedBoardKey = "sidebar.expandedBoard"
     /// サイドバーのタスクの行の「未読」の印（`UnreadMarks`）。未読の会話
     static let unreadConversationsKey = "sidebar.unreadConversations"
     static let recentConversationsKey = "navigation.recentConversations"

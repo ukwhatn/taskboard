@@ -22,6 +22,7 @@ struct OverviewSidebar: View {
                     model.closeTask()
                 }
             })
+        ScrollViewReader { proxy in
         List(selection: selection) {
             // 案件の行を選ぶとその案件だけを出す。ここで全部に戻す
             Label("すべての案件", systemImage: "square.grid.2x2")
@@ -39,6 +40,13 @@ struct OverviewSidebar: View {
         #if os(macOS)
         .listStyle(.sidebar)
         #endif
+        .onChange(of: model.sidebarScrollTarget) { _, target in
+            guard let target else { return }
+            model.sidebarScrollTarget = nil
+            // 開いた節の行は、開閉で作り直した木が組み上がるまで無い。組み終えてから送る
+            DispatchQueue.main.async { withAnimation { proxy.scrollTo(target) } }
+        }
+        }
         .toolbar {
             ToolbarItem { SidebarArrangementMenu() }
         }
@@ -157,12 +165,13 @@ private struct MachineTreeRow: View {
             case .state:
                 let active = model.sidebarActiveTasks(state)
                 ForEach(model.sidebarStateGroups(on: state, fleetID: fleetID, waiting: waiting, active: active), id: \.group) { group, rows in
-                    TaskGroupTreeRow(id: "state/\(fleetID)/\(group)", label: group.label, rows: rows)
+                    TaskGroupTreeRow(id: "state/\(fleetID)/\(group)", label: group.label, rows: rows, scrollable: true)
                 }
             case .none:
                 let active = model.sidebarActiveTasks(state)
                 ForEach(model.sidebarTasks(on: state, fleetID: fleetID, waiting: waiting, active: active)) { task in
                     TaskTreeRow(task: task, status: model.rowStatus(of: task, waiting: waiting[task.id] ?? []))
+                        .id(SidebarNode.taskRow(task.id))
                 }
             }
             if boards.isEmpty {
@@ -174,6 +183,7 @@ private struct MachineTreeRow: View {
         } label: {
             HStack(spacing: Space.inline) {
                 Text(name).fontWeight(.semibold).lineLimit(1)
+                SidebarWaitingMark(count: waiting.keys.filter { $0.machine == state.machine?.id }.count)
                 if !state.connected {
                     Image(systemName: "bolt.horizontal.circle").foregroundStyle(.secondary).help("未接続").accessibilityLabel("未接続")
                 }
@@ -266,9 +276,9 @@ private struct BoardTreeRow: View {
     let waiting: [TaskKey: [InboxItem]]
 
     var body: some View {
-        let id = "board/\(board.machine.rawValue)/\(board.id)"
-        let isExpanded = model.isSidebarNodeExpanded(id)
-        let expanded = Binding(get: { isExpanded }, set: { model.setSidebarNode(id, expanded: $0) })
+        let id = SidebarNode.board(board.machine, board.id)
+        let isExpanded = model.isSidebarBoardExpanded(board.machine, board.id)
+        let expanded = Binding(get: { isExpanded }, set: { model.setSidebarBoard(board.machine, board.id, expanded: $0) })
         let active = model.sidebarActiveTasks(state)
         let columns = board.orderedColumns.map { ($0, model.sidebarTasks(in: board, column: $0, state: state, waiting: waiting, active: active)) }.filter { !$0.1.isEmpty }
         DisclosureGroup(isExpanded: expanded) {
@@ -278,8 +288,15 @@ private struct BoardTreeRow: View {
         } label: {
             SidebarItemRow(item: .board(machine: board.machine, id: board.id), selectable: selectable) {
                 // 数は進行中のタスク
-                Label(board.name, systemImage: "rectangle.grid.2x2")
-                    .badge(board.openTaskCount(state.tasks.values))
+                Label {
+                    HStack(spacing: Space.inline) {
+                        Text(board.name).lineLimit(1)
+                        SidebarWaitingMark(count: waiting.keys.filter { $0.machine == board.machine && state.tasks[$0]?.boardID == board.id }.count)
+                    }
+                } icon: {
+                    Image(systemName: "rectangle.grid.2x2")
+                }
+                .badge(board.openTaskCount(state.tasks.values))
             }
         }
         .id("\(id)/\(isExpanded)")
@@ -295,7 +312,7 @@ private struct ColumnTreeRow: View {
     let waiting: [TaskKey: [InboxItem]]
 
     var body: some View {
-        let id = "column/\(board.machine.rawValue)/\(board.id)/\(column.id)"
+        let id = SidebarNode.column(board.machine, board.id, column.id)
         // 開閉が変わったら行を作り直す（`.id`）。木が描き直され続けている間は、Binding が変わっても画面の行（NSOutlineView）の開閉が追いつかず、
         // 押しても開閉せず、親を開き直すと開いていた。マシン・案件の節も同じ
         let isExpanded = model.isSidebarNodeExpanded(id, collapsedByDefault: column.collapsed)
@@ -305,6 +322,7 @@ private struct ColumnTreeRow: View {
         DisclosureGroup(isExpanded: expanded) {
             ForEach(tasks) { task in
                 TaskTreeRow(task: task, status: model.rowStatus(of: task, waiting: waiting[task.id] ?? []))
+                    .id(SidebarNode.taskRow(task.id))
             }
         } label: {
             Text(column.label)
@@ -326,6 +344,8 @@ private struct TaskGroupTreeRow: View {
     let rows: [(task: BoardTask, status: TaskRowStatus?)]
     /// ドラッグで並べ替える組（ピン留め）だけ渡す
     var move: ((IndexSet, Int) -> Void)?
+    /// 行を送り先にする（`SidebarNode.taskRow`）。ピン留めの組は木の行と同じタスクを出すので付けない
+    var scrollable = false
 
     var body: some View {
         let isExpanded = model.isSidebarNodeExpanded(id)
@@ -333,6 +353,7 @@ private struct TaskGroupTreeRow: View {
         DisclosureGroup(isExpanded: expanded) {
             ForEach(rows, id: \.task.id) { row in
                 TaskTreeRow(task: row.task, status: row.status)
+                    .id(scrollable ? SidebarNode.taskRow(row.task.id) : "\(id)/\(row.task.machine.rawValue)/\(row.task.number)")
             }
             .onMove(perform: move)
         } label: {
@@ -533,6 +554,22 @@ struct TaskRowMenuItems: View {
         // 1 つだけなら、その行の［終了］と同じになる
         if model.canWrite(task.machine), model.endTargets(of: task).count > 1 {
             Button("すべて終了") { model.requestEndAll(task) }
+        }
+    }
+}
+
+/// マシンと案件の見出しの、中にある対応待ちのタスクの数。タスクの行の自分の番の印と同じ橙で、畳んでいても見切れていても分かるようにする
+struct SidebarWaitingMark: View {
+    let count: Int
+
+    var body: some View {
+        if count > 0 {
+            Text("\(Image(systemName: "exclamationmark.circle.fill")) \(count)")
+                .monospacedDigit()
+                .foregroundStyle(.orange)
+            .help("対応待ち\(count)件")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("対応待ち\(count)件")
         }
     }
 }

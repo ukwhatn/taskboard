@@ -41,7 +41,6 @@ extension AppModel {
         let boards = orderedMachines.flatMap { orderedBoards($0.state, fleetID: $0.id) }
         guard boards.indices.contains(slot - 1) else { return }
         let board = boards[slot - 1]
-        collapsedMachines.remove(board.machine.rawValue)
         navigate(to: .board(machine: board.machine, id: board.id), from: .key)
         if homeShowsTiles {
             selectFirstTile()

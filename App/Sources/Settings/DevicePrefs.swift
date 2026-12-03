@@ -32,6 +32,11 @@ struct DevicePrefs {
         nonmutating set { defaults.set(newValue.sorted(), forKey: AppPreferences.sidebarToggledNodesKey) }
     }
 
+    var expandedSidebarBoard: String? {
+        get { defaults.string(forKey: AppPreferences.sidebarExpandedBoardKey) }
+        nonmutating set { defaults.set(newValue, forKey: AppPreferences.sidebarExpandedBoardKey) }
+    }
+
     /// 1 台だけ表示の間か。画面共有の途中で再起動しても戻らないよう、覚えておく
     var onlyMachineEnabled: Bool {
         get { defaults.bool(forKey: AppPreferences.onlyMachineEnabledKey) }
