@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 文書の本文で選んだ所の下に浮かせる［コメント］。下に入らなければ上に出す。選んだ所の枠が変わる（スクロール）たびに描き直すので、枠はここでだけ読む
+/// 文書の本文で選んだ所の下に浮かせる［コメント］。下に入らないか、選んだ所が下の帯に隠れていれば上に出す。選んだ所の枠が変わる（スクロール）たびに描き直すので、枠はここでだけ読む
 struct FloatingCommentButton: View {
     let web: DocumentWebController
     let start: () -> Void
@@ -8,9 +8,12 @@ struct FloatingCommentButton: View {
 
     var body: some View {
         GeometryReader { proxy in
+            // 帯の上に重ねないよう、本文が見えている下端までを置ける範囲にする
+            let limit = min(web.visibleBottom ?? proxy.size.height, proxy.size.height)
             if let rect = web.selectionRect, rect.maxY > 0, rect.minY < proxy.size.height {
                 let below = rect.maxY + Space.inline
-                let y = below + size.height <= proxy.size.height ? below : max(rect.minY - Space.inline - size.height, 0)
+                let above = rect.minY - Space.inline - size.height
+                let y = below + size.height <= limit ? below : min(max(above, 0), max(limit - size.height, 0))
                 Button { start() } label: {
                     Label("コメント", systemImage: "plus.bubble")
                         .font(.callout.weight(.medium))

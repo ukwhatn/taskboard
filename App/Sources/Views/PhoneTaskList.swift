@@ -38,22 +38,37 @@ struct PhoneAttentionSection: View {
     let items: [InboxItem]
     let problems: [ConversationTile]
     let showsMachine: Bool
+    /// 見出しを押して畳む（初めは開く）。件数が多いと下の節が最初の画面に出なくなるため
+    @State private var folded = false
 
     var body: some View {
         if !items.isEmpty || !problems.isEmpty {
             Section {
-                ForEach(items) { item in
-                    PhoneAttentionRow(item: item, machine: showsMachine ? model.machineName(item.machine) : nil)
-                }
-                ForEach(problems) { tile in
-                    PhoneProblemRow(tile: tile, machine: showsMachine ? model.machineName(tile.id.machine) : nil)
+                if !folded {
+                    ForEach(items) { item in
+                        PhoneAttentionRow(item: item, machine: showsMachine ? model.machineName(item.machine) : nil)
+                    }
+                    ForEach(problems) { tile in
+                        PhoneProblemRow(tile: tile, machine: showsMachine ? model.machineName(tile.id.machine) : nil)
+                    }
                 }
             } header: {
-                HStack {
-                    Text("対応待ち")
-                    Spacer()
-                    Text(verbatim: "\(items.count + problems.count)")
+                Button {
+                    withAnimation { folded.toggle() }
+                } label: {
+                    HStack(spacing: Space.inline) {
+                        Image(systemName: "chevron.right")
+                            .imageScale(.small)
+                            .rotationEffect(folded ? .zero : .degrees(90))
+                            .accessibilityHidden(true)
+                        Text("対応待ち")
+                        Spacer()
+                        Text(verbatim: "\(items.count + problems.count)").monospacedDigit()
+                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityValue(folded ? "閉じています" : "開いています")
             }
         }
     }

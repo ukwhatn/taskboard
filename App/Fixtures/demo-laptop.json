@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-01T09:19:42Z",
+ "generatedAt": "2026-12-03T08:30:55Z",
  "machine": {
   "id": "demo-laptop",
   "name": "MacBook Pro",
@@ -11,7 +11,7 @@
    "machine": "demo-laptop",
    "name": "個人開発",
    "position": 0,
-   "createdAt": "2026-10-03T15:19:42+09:00",
+   "createdAt": "2026-10-05T14:30:55+09:00",
    "columns": [
     {
      "id": "standing",
@@ -87,13 +87,13 @@
      "url": "https://github.com/demo-user/blog/pull/23",
      "kind": "github_pr",
      "note": "",
-     "addedAt": "2026-11-21T16:19:42+09:00"
+     "addedAt": "2026-11-23T15:30:55+09:00"
     }
    ],
    "sessions": [],
    "importedID": null,
-   "createdAt": "2026-11-21T16:19:42+09:00",
-   "updatedAt": "2026-12-01T17:49:42+09:00"
+   "createdAt": "2026-11-23T15:30:55+09:00",
+   "updatedAt": "2026-12-03T17:00:55+09:00"
   },
   {
    "machine": "demo-laptop",
@@ -106,8 +106,8 @@
    "links": [],
    "sessions": [],
    "importedID": null,
-   "createdAt": "2026-11-21T16:19:42+09:00",
-   "updatedAt": "2026-12-01T14:19:42+09:00"
+   "createdAt": "2026-11-23T15:30:55+09:00",
+   "updatedAt": "2026-12-03T13:30:55+09:00"
   },
   {
    "machine": "demo-laptop",
@@ -120,8 +120,8 @@
    "links": [],
    "sessions": [],
    "importedID": null,
-   "createdAt": "2026-11-21T16:19:42+09:00",
-   "updatedAt": "2026-11-30T03:19:42+09:00"
+   "createdAt": "2026-11-23T15:30:55+09:00",
+   "updatedAt": "2026-12-02T02:30:55+09:00"
   }
  ],
  "workItems": [
@@ -140,8 +140,8 @@
    "owner": "",
    "position": 0,
    "source": "session",
-   "createdAt": "2026-11-29T16:19:42+09:00",
-   "updatedAt": "2026-12-01T17:19:42+09:00"
+   "createdAt": "2026-12-01T15:30:55+09:00",
+   "updatedAt": "2026-12-03T16:30:55+09:00"
   },
   {
    "machine": "demo-laptop",
@@ -158,8 +158,8 @@
    "owner": "",
    "position": 1,
    "source": "session",
-   "createdAt": "2026-11-29T16:19:42+09:00",
-   "updatedAt": "2026-12-01T17:19:42+09:00"
+   "createdAt": "2026-12-01T15:30:55+09:00",
+   "updatedAt": "2026-12-03T16:30:55+09:00"
   }
  ],
  "documents": [],
@@ -169,7 +169,7 @@
  "links": [
   {
    "url": "https://github.com/demo-user/blog/pull/23",
-   "fetchedAt": "2026-12-01T09:17:42Z",
+   "fetchedAt": "2026-12-03T08:28:55Z",
    "pullRequest": {
     "state": "OPEN",
     "isDraft": true,

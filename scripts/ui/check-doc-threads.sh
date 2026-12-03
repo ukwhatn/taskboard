@@ -68,6 +68,13 @@ shot top
 ui_post /doc/select '{"text": "毎月ランクが動く"}' >/dev/null
 sleep 0.5
 shot selection
+# 選んだ所が下の帯に隠れるまで送ると、［コメント］は帯の上（選んだ所の上側）に出る
+js "const b = window.getSelection().getRangeAt(0).getBoundingClientRect(); window.scrollBy(0, b.top - document.getElementById('tb-forms-bar').getBoundingClientRect().top - 4); 'ok'" >/dev/null
+sleep 0.5
+check "選んだ所が帯に隠れる" "$(js "String(window.getSelection().getRangeAt(0).getBoundingClientRect().top >= document.getElementById('tb-forms-bar').getBoundingClientRect().top)")" true
+shot selection-under-bar
+js "window.getSelection().getRangeAt(0).startContainer.parentElement.scrollIntoView({block: 'center'}); 'ok'" >/dev/null
+sleep 0.5
 js "__tbThreads.compose(__tb.selection())" >/dev/null
 sleep 0.5
 check "入力欄は選んだ段落の直後" "$(js "String(document.querySelector('[data-tb-composer]').closest('[data-tb-ui=threads]').previousElementSibling.textContent.includes('毎月ランクが動く'))")" true

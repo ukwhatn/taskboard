@@ -5,12 +5,13 @@
 #
 #   scripts/ui/demo-shots.sh            先に Mac アプリ（DerivedDataOpt）と iOS シミュレータのビルド（scripts/sync-strings.sh と同じ置き場）を済ませておく
 # 文書の画面（doc-*.png）は fixtures で本文を出せないので、scripts/ui/demo-doc-shots.sh が一時の daemon で撮る。
-#   SIMULATOR（既定 iPhone 18 Pro の名前）、WIDTH（既定 1760）、HEIGHT（既定 1100）、MAC_ONLY=1 で iPhone を撮らない
+#   SIMULATOR（既定 iPhone 18 Pro の名前）、WIDTH（既定 1760）、HEIGHT（既定 1100）、MAC_ONLY=1 で iPhone を撮らない、IOS_ONLY=1 で Mac を撮らない
 set -uo pipefail
 export SCENARIO=demo+demo-laptop PORT=${PORT:-5793}
 source "$(dirname "$0")/lib.sh"
 images="$root/docs/images"
 
+if [ -z "${IOS_ONLY:-}" ]; then
 ui_launch >/dev/null 2>&1
 ui_frame "${WIDTH:-1760}" "${HEIGHT:-1100}"
 # サイドバーは状態ごとに並べ、lead と進行中の 1 件をピン留めする
@@ -34,6 +35,7 @@ for scheme in light dark; do
     mac_shot ask taskboard://conversation/demo-studio/d-rank "$scheme" docs
 done
 kill "$pid" 2>/dev/null
+fi
 [ -n "${MAC_ONLY:-}" ] && exit 0
 
 sim=$(xcrun simctl list devices available | sed -nE "s/^ *${SIMULATOR:-iPhone 18 Pro} \(([0-9A-F-]+)\).*/\1/p" | head -1)
@@ -44,7 +46,9 @@ xcrun simctl status_bar "$sim" override --time 9:41 --batteryState charged --bat
 xcrun simctl install "$sim" "$ios_app"
 xcrun simctl terminate "$sim" uk.whatn.taskboard.ios 2>/dev/null
 xcrun simctl launch "$sim" uk.whatn.taskboard.ios --scenario "$SCENARIO" --debug-port 5794 >/dev/null
-sleep 4
+# 入れ直した直後は起動に時間がかかり、決まった秒数では根の画面が描かれる前に撮れていた
+for _ in $(seq 60); do curl -sf localhost:5794/state >/dev/null && break; sleep 0.5; done
+sleep 3
 ios_shot() { # 名前 URL（空ならそのまま）
     [ -n "$2" ] && curl -sf -XPOST localhost:5794/navigate -d "{\"url\": \"$2\"}" >/dev/null && sleep 3
     xcrun simctl io "$sim" screenshot "$out/demo-ios.png" 2>/dev/null

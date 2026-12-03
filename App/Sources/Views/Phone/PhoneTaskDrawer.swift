@@ -52,6 +52,7 @@ private struct PhoneTaskDrawerEdge: ViewModifier {
 
 private struct PhoneTaskDrawer: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(\.displayScale) private var displayScale
     let task: TaskKey?
     @Binding var pull: CGFloat
     /// 開いた欄を右へ戻している量
@@ -109,6 +110,11 @@ private struct PhoneTaskDrawer: ViewModifier {
         }
         .background(Color(uiColor: .systemBackground))
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.card, bottomLeadingRadius: Radius.card))
+        // 暗い外観では欄の地も薄暗くした会話も黒で、影だけでは縁が見えない
+        .overlay(
+            UnevenRoundedRectangle(topLeadingRadius: Radius.card, bottomLeadingRadius: Radius.card)
+                .strokeBorder(Color(uiColor: .separator), lineWidth: 1 / displayScale)
+        )
         .shadow(color: .black.opacity(0.2), radius: 12, x: -2)
         .ignoresSafeArea(edges: .bottom)
         .accessibilityAddTraits(.isModal)

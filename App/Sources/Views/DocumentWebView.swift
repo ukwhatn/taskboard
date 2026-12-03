@@ -19,6 +19,8 @@ final class DocumentWebController: NSObject {
             if hasSelection != (selectionRect != nil) { hasSelection = selectionRect != nil }
         }
     }
+    /// 本文が見えている下端（web view の座標）。下の帯が出ていれば帯の上端で、選んだ所の枠と一緒に届く
+    private(set) var visibleBottom: CGFloat?
     private(set) var ready = false
     /// 読み込んだ本文の高さ（概況の自由の部品が、中身に合わせて欄の高さを決める）
     private(set) var contentHeight: CGFloat = 0
@@ -408,7 +410,9 @@ final class DocumentWebController: NSObject {
           const s = window.getSelection(); const has = !!(s && !s.isCollapsed && s.rangeCount > 0 && s.toString().trim().length > 0 && !inUI(s.getRangeAt(0).commonAncestorContainer));
           const b = has ? s.getRangeAt(0).getBoundingClientRect() : null;
           const rect = b ? { x: b.left, y: b.top, width: b.width, height: b.height } : null;
-          if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tb) window.webkit.messageHandlers.tb.postMessage({ type: 'selection', has: has, rect: rect });
+          const bar = document.getElementById('tb-forms-bar');
+          const bottom = bar && !bar.hidden ? bar.getBoundingClientRect().top : window.innerHeight;
+          if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tb) window.webkit.messageHandlers.tb.postMessage({ type: 'selection', has: has, rect: rect, bottom: bottom });
         }
         function queue(){ if (!queued) { queued = true; requestAnimationFrame(report); } }
         document.addEventListener('selectionchange', queue);
@@ -454,7 +458,11 @@ final class DocumentWebController: NSObject {
             let rect = (body["has"] as? Bool ?? false) ? (body["rect"] as? [String: Double]).map {
                 CGRect(x: $0["x"] ?? 0, y: $0["y"] ?? 0, width: $0["width"] ?? 0, height: $0["height"] ?? 0)
             } : nil
-            Task { @MainActor in self.owner?.selectionRect = rect }
+            let bottom = (body["bottom"] as? Double).map { CGFloat($0) }
+            Task { @MainActor in
+                self.owner?.visibleBottom = bottom
+                self.owner?.selectionRect = rect
+            }
         }
     }
 }
