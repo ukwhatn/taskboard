@@ -301,7 +301,7 @@ final class DocumentWebController: NSObject {
     /// `forms` は本文の印を質問と送る文面の欄の置き場にし、欄の見た目と動きを足す（選択肢の見本の頁では足さない）
     static func html(for content: DocContent, textSize: Double, forms: Bool = true) -> String {
         let formsStyle = forms ? DocumentForms.style + DocumentThreads.style : ""
-        let formsTail = forms ? DocumentForms.endSlot + "<script>\(DocumentForms.script)</script>" : ""
+        let formsTail = forms ? DocumentForms.endSlot + "<script>\(DocumentForms.liveInputScript)</script><script>\(DocumentForms.script)</script>" : ""
         let threadsTail = forms ? "<script>\(DocumentThreads.script)</script>" : ""
         switch content.format {
         case .markdown:

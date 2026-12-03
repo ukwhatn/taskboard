@@ -245,6 +245,24 @@ enum DocumentForms {
     }
 
     /// 欄の描画と答えの受け渡し。`__tbForms.set(payload)` で描き直す（書きかけの選択と文は残す）
+    /// 外から届いた更新で欄を描き直すのを、文字を打っている間（変換中を含む）とボタンを押している間は待たせ、入力欄を離れてから行う。
+    /// 描き直しは欄を作り直すので、打っている欄のフォーカスと変換が切れる（質問・送る文面・スレッド・総括で共通）
+    static let liveInputScript = """
+        window.__tbLive = (function(){
+        const waiting = new Set(); let pressing = false;
+        function typing(){
+          const a = document.activeElement; if (!a) return false;
+          if (a.isContentEditable || a.tagName === 'TEXTAREA') return true;
+          return a.tagName === 'INPUT' && !['checkbox','radio','button','submit'].includes(a.type);
+        }
+        function flush(){ if (typing() || pressing) return; const all = [...waiting]; waiting.clear(); all.forEach(f => f()); }
+        document.addEventListener('pointerdown', () => { pressing = true; }, true);
+        document.addEventListener('pointerup', () => { pressing = false; setTimeout(flush, 0); }, true);
+        document.addEventListener('focusout', () => setTimeout(flush, 0), true);
+        return { apply: function(f){ if (typing() || pressing) waiting.add(f); else f(); } };
+        })();
+        """
+
     static let script = """
         (function(){
         const F = window.__tbForms = { data: null, picks: {}, texts: {}, focus: {}, drafts: {}, marked: {}, busy: {}, errors: {}, pendingScroll: null };
@@ -445,8 +463,9 @@ enum DocumentForms {
           const now = openAsk();
           if (!now || (before && before.askID !== now.askID)) { F.busy['forms'] = false; }
           for (const id of Object.keys(F.marked)) { if (!data.drafts.some(d => d.id === id && !d.approved && !d.closed)) delete F.marked[id]; }
-          render(); pending();
+          __tbLive.apply(refresh);
         };
+        function refresh(){ render(); pending(); }
         F.result = function(kind, id, error){
           F.busy['forms'] = false; F.errors['forms'] = error; render();
         };

@@ -89,6 +89,17 @@ ui_post /key '{"key": "escape"}' >/dev/null
 sleep 1
 check "Esc は書きかけの入力欄を閉じない" "$(js "String(!!document.querySelector('[data-tb-composer]'))")" true
 shot composer
+# 打っている間に別のコメントが届いても欄を作り直さず（フォーカスと文が残る）、欄を離れてから届いた分を出す
+# 画面がコメントを読み直すのは未解決と下書きの数が変わったときなので、下書きのコメントを足して確かめ、後で消す
+js "document.querySelector('[data-tb-composer-text]').focus(); 'ok'" >/dev/null
+extra=$(comment "" "入力中に届いたコメントです。")
+sleep 4
+check "入力中は欄を作り直さない" "$(js "String(document.activeElement && document.activeElement.dataset.tbComposerText === '1' && document.activeElement.value.length > 0)")" true
+check "入力中は届いたコメントを待たせる" "$(js "String(document.querySelectorAll('#tb-threads-end .tb-thread').length)")" 2
+js "document.activeElement.blur(); 'ok'" >/dev/null
+check "欄を離れると届いたコメントを出す" "$(wait_for "String(document.querySelectorAll('#tb-threads-end .tb-thread').length)" 3)" 3
+api "/v1/comments/$extra" -XDELETE >/dev/null
+wait_for "document.querySelector('#tb-bar-review .tb-chip')?.textContent" "下書き1件" >/dev/null
 js "document.querySelector('[data-tb-composer] .tb-primary').click(); 'ok'" >/dev/null
 check "下書きを追加すると入力欄を閉じる" "$(wait_for "String(!document.querySelector('[data-tb-composer]'))" true)" true
 check "帯の件数が増える" "$(wait_for "document.querySelector('#tb-bar-review .tb-chip')?.textContent" "下書き2件")" "下書き2件"

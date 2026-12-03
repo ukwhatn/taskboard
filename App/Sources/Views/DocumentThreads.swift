@@ -312,7 +312,8 @@ enum DocumentThreads {
           T.busy['review'] = true; T.errors['review'] = null; renderReview();
           post({ type: 'submitReview', summary: T.summary || '' });
         }
-        T.set = function(data){ T.data = data; render(); pending(); };
+        T.set = function(data){ T.data = data; __tbLive.apply(refresh); };
+        function refresh(){ render(); pending(); }
         // 選んだ所の下に入力欄を開く（anchor が無ければ末尾）。書きかけがあれば差し替えず、その欄へ送る
         T.compose = function(anchor){
           if (T.composer && T.composer.text.trim()) { focus('[data-tb-composer-text]'); return false; }
