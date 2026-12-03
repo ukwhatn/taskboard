@@ -182,7 +182,7 @@ actor ClaudeAccounts {
     }
 }
 
-/// `claude-accounts.json`: `{"default": "main", "accounts": [{"name": "sub", "tokenFile": "~/path/.env", "tokenVariable": "CLAUDE_TOKEN", "boards": ["DAS"]}]}`。
+/// `claude-accounts.json`: `{"default": "main", "accounts": [{"name": "sub", "tokenFile": "~/path/.env", "tokenVariable": "CLAUDE_TOKEN", "boards": ["Storefront"]}]}`。
 /// `tokenVariable` があれば、ファイルの `NAME=value` の行から読む（無ければファイル全体がトークン）。`boards` は、そのアカウントで起こす案件（id か名前）。
 /// `default` は、割り当ての無い会話を起こすアカウント（省けばマシンのログイン）
 struct ClaudeAccountsConfig: Decodable, Equatable {

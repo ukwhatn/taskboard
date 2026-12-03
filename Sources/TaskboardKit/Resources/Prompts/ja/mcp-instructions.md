@@ -16,7 +16,7 @@ taskboard は案件 → 列 → タスク → 作業項目のボード。タス�
   - 全体の状態は health、受信箱は inbox_list
   - 案件は board_create・board_update、タスクを別の案件へ移すのは task_update の board
   - 定期起動は schedule_*
-  - セッションの停止・再開・画面は session_stop・session_resume・session_screen。用済みになった委譲先の会話は session_stop の close で終了する（host の会話の終了も同じ）。自分の会話は session_exit で、このターンの後に終了する
+  - セッションの停止・再開は session_stop・session_resume。用済みになった委譲先の会話は session_stop の close で終了する（host の会話の終了も同じ）。自分の会話は session_exit で、このターンの後に終了する
   - 予定（wake）は wake_create。決めた時刻に会話へ指示を送り、止まった・終了した会話は再開する。close: true で、このターンの後に自分を終了しておける
   - タスクにリンクした PR・issue のマージ・クローズ・CI・レビュー・コメント・conflict は、taskboard がタスクの lead に自動で通知する。PR を作成したら、そのタスクにリンクされていれば待つだけでよく（ブランチの PR はターンの終わりに自動でリンクされる）、gh を回したり監視を作ったりしない
   - watch_create で待つのは、リンクの通知では対応できない場合だけ: PR がタグに含まれる（tag_pattern）、決めた動きで手順を始める（events）、1 回だけ・期限つき、委譲先が自分で受ける、ほかのタスクの PR・リンクしない PR（link: false）。動きがあれば会話へ通知する（止まった会話は再開する）。lead 宛てで絞り込みの無い PR の監視は作らず、PR をリンクして指示をリンクに残す

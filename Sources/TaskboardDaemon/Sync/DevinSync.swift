@@ -273,7 +273,7 @@ public actor DevinSync {
     }
 }
 
-/// `devin.json`: `{"accounts": [{"name": "das", "tokenFile": "~/path/.env.local", "tokenVariable": "DEVIN_API_KEY", "boards": ["DAS"]}]}`。
+/// `devin.json`: `{"accounts": [{"name": "storefront", "tokenFile": "~/path/.env.local", "tokenVariable": "DEVIN_API_KEY", "boards": ["Storefront"]}]}`。
 /// アカウントは org ごと。`tokenVariable` があれば、ファイルの `NAME=value` の行から読む（無ければファイル全体がトークン）。
 /// `boards` は、そのアカウントを先に試す案件（id か名前）。`apiBase` は省ける
 struct DevinConfig: Decodable, Equatable {
