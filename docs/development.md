@@ -171,6 +171,8 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
 - `GET /chat/question`・`POST /chat/answer {"choices":[2]}`: AskUserQuestion の今の問（画面を読み直す）と、質問の欄の［次へ］・［回答を送信］（`"other"` で自由記述。確かめの画面は `{}`）
 - `GET /chat/selection`: 会話の一覧が選んでいる文（⌘C で写す文。クリップボードには書かない）
 - `GET /chat/menu`: 選んでいる会話の一覧の右クリックのメニューの項目（メニューは開かず、実行もしない）
+- `GET /chat/links`: 会話の一覧に置いている文のリンク（描いている字・行き先・頭の枠）
+- `POST /chat/press {"x":100,"y":200}`: その位置の会話の文に、押して離すのを直に渡す（後ろの窓の文には `/click` の押下が届かないため。リンクを押す確かめ）
 - `POST /session/mode {"mode":"chat"}`: セッションの表示（chat / terminal）。UserDefaults に残る
 - `POST /session/actions {"action":"find"}`: 表示のメニューの［検索…］（zoomIn / zoomOut / zoomReset は拡大・縮小・実際のサイズ）。開いているチャット・会話・端末が受け、受ける画面が無ければ 409
 

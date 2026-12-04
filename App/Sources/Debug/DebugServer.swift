@@ -36,7 +36,7 @@ import UserNotifications
 /// - `GET  /chat`（会話の末尾と貼った画像）/ `POST /chat/paste {"path"}`（画像のファイルを入力欄に貼る）/ `POST /chat/send {"text"}`（貼った画像も送る）
 /// - `GET  /prs` / `POST /prs/open {"url"}`（結んだタスクの PR の欄か、タスクなしの画面で開く）/ `POST /prs/refresh` / `GET /prs/detail?url=`（daemon から中身を取る）
 /// - `GET  /elements?kind=&id=&label=`（`View.debugFrame` の目印と AppKit のボタンの画面の位置。プロセスの中から読むので許可が要らない）/ `GET /windows`（窓の枠と画面の使える枠）
-/// - `GET  /board/card-frames`（全体のボードのカードの描かれた位置と、ボードの見えている範囲）/ `GET /chat/menu`（選んだ発言の右クリックのメニューの項目）
+/// - `GET  /board/card-frames`（全体のボードのカードの描かれた位置と、ボードの見えている範囲）/ `GET /chat/menu`（選んだ発言の右クリックのメニューの項目）/ `GET /chat/links`（会話の一覧の文のリンクの字・行き先・位置）/ `POST /chat/press {"x", "y"}`（その位置の会話の文に押して離すのを直に渡す）
 @MainActor
 final class DebugServer {
     static let shared = DebugServer()
