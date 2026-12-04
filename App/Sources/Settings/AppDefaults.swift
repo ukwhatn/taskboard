@@ -1,4 +1,8 @@
 import Foundation
+#if os(macOS)
+import AppKit
+import ObjectiveC
+#endif
 
 /// この端末の設定（UserDefaults）の保存先。`UserDefaults.standard` を直接使わず、ここを通す。
 ///
@@ -19,5 +23,33 @@ enum AppDefaults {
         defaults.removePersistentDomain(forName: suite)
         if let seed { defaults.setPersistentDomain(seed, forName: suite) }
         store = defaults
+        #if os(macOS)
+        _ = isolateWindowFrames
+        #endif
     }
+
+    #if os(macOS)
+    /// SwiftUI が窓の枠とサイドバーの分割の位置を読み書きする `UserDefaults.standard` の「NSWindow Frame <名前>」「NSSplitView Subview Frames <名前>」（ユーザーのアプリと共有）に、
+    /// このプロセスから触らせない。最初の窓ができる前に 1 回だけ当てる。
+    /// 読む方は、argument domain（このプロセスだけの揮発の領域で、保存した値より先に読まれる）に空を置き、AppKit に保存値が無いものとして既定の大きさで開かせる
+    private static let isolateWindowFrames: Void = {
+        let standard = UserDefaults.standard
+        var arguments = standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        for key in standard.dictionaryRepresentation().keys where key.hasPrefix("NSWindow Frame ") || key.hasPrefix("NSSplitView Subview Frames ") { arguments[key] = "" }
+        standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        // 書く方は、名前を付ける・名前で残す呼び出しを何もしないものに差し替える。SwiftUI は自動保存の名前を付けたのと同じ runloop で既定の枠を書き、
+        // 窓がキーになるたびに名前を指して saveFrame(usingName:) も呼ぶので、付いた名前を後から外すのでは間に合わない
+        let name: @convention(block) (NSWindow, NSString) -> Bool = { _, _ in true }
+        let save: @convention(block) (NSWindow, NSString) -> Void = { _, _ in }
+        let splitName: @convention(block) (NSSplitView, NSString?) -> Void = { _, _ in }
+        ignore(#selector(NSWindow.setFrameAutosaveName(_:)), of: NSWindow.self, with: name)
+        ignore(#selector(NSWindow.saveFrame(usingName:)), of: NSWindow.self, with: save)
+        ignore(#selector(setter: NSSplitView.autosaveName), of: NSSplitView.self, with: splitName)
+    }()
+
+    private static func ignore(_ selector: Selector, of type: AnyClass, with block: Any) {
+        guard let method = class_getInstanceMethod(type, selector) else { return }
+        method_setImplementation(method, imp_implementationWithBlock(block))
+    }
+    #endif
 }

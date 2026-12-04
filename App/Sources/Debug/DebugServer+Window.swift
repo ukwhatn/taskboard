@@ -221,11 +221,6 @@ extension DebugServer {
                 let width = body["width"] as? Double, let height = body["height"] as? Double
             else { return .json(404, ["error": "ウィンドウか width / height が無い"]) }
             let screen = window.screen?.visibleFrame ?? .zero
-            // fixtures で動かしている間は、変えた大きさをユーザーのアプリの窓の大きさとして残さない（AppDefaults）
-            if AppDefaults.isScratch {
-                window.setFrameAutosaveName("")
-                window.isRestorable = false
-            }
             window.setFrame(NSRect(x: screen.minX, y: screen.maxY - height, width: width, height: height), display: true)
             return .json(200, ["ok": true, "frame": [window.frame.width, window.frame.height]])
             #else

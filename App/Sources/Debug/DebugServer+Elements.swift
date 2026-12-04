@@ -17,11 +17,13 @@ extension DebugServer {
             }
             return .json(200, ["elements": found.map(\.json)])
         case ("GET", "/windows"):
-            // 見えている窓の題・番号（/elements と /fields の windowNumber）・枠・中身の枠（題の帯とツールバーを除く contentLayoutRect）・載っている画面の使える枠。どれも画面の座標（左上が原点）
+            // 見えている窓の題・番号（/elements と /fields の windowNumber）・枠・中身の枠（題の帯とツールバーを除く contentLayoutRect）・載っている画面の使える枠。どれも画面の座標（左上が原点）。
+            // autosave は枠を残す名前（UserDefaults.standard の「NSWindow Frame <名前>」。fixtures と debug の口では空）
             let top = Self.screenTop
             let windows = NSApp.windows.filter(\.isVisible).map { window -> [String: Any] in
                 [
                     "title": window.title, "number": window.windowNumber, "main": window.canBecomeMain, "key": window.isKeyWindow, "zoomed": window.isZoomed,
+                    "autosave": window.frameAutosaveName, "restorable": window.isRestorable,
                     "frame": Self.topLeft(window.frame, top: top),
                     "contentLayout": Self.topLeft(window.convertToScreen(window.contentLayoutRect), top: top),
                     "screenVisible": window.screen.map { Self.topLeft($0.visibleFrame, top: top) } as Any,

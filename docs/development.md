@@ -72,7 +72,7 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
 - `POST /window/frame {"width":…,"height":…}`: 窓の大きさ
 - `GET /menu`・`POST /window/close {"title":"#7 ..."}`: メニューの項目とウィンドウの一覧、題でウィンドウを閉じる
   - `/menu?update=1` で、メニューを開いたときと同じ更新をかけ、チェックの `state` も読む
-- `GET /windows`: 見えている窓の題・枠・中身の枠（題の帯とツールバーを除く）・載っている画面の使える枠（どれも /click と同じ座標）
+- `GET /windows`: 見えている窓の題・枠・中身の枠（題の帯とツールバーを除く）・載っている画面の使える枠（どれも /click と同じ座標）と、枠を自動保存する名前（`autosave`。fixtures と debug の口では空）
 - `GET /elements?kind=marker&id=panel-close`: 見えている窓の目印（`.debugFrame` を付けた部品。kind は marker）と AppKit のボタン（kind は button。SwiftUI が AppKit で描くボタンは名前が空）の名前・値（ボタンの state）・画面の枠。`id` は先頭一致。プロセスの中で読むので、アクセシビリティの許可の無いプロセスからも使える
 - `POST /menu/perform {"title":"Taskboardについて"}`: メニューの項目を題で探して実行する（標準のパネルの撮影用）
 - `POST /overlay {"name":"palette"}`: ⌘K / ⌘/ / 案件を作るシートを出す（palette / shortcuts / newBoard、none で閉じる）
