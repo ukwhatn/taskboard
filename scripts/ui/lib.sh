@@ -42,7 +42,10 @@ ui_raise_once() {
     front=$(lsappinfo info -only bundleID "$(lsappinfo front)" 2>/dev/null | sed -nE 's/.*("CFBundleIdentifier"=|bundleID=)"([^"]+)".*/\2/p' | head -1)
     open -a "$app"
     for _ in $(seq 50); do [ "$(ui_windows)" -gt 0 ] && break; sleep 0.2; done
-    if [ -n "$front" ]; then open -b "$front" 2>/dev/null || true; fi
+    # 前面が Taskboard（終了したものを含む）のとき open -b で戻すと、登録済みの版が引数なしで起動し本物の daemon に繋がる
+    local own
+    own=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist" 2>/dev/null)
+    if [ -n "$front" ] && [ "$front" != "$own" ]; then open -b "$front" 2>/dev/null || true; fi
 }
 
 # 見えている主ウィンドウの数
