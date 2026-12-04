@@ -10,6 +10,12 @@ struct OverviewSidebar: View {
     var body: some View {
         sidebar
             .toolbar {
+                #if os(iOS)
+                // Mac は ⌘K とメニューから開くので、指で開く入口は iPad にだけ置く
+                ToolbarItem {
+                    Button("検索", systemImage: "magnifyingglass") { model.paletteOpen = true }
+                }
+                #endif
                 ToolbarItem { SidebarArrangementMenu() }
             }
     }

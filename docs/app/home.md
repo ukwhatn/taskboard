@@ -16,6 +16,7 @@
   - 木は `AppModel.sidebarOutline`（`SidebarOutlineNode`）が組む。Mac は `SidebarOutlineView` が NSOutlineView の行、iPad は `SidebarCollection` が UICollectionView の list（sidebar の見た目。節ごとの section snapshot）の行として直接扱い、開閉・選択・ドラッグでの並べ替えを model の同じ関数（`setSidebarOutlineNode`・`openSidebarOutline`・`moveSidebarOutlineNode`）に渡す。iPad の並べ替えは data source の reordering の handler で受ける
   - 行は、押すと選択で開く（行の中にボタンを置かない。置くと押下をボタンが取り、ドラッグが始まらない）。Mac は前面でない窓でも 1 回目のクリックで開く
   - iPad は木の下に「設定」の行を置く（Mac の設定は ⌘, の設定ウィンドウ）。行の右の数は、List の `.badge` と同じくセルの accessory に置く
+  - iPad はサイドバーの右上に［検索］を置き、Mac の ⌘K と同じシート（`CommandPalette`）を開く。ハードウェアキーボードの ⌘K も同じシートを開く
   - 列は、タスクのある列だけ出す。完了・見送りのように案件の設定で畳む列は、初めは畳む
   - 木に出すタスクは、終了していない会話か、無視していない対応待ちのあるものだけ（`AppModel.sidebarTasks`）。寝かせているタスクはボードから開く
   - iPhone の根の「すべての案件」も同じ木を `List` に並べる（[phone.md](phone.md)）
