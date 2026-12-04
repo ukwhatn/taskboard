@@ -15,11 +15,43 @@
 - 大きさは中身と置かれた枠で決まる。高さと幅を固定の値にしない
   - 決めてよいのは最小と最大（読める幅、押せる大きさ、パネルの最小幅）
 - 標準の部品を先に使う。一覧は `List` と `Table`、入力は `Form`、確認は `confirmationDialog`
-  - 自前で組むのは、標準に無いもの（ボードの列とカード、端末）と、測って重かったもの（空状態の `EmptyState`、帯の `BannerLayout`）だけ
+  - 自前で組むのは、標準に無いもの（ボードの列とカード、端末）と、測って重かったもの（空状態の `EmptyState`、帯の `BannerLayout`）と、状態や操作を外から扱えないもの（「AppKit・UIKit との境目」）だけ
 - 大きさの変わる動きを付けない。transition と `withAnimation` は使わず、開閉・切り替え・スクロール・畳みは即時にする
   - アニメーションの毎フレームで、ボードの全カードを計り直していた
   - 動かしてよいのは、並びを計り直さない不透明度と回転だけ（チャットの発言の操作の帯と開閉の印。`ChatMotion`）
   - 「視差効果を減らす」（reduce motion）が入っていれば、それも止める
+
+## SwiftUI の同一性と更新
+
+Apple が示している作法。下の「使わない書き方」の多くは、この作法から外れて起きた。画面のコードを変える前に読む。
+
+出典は [Demystify SwiftUI](https://developer.apple.com/videos/play/wwdc2021/10022/)（WWDC21）、[Demystify SwiftUI performance](https://developer.apple.com/videos/play/wwdc2023/10160/)（WWDC23）、[Use SwiftUI with AppKit](https://developer.apple.com/videos/play/wwdc2022/10075/)（WWDC22）、[Use SwiftUI with AppKit and UIKit](https://developer.apple.com/videos/play/wwdc2026/272/)（WWDC26）。
+
+- 同一性が変わると、その view の寿命が終わり、`@State` と `@StateObject` は再作成される（WWDC21「whenever the identity changes, the state is replaced」）
+  - 状態の変化を `.id(状態)` で反映しない。`.id` は、外から指す view（スクロールの行き先など）に付ける
+  - 同じ部品の 2 つの状態を `if` / `else` に分けない。条件は modifier の値に置く（`opacity(expired ? 0.5 : 1)`。効かない値の modifier は安い）
+  - `AnyView` で型を消去しない。`@ViewBuilder` と `if` / `switch` にする
+- 一覧の行の id は、変わらず、重ならない値にする（WWDC21）
+  - 添字、毎回計算する値、乱数を id にしない。保存している id か、変わらない属性から作る
+  - 同じ id を 2 つの行に使わない。同じタスクを 2 つの組に表示するときは、組も id に含める（サイドバーのピン留めの行）
+- `List`・`Table` の中の `ForEach` は、1 つの要素から決まった数の行を生成する（WWDC23）
+  - `List` は行の id を初めに全部集める。`ForEach` の中で `if` によって行の有無を分けると、id を知るために全部の行を組むことになる
+  - 絞り込みは model で行い、結果を持っておく（`body` の中で `filter` しない）
+- view の入力は、その view が読む値だけにする（WWDC23）
+  - 大きな値を丸ごと渡さず、使う値を渡す。小さな view に切り出して依存を分ける
+  - `body` で重い処理（絞り込み、文字列の組み立て、bundle の読み出し、同期の取得）をしない。取得は `task` で非同期にする
+
+## AppKit・UIKit との境目
+
+- 標準の部品で満たせないときは、AppKit・UIKit の部品を使う。WWDC26 は、アプリを SwiftUI だけで作る必要は無く、組み合わせ方はアプリと問題によって決定するとしている
+  - このアプリで AppKit・UIKit にしたもの: 会話の一覧（`ChatList`・`ChatCollection`。行の測りが重かった）、入力欄（`MultilineTextField`。長い文で固まった）
+- 一覧のセルに SwiftUI を置くときは、セルに hosting view を 1 つだけ持たせ、中身が変わったら `rootView` を差し替える（WWDC22）
+  - セルの再利用の間に subview を追加・削除しない
+  - hosting view の外側の制約は AppKit 側で張る
+- `NSViewRepresentable`・`UIViewRepresentable` は、作る処理と更新する処理を分ける（WWDC22）
+  - 一度だけの準備（delegate の設定）は `makeNSView` で行う。coordinator は view と同じ寿命で、`updateNSView` で中の `representable` を新しいものにする
+  - `updateNSView` は何度も呼ばれる。部品の今の値と比べ、変わった所だけを設定する（入力欄の `MultilineFieldSync` はこの作法の実装）
+- 入力中のフォーカスと変換、ドラッグでの並べ替え、開閉は、4 つの資料に無い。このアプリの不具合から決め、「使わない書き方」に置く
 
 ## 部品
 
@@ -275,6 +307,9 @@
   - Binding は書いた文をすぐには返さないことがある（打鍵の直後の描き直し、`Binding(get:set:)` で別の置き場に写す欄、`.constant`）。古い文を入れ直すと打った字が消え、カーソルが末尾に飛んだ（文書のコメント欄）
   - 文は部品が持ち、届いた文を入れるのは外で本当に変わったときだけにする。判定は `MultilineFieldSync` に置き、入れ直すときもカーソルの位置を残す
   - 同期の修正は画面ごとにせず `MultilineTextView` に入れる
+- 文書の web view の欄（スレッド・質問・送る文面）を、Swift から更新が届くたびに全部再作成しない
+  - 打っている欄も再作成され、フォーカスと日本語の変換が切れた（文書のコメント欄。中身が同じ更新も、ハイライトを送るたびと総括の下書きを保存するたびに届いていた）
+  - 描き直しは `__tbLive.apply` に渡す。打っている間とボタンを押している間は待たせ、欄を離れてから描き直す（`DocumentForms.liveInputScript`）
 - Form の下書きを 1 つの `@State` に持ち、各行に `$draft.…` を渡さない
   - `@State` から作った Binding を持つ view は、下書きのどこが変わっても親を通らずに描き直され、`EquatableView` でも止まらない
   - 設定の案件の画面では、起動プロンプトを 1 字打つたびに列の表と全部の欄が組み直され、iPad で入れた直後に 100 ms を超えた（起票のシートも同じで、起動先の区分とメモの欄が組み直されていた）

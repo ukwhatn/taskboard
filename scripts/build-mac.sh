@@ -11,9 +11,16 @@ xcodebuild -project Taskboard.xcodeproj -scheme Taskboard -destination 'platform
     SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule GCC_OPTIMIZATION_LEVEL=s build
 src=../.build/DerivedDataOpt/Build/Products/Debug/Taskboard.app
 dst="$HOME/Applications/Taskboard.app"
-mkdir -p "$HOME/Applications"
-rm -rf "$dst"
+# 入れ替える前の版は scripts/rollback-mac.sh で戻せるよう残す。.noindex は Spotlight に前の版を出さないため
+prev="$HOME/Library/Application Support/taskboard/app-prev.noindex/Taskboard.app"
+lsregister=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+mkdir -p "$HOME/Applications" "$(dirname "$prev")"
+if [ -d "$dst" ]; then
+  rm -rf "$prev"
+  mv "$dst" "$prev"
+  "$lsregister" -u "$prev" 2>/dev/null || true
+fi
 ditto "$src" "$dst"
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$dst"
+"$lsregister" -f "$dst"
 mdimport "$dst"
 echo "$dst"

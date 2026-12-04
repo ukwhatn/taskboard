@@ -14,6 +14,17 @@ work="$(mktemp -d "$dest/.new.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 cp "$src" "$work/taskboard"
 for bundle in "$(dirname "$src")"/*.bundle; do [ -e "$bundle" ] && cp -R "$bundle" "$work/"; done
+# 入れ替える前の実行ファイルと bundle を bin.prev/ に残す（scripts/rollback-mac.sh daemon で戻す）。
+# src と bundle は work に写し終えているので、src が bin.prev/ の中でも上書きしてよい
+prev="$dest.prev"
+if [ -f "$dest/taskboard" ]; then
+  rm -rf "$prev.new"
+  mkdir -p "$prev.new"
+  cp -p "$dest/taskboard" "$prev.new/"
+  for bundle in "$dest"/*.bundle; do [ -e "$bundle" ] && cp -R "$bundle" "$prev.new/"; done
+  rm -rf "$prev"
+  mv "$prev.new" "$prev"
+fi
 identity="${TASKBOARD_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -nE 's/.*"(Apple Development: [^"]+)".*/\1/p' | head -1)}"
 codesign --force --sign "${identity:--}" --identifier uk.whatn.taskboard.cli "$work/taskboard"
 echo "signed with ${identity:-ad hoc}"
