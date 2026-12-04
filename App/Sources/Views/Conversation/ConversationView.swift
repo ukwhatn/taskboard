@@ -106,7 +106,8 @@ struct ConversationView: View {
                     queuesMessages: conversation?.engine.queuesMessages ?? false, openedFile: openFile?.id, openFile: { openFile = $0 },
                     activity: ConversationActivity(conversation),
                     stopGenerating: interrupting || !model.canWrite(key.machine) ? nil : { interrupt() },
-                    backgroundTasks: ChatBackgroundTasks(conversation: conversation), jump: jump)
+                    backgroundTasks: ChatBackgroundTasks(conversation: conversation), jump: jump,
+                    taskTitles: model.fleet.machineState(for: key.machine).map { ChatTaskTitles(machine: key.machine, tasks: $0.tasks.values) })
                 .equatable()
                 #if os(iOS)
                 .phoneTaskDrawerEdge(enabled: AppModel.isPhone && phoneTask != nil && !model.phoneTaskDrawerOpen, pull: $drawerPull)

@@ -63,6 +63,8 @@ struct ChatRowContext {
         /// 経過の時間を 1 秒ごとに進める。false なら `today` で描く（snapshot）
         var live = true
         var today = Date.distantPast
+        /// `#番号` に添える、会話のマシンのタスクの題
+        var tasks: ChatTaskTitles?
     }
 
     var look: Look
@@ -284,8 +286,8 @@ struct ChatRowFactory {
 
     /// アシスタントの本文。吹き出しの無い分だけ下げる
     private func assistantBody(_ blocks: [MarkdownBlock], codeRun: ChatCodeRun?) -> ChatPart {
-        let look = ChatMarkdownLook(fonts: fonts, query: query, openLink: context.openLink, codeRun: codeRun)
-        return ChatStackView([ChatMarkdownView(blocks: blocks, look: look)], indent: ChatMetrics.assistantInset)
+        let markdown = ChatMarkdownLook(fonts: fonts, query: query, openLink: context.openLink, codeRun: codeRun, tasks: look.tasks)
+        return ChatStackView([ChatMarkdownView(blocks: blocks, look: markdown)], indent: ChatMetrics.assistantInset)
     }
 
     private func bubbleText(_ text: String, query: String?, opacity: CGFloat = 1) -> ChatTextBlock {
@@ -421,7 +423,7 @@ struct ChatRowFactory {
         var items: [ChatPart] = [thinkingHeader(String(localized: "思考"), open: open, turning: turns(key), toggle: toggle(key, open))]
         if open {
             let chunks = ChatMarkdownChunks.cached(id: message.id, text: message.text, streaming: false)
-            let markdown = ChatMarkdownLook(fonts: fonts, query: query, color: ChatPalette.Platform.mutedText, openLink: context.openLink)
+            let markdown = ChatMarkdownLook(fonts: fonts, query: query, color: ChatPalette.Platform.mutedText, openLink: context.openLink, tasks: look.tasks)
             items.append(indented(ChatMarkdownView(blocks: chunks.settled.flatMap { MarkdownBlocks.cached($0) }, look: markdown)))
         }
         return ChatStackView(items, spacing: Space.inline)

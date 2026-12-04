@@ -76,7 +76,7 @@ final class ChatTableGridView: ChatFlippedView, ChatFitting {
         func cell(_ text: AttributedString, column: Int, header: Bool) -> Cell {
             let font: PlatformFont = header ? .systemFont(ofSize: fonts.size, weight: .semibold) : fonts.platformBody
             let alignment = Self.textAlignment(table.alignments, column)
-            let string = ChatAttributed.inline(text, font: font, color: look.color, line: fonts.line, query: look.query)
+            let string = ChatAttributed.inline(text, font: font, color: look.color, line: fonts.line, query: look.query, tasks: look.tasks)
             ChatAttributed.setParagraph(string, ChatAttributed.paragraph(line: fonts.line, alignment: alignment))
             return Cell(string, alignment: alignment)
         }
@@ -218,7 +218,7 @@ final class ChatTableGridView: ChatFlippedView, ChatFitting {
     }
 
     var selectionPieces: [ChatSelectionPiece] {
-        rows.flatMap { row in row.enumerated().map { ChatSelectionPiece(frame: $1.frame, string: $1.text.string, sameLine: $0 > 0) } }
+        rows.flatMap { row in row.enumerated().map { ChatSelectionPiece(frame: $1.frame, string: $1.text.string, sameLine: $0 > 0, omitted: $1.text.omittedRanges) } }
     }
 
     private func cell(_ piece: Int) -> Cell { Array(rows.joined())[piece] }
@@ -277,7 +277,7 @@ final class ChatTableGridView: ChatFlippedView, ChatFitting {
 
     /// 升目の文（長押しの［コピー］で写す）
     var plainText: String {
-        rows.map { $0.map(\.text.string).joined(separator: "\t") }.joined(separator: "\n")
+        rows.map { $0.map(\.text.copiedString).joined(separator: "\t") }.joined(separator: "\n")
     }
 
     override var accessibilityElements: [Any]? {

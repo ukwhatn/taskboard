@@ -18,11 +18,12 @@ struct ConversationTranscript: View, @MainActor Equatable {
     let stopGenerating: (() -> Void)?
     let backgroundTasks: ChatBackgroundTasks
     let jump: ChatJumpRequest
+    let taskTitles: ChatTaskTitles?
     /// 閉じ（フォーク・巻き戻し・Run）は会話の画面の状態を参照で読むので、比べるのは有無と見た目に効く値だけ
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.feed === rhs.feed && lhs.fontSize == rhs.fontSize && lhs.search == rhs.search && lhs.queuesMessages == rhs.queuesMessages
             && lhs.openedFile == rhs.openedFile && lhs.activity == rhs.activity && (lhs.stopGenerating == nil) == (rhs.stopGenerating == nil)
-            && lhs.backgroundTasks == rhs.backgroundTasks && lhs.jump == rhs.jump
+            && lhs.backgroundTasks == rhs.backgroundTasks && lhs.jump == rhs.jump && lhs.taskTitles == rhs.taskTitles
             && lhs.messageActions?.rewindBlocked == rhs.messageActions?.rewindBlocked && lhs.messageActions?.revealed == rhs.messageActions?.revealed
             && lhs.messageActions?.forkPoints == rhs.messageActions?.forkPoints
             && (lhs.messageActions == nil) == (rhs.messageActions == nil) && (lhs.messageActions?.rewind == nil) == (rhs.messageActions?.rewind == nil)
@@ -33,7 +34,7 @@ struct ConversationTranscript: View, @MainActor Equatable {
             messages: feed.messages, fontSize: fontSize, search: search, backlogs: feed.reloads, openedFile: openedFile, openFile: openFile, streaming: feed.streaming, reveal: feed.reveal, outgoing: queuesMessages ? feed.outgoing.filter { $0.state != .queued } : feed.outgoing,
             activity: activity, stopGenerating: stopGenerating,
             retry: { feed.retry($0) }, reachedTop: feed.historyState == .more ? { feed.loadOlder() } : nil, loadingOlder: feed.loadingOlder,
-            messageActions: messageActions, codeRun: codeRun, backgroundTasks: backgroundTasks, jump: jump
+            messageActions: messageActions, codeRun: codeRun, backgroundTasks: backgroundTasks, jump: jump, taskTitles: taskTitles
         )
     }
 }

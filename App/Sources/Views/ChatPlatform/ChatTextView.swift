@@ -52,6 +52,10 @@ final class ChatTextLayout {
     var string: String { storage.string }
     /// 読み上げる文（文の中の印を `ChatAttributed.spoken` の語に替える）
     var spokenString: String { ChatAttributed.spokenString(source) }
+    /// 写すときに外す範囲（`ChatAttributed.copyOmitted`）
+    var omittedRanges: [NSRange] { ChatAttributed.omittedRanges(source) }
+    /// 写す文（添えたタスクの題を外す）
+    var copiedString: String { ChatAttributed.copied(source.string, omitting: omittedRanges, in: NSRange(location: 0, length: source.length)) }
 
     /// 文を入れる。同じ文なら何もせず false
     @discardableResult
@@ -152,6 +156,24 @@ final class ChatTextLayout {
         }
         return rects
     }
+
+    #if DEBUG
+    /// リンクごとの字（描いている文のまま）・行き先・頭の枠（debug の `/chat/links`）
+    func linkTargets() -> [(text: String, url: URL, rect: CGRect)] {
+        var targets: [(text: String, url: URL, rect: CGRect)] = []
+        storage.enumerateAttribute(.link, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            guard let url = (value as? URL) ?? (value as? String).flatMap(URL.init(string:)) else { return }
+            let glyphs = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            var first: CGRect?
+            layout.enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: container) { rect, stop in
+                first = rect
+                stop.pointee = true
+            }
+            if let first { targets.append(((storage.string as NSString).substring(with: range), url, first)) }
+        }
+        return targets
+    }
+    #endif
 
     #if os(macOS)
     /// 選ぶための NSTextView を、同じ並べ方に付けて作る。付けた後はそちらが描き、選択・コピー・リンク・カーソルを受け持つ
@@ -323,10 +345,15 @@ final class ChatTextView: PlatformView {
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .staticText }
     override func accessibilityValue() -> Any? { text.spokenString }
+
+    #if DEBUG
+    /// リンクの字・行き先・頭の枠（view の座標）
+    var linkTargets: [(text: String, url: URL, rect: CGRect)] { text.linkTargets() }
+    #endif
 }
 
 extension ChatTextView: ChatSelectableText {
-    var selectionPieces: [ChatSelectionPiece] { [ChatSelectionPiece(frame: bounds, string: text.string, sameLine: false)] }
+    var selectionPieces: [ChatSelectionPiece] { [ChatSelectionPiece(frame: bounds, string: text.string, sameLine: false, omitted: text.omittedRanges)] }
     func characterIndex(piece: Int, at point: CGPoint) -> Int { text.characterIndex(at: point) }
     func wordRange(piece: Int, at index: Int) -> NSRange { text.wordRange(at: index) }
 
@@ -354,6 +381,11 @@ struct ChatSelectionPiece {
     let string: String
     /// 前の片と同じ行にある（表の同じ行の升目）。写すときはタブでつなぐ
     let sameLine: Bool
+    /// 写すときに外す範囲（`ChatAttributed.copyOmitted`）
+    var omitted: [NSRange] = []
+
+    /// `range` の文を写す形にする
+    func copied(_ range: NSRange) -> String { ChatAttributed.copied(string, omitting: omitted, in: range) }
 }
 
 extension PlatformView {
@@ -394,6 +426,16 @@ final class ChatSelectionTextView: NSTextView {
     override func menu(for event: NSEvent) -> NSMenu? {
         ChatMenu.nearest(from: self) ?? super.menu(for: event)
     }
+
+    /// 添えたタスクの題を外して写す。外す所が無ければ NSTextView のまま写す
+    override func copy(_ sender: Any?) {
+        guard let storage = textStorage else { return super.copy(sender) }
+        let range = selectedRange()
+        let omitted = ChatAttributed.omittedRanges(storage)
+        guard omitted.contains(where: { NSIntersectionRange($0, range).length > 0 }) else { return super.copy(sender) }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(ChatAttributed.copied(storage.string, omitting: omitted, in: range), forType: .string)
+    }
 }
 
 #else
@@ -414,6 +456,8 @@ final class ChatTextView: ChatFlippedView {
     required init?(coder: NSCoder) { fatalError() }
 
     var string: String { text.string }
+    /// 長押しの［コピー］で写す文
+    var copiedString: String { text.copiedString }
 
     func set(_ string: NSAttributedString) {
         guard text.set(string) else { return }
@@ -471,6 +515,26 @@ enum ChatAttributed {
     nonisolated static let inlineCode = NSAttributedString.Key("taskboard.inlineCode")
     /// 文の中の印（チェックの印）を読み上げるときの語
     nonisolated static let spoken = NSAttributedString.Key("taskboard.spoken")
+    /// 写すときに外す範囲の印（`#番号` に添えたタスクの題。`ChatTaskTitles`）
+    nonisolated static let copyOmitted = NSAttributedString.Key("taskboard.copyOmitted")
+
+    static func omittedRanges(_ text: NSAttributedString) -> [NSRange] {
+        var ranges: [NSRange] = []
+        text.enumerateAttribute(copyOmitted, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+            if value != nil { ranges.append(range) }
+        }
+        return ranges
+    }
+
+    /// `string` の `range` から、`omitting`（前から並べた範囲）にかかる所を外した文
+    nonisolated static func copied(_ string: String, omitting: [NSRange], in range: NSRange) -> String {
+        let result = NSMutableString(string: (string as NSString).substring(with: range))
+        for part in omitting.reversed() {
+            let cut = NSIntersectionRange(part, range)
+            if cut.length > 0 { result.deleteCharacters(in: NSRange(location: cut.location - range.location, length: cut.length)) }
+        }
+        return result as String
+    }
 
     static func spokenString(_ text: NSAttributedString) -> String {
         let result = NSMutableString(string: text.string)
@@ -524,7 +588,8 @@ enum ChatAttributed {
     }
 
     /// Markdown の行内（`MarkdownBlocks` の AttributedString）。強調・斜体・行内のコード・取り消し線・リンク。チャットの行内のコードは墨 5% の角丸の地とコードの色
-    static func inline(_ text: AttributedString, font: PlatformFont, color: PlatformColor, line: CGFloat?, query: String?) -> NSMutableAttributedString {
+    /// `tasks` があれば `#番号` にタスクの題を添える（会話の画面だけが渡す）
+    static func inline(_ text: AttributedString, font: PlatformFont, color: PlatformColor, line: CGFloat?, query: String?, tasks: ChatTaskTitles? = nil) -> NSMutableAttributedString {
         let result = NSMutableAttributedString()
         let offset = baselineOffset(font: font, line: line)
         for run in text.runs {
@@ -557,6 +622,7 @@ enum ChatAttributed {
             result.append(NSAttributedString(string: String(text[run.range].characters), attributes: attributes))
         }
         mark(result, query)
+        tasks?.link(result)
         return result
     }
 

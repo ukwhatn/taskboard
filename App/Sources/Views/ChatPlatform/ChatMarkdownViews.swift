@@ -21,6 +21,61 @@ struct ChatMarkdownLook {
     let openLink: (URL) -> Void
     /// シェルの塊に［実行］を出す。nil なら出さない
     var codeRun: ChatCodeRun?
+    /// `#番号` に添えるタスクの題。nil なら添えない
+    var tasks: ChatTaskTitles?
+}
+
+/// 会話の文の `#番号` に添えるタスクの題。会話のマシンのタスクだけを持つ（ほかのマシンの同じ番号を取り違えない）
+struct ChatTaskTitles: Equatable {
+    let machine: MachineID
+    let titles: [Int: String]
+
+    init(machine: MachineID, tasks: some Sequence<BoardTask>) {
+        self.machine = machine
+        var titles: [Int: String] = [:]
+        for task in tasks where !task.title.isEmpty { titles[task.number] = task.title }
+        self.titles = titles
+    }
+
+    /// 前後が英数字の `#番号`（URL の断片・`&#12;`・`PR#12` など）は拾わない。日本語の字は前後に続いてよい
+    nonisolated(unsafe) private static let pattern = try! NSRegularExpression(pattern: "(?<![A-Za-z0-9_&#/])#([0-9]+)(?![A-Za-z0-9_])")
+
+    /// `#番号` をタスクを開くリンクにし、後ろに題を添える。添えた題は写すときに外す（`ChatAttributed.copyOmitted`）。
+    /// 番号のタスクが無ければ文字のまま。リンクと行内のコードの中は替えない。後ろに題がもう書いてあれば、添えずに題までをリンクにする
+    @MainActor func link(_ text: NSMutableAttributedString) {
+        guard !titles.isEmpty else { return }
+        let string = text.string as NSString
+        // 後ろから替える（題を足しても前の位置がずれない）
+        for match in Self.pattern.matches(in: text.string, range: NSRange(location: 0, length: string.length)).reversed() {
+            guard let number = Int(string.substring(with: match.range(at: 1))), let title = titles[number] else { continue }
+            let url = TaskboardLink.task(TaskKey(machine: machine, number: number)).url
+            let written = " " + title
+            let end = NSMaxRange(match.range)
+            if string.range(of: written, options: .anchored, range: NSRange(location: end, length: string.length - end)).location != NSNotFound {
+                let whole = NSRange(location: match.range.location, length: match.range.length + (written as NSString).length)
+                if !Self.linkedOrCode(text, whole) { text.addAttribute(.link, value: url, range: whole) }
+                continue
+            }
+            guard !Self.linkedOrCode(text, match.range) else { continue }
+            var attributes = text.attributes(at: match.range.location, effectiveRange: nil)
+            attributes[.backgroundColor] = nil
+            attributes[.link] = url
+            attributes[ChatAttributed.copyOmitted] = true
+            text.insert(NSAttributedString(string: written, attributes: attributes), at: end)
+            text.addAttribute(.link, value: url, range: match.range)
+        }
+    }
+
+    private static func linkedOrCode(_ text: NSAttributedString, _ range: NSRange) -> Bool {
+        var found = false
+        text.enumerateAttributes(in: range) { attributes, _, stop in
+            if attributes[.link] != nil || attributes[ChatAttributed.inlineCode] != nil {
+                found = true
+                stop.pointee = true
+            }
+        }
+        return found
+    }
 }
 
 /// Markdown のブロックを AppKit の部品で並べる（`MarkdownView` の chat の見た目）。段落・見出し・リストは続く分を 1 つの文の view に流し、
@@ -83,10 +138,10 @@ struct ChatMarkdownBuilder {
             let gap = index == 0 ? leadIn : spacing
             switch block {
             case .paragraph(let inline):
-                appendText(ChatAttributed.inline(inline, font: fonts.platformBody, color: look.color, line: fonts.line, query: look.query), before: gap, indent: indent)
+                appendText(ChatAttributed.inline(inline, font: fonts.platformBody, color: look.color, line: fonts.line, query: look.query, tasks: look.tasks), before: gap, indent: indent)
             case .heading(let level, let inline):
                 appendText(
-                    ChatAttributed.inline(inline, font: fonts.platformHeading(level), color: look.color, line: fonts.line, query: look.query),
+                    ChatAttributed.inline(inline, font: fonts.platformHeading(level), color: look.color, line: fonts.line, query: look.query, tasks: look.tasks),
                     before: gap + (level <= 2 ? MarkdownMetrics.tightSpacing : 0), indent: indent)
             case .list(let list):
                 for (number, item) in list.items.enumerated() {
@@ -129,10 +184,10 @@ struct ChatMarkdownBuilder {
         var rest = item.blocks[...]
         switch rest.first {
         case .paragraph(let inline):
-            line.append(ChatAttributed.inline(inline, font: fonts.platformBody, color: look.color, line: fonts.line, query: look.query))
+            line.append(ChatAttributed.inline(inline, font: fonts.platformBody, color: look.color, line: fonts.line, query: look.query, tasks: look.tasks))
             rest = rest.dropFirst()
         case .heading(let level, let inline):
-            line.append(ChatAttributed.inline(inline, font: fonts.platformHeading(level), color: look.color, line: fonts.line, query: look.query))
+            line.append(ChatAttributed.inline(inline, font: fonts.platformHeading(level), color: look.color, line: fonts.line, query: look.query, tasks: look.tasks))
             rest = rest.dropFirst()
         default:
             break

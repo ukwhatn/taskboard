@@ -1,5 +1,6 @@
 #!/bin/bash
 # Mac の会話の画面を確かめる: 会話の一覧（ChatList）が発言を置くか、開いたときと流し込んだ後に下端にいるか、上へ送ると［最新のメッセージへ］が出て押すと下端へ戻るか、
+# 文の #番号にタスクの題を添えたリンクを描き、押すとタスクが開き、写すと元の文になるか、
 # 文をなぞって選ぶと選んだ文が取れ、右クリックのメニューの頭が［コピー］になるか、入力欄が窓の中に出てフォーカスを持つか。
 # fixtures の conversations の c-tools を全面で開き、/bench/conversation で発言を足して一覧を窓より長くする。
 # なぞりは /drag、押すのは /click（どちらもアプリの中でイベントを作る）。メニューは開かず項目だけを /chat/menu で読み、クリップボードには書かない。各段を $out/conversation-*.png に撮る。
@@ -34,6 +35,31 @@ read -r wx wy ww wh < <(ui_get /windows | field '" ".join(str(w["frame"][k]) for
 check "入力欄が窓の中" "$(ui_get /fields | field "any(f['name'] == 'メッセージ' and f['frame']['height'] > 0 and $wx <= f['frame']['x'] and f['frame']['x'] + f['frame']['width'] <= $((wx + ww)) and $wy <= f['frame']['y'] and f['frame']['y'] + f['frame']['height'] <= $((wy + wh)) for f in d['fields'])")" True
 check "入力欄にフォーカスがある" "$(ui_get /conversation/composer | field 'd["firstResponder"]')" True
 shot open
+
+# 会話の文の #番号は、会話のマシンにタスクがあれば題を添えたリンクになる（無い番号と行内のコードの中は文字のまま、題が書いてあれば重ねない）。
+# 押すとそのタスクが開き、なぞって写すと題を添えない元の文になる
+mention="差分の画面は #131 の続きで、#110 taskboard フェーズ 1: daemon と一覧 の一覧を使います。#999 と #131 は番号のまま残します。"
+links=$(ui_get /chat/links)
+link_count() { python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(sum(1 for l in d["links"] if l["text"] == sys.argv[2] and l["url"] == sys.argv[3]))' "$links" "$1" "$2"; }
+check "#131 に題を添えたリンク" "$(link_count "#131 doorman PR #41 のレビュー対応" taskboard://task/fixture-studio/131)" 1
+check "題が書いてある #110 は題を重ねずにリンク" "$(link_count "#110 taskboard フェーズ 1: daemon と一覧" taskboard://task/fixture-studio/110)" 1
+check "無い番号 #999 はリンクにしない" "$(python3 -c 'import json,sys; print(sum(1 for l in json.loads(sys.argv[1])["links"] if "#999" in l["text"]))' "$links")" 0
+check "行内のコードの #131 は題を添えない" "$(ui_get /chat/selection | field 'sum(t["text"].startswith("差分の画面は") for t in d["texts"])')" 1
+read -r mx my mw mh < <(ui_get /chat/selection | field '" ".join(str(int(t[k])) for t in d["texts"] if t["text"].startswith("差分の画面は") for k in ("x", "y", "width", "height"))')
+if [ -n "${mh:-}" ]; then
+    ui_post /drag "{\"from\": {\"x\": $((mx + 2)), \"y\": $((my + 8))}, \"to\": {\"x\": $((mx + mw - 1)), \"y\": $((my + mh - 4))}, \"steps\": 12}" >/dev/null
+    sleep 0.5
+fi
+check "なぞって写す文は題を添えない元の文" "$(ui_get /chat/selection | field 'd["selections"][0]')" "$mention"
+shot mention
+read -r lx ly < <(python3 -c 'import json,sys; print(*next((int(l["x"] + l["width"] / 2), int(l["y"] + l["height"] / 2)) for l in json.loads(sys.argv[1])["links"] if l["url"].endswith("/131")))' "$links")
+# 後ろの窓の文には /click の押下が届かないので、押した位置の文に押して離すのを直に渡す
+ui_post /chat/press "{\"x\": $lx, \"y\": $ly}" >/dev/null
+sleep 1
+check "#131 を押すとタスクが開く" "$(ui_get /state | field 'd.get("selectedTask") or ""')" fixture-studio/131
+ui_post /task/close >/dev/null
+ui_post /navigate '{"url": "taskboard://conversation/fixture-studio/c-tools"}' >/dev/null
+sleep 2
 
 # 発言を足して窓より長くしても下端に付いていく
 ui_post /bench/conversation '{"messages": 200, "chunk": 20, "streamSeconds": 0}' >/dev/null
