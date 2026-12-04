@@ -68,6 +68,11 @@ key return
 check "変換中の ↩ は確定だけして送らない" "$(composer | field 'd["text"] + str(d["marked"])')" "かなにほんごFalse"
 check "変換中の ↩ で送信を呼ばない" "$(submits)" "$before"
 
+# 候補は会話の commands から作るので、読み込まれる前に ↓ を送ると 1 つめの候補で補ってしまう
+for _ in $(seq 50); do
+    [ "$(post /conversation/slash '{"text": "/rev"}' | field '[i["name"] for i in d["items"]][1:2]')" = "['pr-review']" ] && break
+    sleep 0.2
+done
 put "/rev"
 key down
 key return

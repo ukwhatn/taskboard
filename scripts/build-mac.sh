@@ -16,6 +16,8 @@ src=../.build/DerivedDataOpt/Build/Products/Debug/Taskboard.app
 if [ -n "${SKIP_UI_CHECKS:-}" ]; then
   echo "確認の手順を飛ばした: $SKIP_UI_CHECKS" >&2
 else
+  # 文書の手順（check-doc-threads・check-doc-forms）は .build/debug/taskboard を一時の daemon に使うので、古い daemon で回さないよう先に作り直す
+  (cd .. && swift build)
   ../scripts/ui/check-changed.sh
 fi
 dst="$HOME/Applications/Taskboard.app"

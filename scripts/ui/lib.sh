@@ -60,7 +60,12 @@ ui_frame() {
 
 # 窓を撮る（ほかの窓の後ろにあっても、窓の番号で撮れる）。2 つめの引数は窓の題の先頭（省くと主ウィンドウ）
 ui_capture() {
-    local wid
-    read -r wid _ < <("$probe" window "$pid" ${2:+"$2"})
+    local wid=
+    # 開き方や大きさを替えた直後は、窓が画面上の窓の一覧から一時的に外れることがある
+    for _ in $(seq 50); do
+        read -r wid _ < <("$probe" window "$pid" ${2:+"$2"} 2>/dev/null) && break
+        sleep 0.1
+    done
+    [ -n "$wid" ] || { echo "ウィンドウが見つからない" >&2; return 1; }
     screencapture -x -o -l "$wid" "$1"
 }
