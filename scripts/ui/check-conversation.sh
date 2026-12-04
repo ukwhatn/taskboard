@@ -56,12 +56,10 @@ if [ -n "$latest" ]; then
 fi
 check "［最新のメッセージへ］で下端へ戻る" "$(at_bottom)" True
 check "下端に戻るとボタンが消える" "$(latest_button)" ""
-# 既知の不具合（2026-12-04、報告済み）: ［最新のメッセージへ］で下端へ戻ると、位置は下端なのに一覧が行を置かず空白のままになる（ホイールで戻すと置く）。
-# 直るまでは失敗に数えず、KNOWN として出す。直ったら check に替える
-placed=$(ui_get /chat/selection | field 'sum(1 for t in d["texts"] if d["frames"][0]["y"] <= t["y"] < d["frames"][0]["y"] + d["frames"][0]["height"])')
-if [ "$placed" -gt 0 ]; then echo "ok   ［最新のメッセージへ］の後も一覧に文を置く"; else echo "KNOWN ［最新のメッセージへ］の後、一覧が空白（置いた文 ${placed}）"; fi
+# 下端へ送った後の位置で行を置き直す（送る前の位置の行のままだと、下端なのに一覧が空白になる）
+check "［最新のメッセージへ］の後も一覧に文を置く" "$(ui_get /chat/selection | field 'sum(1 for t in d["texts"] if d["frames"][0]["y"] <= t["y"] < d["frames"][0]["y"] + d["frames"][0]["height"]) > 0')" True
 shot latest
-# ホイールで下端まで送り直す（一覧に行を置かせる）
+# 少し上へ送ってから、ホイールで下端まで戻す
 ui_post /conversation/scroll '{"dy": 40, "steps": 20, "back": false}' >/dev/null
 ui_post /conversation/scroll '{"dy": -40, "steps": 200, "back": false, "untilEdge": true}' >/dev/null
 sleep 1

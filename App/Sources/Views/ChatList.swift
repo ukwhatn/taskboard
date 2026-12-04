@@ -217,6 +217,7 @@ final class ChatListView: NSView {
         if hosts.isEmpty { reach = 0 }
         let share = CGFloat(reach) / CGFloat(Self.reachSteps)
         for _ in 0..<6 {
+            let start = offset
             let anchor = pinned && !holdsPosition ? nil : heights.anchor(at: offset)
             let range = heights.rows(in: Double(offset - Self.overscanAbove * share)...Double(offset + viewport + Self.overscanBelow * share))
             place(range)
@@ -233,7 +234,8 @@ final class ChatListView: NSView {
             } else if moved, let anchor, let y = heights.offset(for: anchor) {
                 scroll(to: CGFloat(y))
             }
-            if !moved { break }
+            // 位置が動いた回は、動いた先の行を置き直す（tile の中の送りでは `scrolled` が置き直しを頼まない）
+            if !moved, offset == start { break }
         }
         let x = max(horizontalInset + (bounds.width - horizontalInset * 2 - column) / 2, 0)
         var focus: NSView?
