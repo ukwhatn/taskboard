@@ -3,7 +3,7 @@ import SwiftUI
 import TaskboardKit
 
 /// iPhone の根の「すべての案件」の一覧。先頭に対応待ち、次にピン留め、続けてマシンごとにオーケストレーターとタスクなし、列（並べ方で分けた組）の節を並べる。
-/// 字下げの木にせず、列は節の見出しにする（Mac・iPad のサイドバーの `SidebarTree` と出すタスクは同じ）
+/// 字下げの木にせず、列は節の見出しにする（Mac・iPad のサイドバーの木 `AppModel.sidebarOutline` と出すタスクは同じ）
 struct PhoneTaskList: View {
     @Environment(AppModel.self) private var model
 

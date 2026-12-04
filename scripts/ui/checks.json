@@ -5,6 +5,7 @@
     {"paths": ["App/Sources/Design/*"], "checks": ["check-board", "check-panel", "check-sidebar", "check-composer", "check-fields", "check-doc-threads", "check-doc-forms", "check-conversation", "check-settings"], "sections": ["部品", "余白・角丸・幅"]},
     {"paths": ["App/Sources/Design/Multiline*", "App/Sources/Design/InlineField.swift", "App/Sources/Design/StackedField.swift", "App/Sources/Design/LabeledTextEditor.swift"], "checks": ["check-fields", "check-composer"], "sections": ["入力", "入力欄"]},
     {"paths": ["App/Sources/Views/Overview/OverviewSidebar*", "App/Sources/Views/Overview/Sidebar*"], "checks": ["check-sidebar"], "sections": ["AppKit・UIKit との境目", "選択の形"]},
+    {"paths": ["App/Sources/Views/Overview/OverviewSidebar*", "App/Sources/Views/Overview/Sidebar*", "App/Sources/Design/ListRowMetrics.swift"], "checks": ["check-ipad-sidebar"], "platform": "ios", "sections": ["AppKit・UIKit との境目", "端末ごとの作法"]},
     {"paths": ["App/Sources/Views/Overview/*", "App/Sources/Views/Board/*"], "checks": ["check-board"], "sections": ["重さ", "幅と並べ方"]},
     {"paths": ["App/Sources/Views/Task/*", "App/Sources/Views/TaskPanel*"], "checks": ["check-panel"], "sections": ["画面の枠と帯", "配置と大きさ"]},
     {"paths": ["App/Sources/Views/Document*"], "checks": ["check-doc-threads", "check-doc-forms", "check-panel"], "sections": ["入力欄"]},

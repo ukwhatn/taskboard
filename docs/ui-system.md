@@ -44,8 +44,10 @@ Apple が示している作法。下の「使わない書き方」の多くは�
 ## AppKit・UIKit との境目
 
 - 標準の部品で満たせないときは、AppKit・UIKit の部品を使う。WWDC26 は、アプリを SwiftUI だけで作る必要は無く、組み合わせ方はアプリと問題によって決定するとしている
-  - このアプリで AppKit・UIKit にしたもの: 会話の一覧（`ChatList`・`ChatCollection`。行の測りが重かった）、入力欄（`MultilineTextField`。長い文で固まった）、Mac のサイドバー（`SidebarOutlineView`。`List` では開閉を `.id` の再作成でしか反映できず、行のボタンが押下を取ってドラッグでの並べ替えが始まらなかった）
-- 一覧のセルに SwiftUI を置くときは、セルに hosting view を 1 つだけ持たせ、中身が変わったら `rootView` を差し替える（WWDC22）
+  - このアプリで AppKit・UIKit にしたもの: 会話の一覧（`ChatList`・`ChatCollection`。行の測りが重かった）、入力欄（`MultilineTextField`。長い文で固まった）、Mac と iPad のサイドバー（`SidebarOutlineView`・`SidebarCollection`。`List` では開閉を `.id` の再作成でしか反映できず、行のボタンが押下を取ってドラッグでの並べ替えが始まらなかった）
+- 一覧のセルに SwiftUI を置くときは、セルに hosting view を 1 つだけ持たせ、中身が変わったら `rootView` を差し替える（WWDC22）。UICollectionView のセルは `UIHostingConfiguration` を当て直す
+  - diffable data source は、id の同じ行を snapshot を当て直しても組み直さない。中身の変わった行は、置いているセルを自分で組み直す（`SidebarCollection`。iPad のサイドバーの「すべての案件」の数が初めの 0 のまま残った）
+  - data source の handler（並べ替えの `didReorder` など）の中で、同じ data source に snapshot を当てない。再入として UIKit が止める。次の runloop で当てる
   - セルの再利用の間に subview を追加・削除しない
   - hosting view の外側の制約は AppKit 側で張る
 - `NSViewRepresentable`・`UIViewRepresentable` は、作る処理と更新する処理を分ける（WWDC22）
@@ -355,7 +357,7 @@ Apple が示している作法。下の「使わない書き方」の多くは�
 
 - 並べ替えられる一覧（`List` の `onMove`、NSOutlineView のドラッグ）の行を、行の中のボタンで開かない
   - ボタンが押下を取り、一覧がドラッグを始められなかった（Mac のサイドバーのピン留め。押すと色が変わるだけで行が持ち上がらない）。行をボタンにすると NSOutlineView が受ける押下が 0 になることを `check-sidebar.sh` で確認した
-  - 行は選択で開く（`SidebarOutlineView`）
+  - 行は選択で開く（`SidebarOutlineView`・`SidebarCollection`）
 - iPhone の上のバーの principal に、`fixedSize()` の横並びの選択を置かない
   - 戻ると追加のボタンの下に潜った（ボードの絞り込み）
   - 上のバーにはメニューで置く
@@ -421,6 +423,7 @@ Apple が示している作法。下の「使わない書き方」の多くは�
   - `scripts/ui/check-conversation.sh`: fixtures の会話に発言を足し、Mac の会話の一覧が発言を置くか、下端に付いていくか、上へ送ると出る［最新のメッセージへ］で戻るか、なぞった文の選択と右クリックのメニューの［コピー］、入力欄の位置とフォーカスを確かめて撮る
   - `scripts/ui/check-settings.sh`: 設定のウィンドウの区分を全部開いて撮り、設定の案件の画面で列の表の行の数、［折りたたむ］、起動プロンプトの欄の書き替え、保存の失敗（fixtures は書き込めない）、［キャンセル］を通す
   - `scripts/ui/check-sidebar.sh`: 架空のデータで、サイドバーの案件が全体で 1 つだけ開くか（三角で開く・別のマシンの案件を選ぶ）と、タスクを開くとその案件が開くかを、画面の上の開閉（`/outline`）で確かめて撮る
+  - `scripts/ui/check-ipad-sidebar.sh`: iPad シミュレータに架空のデータで、`check-sidebar.sh` と同じ項目（案件が全体で 1 つだけ開く・タスクを開くと木が追って行まで送る・行を選ぶと開く・ピン留めとマシンの並べ替え）と設定の行を、一覧の上の開閉（`/outline`）で確かめて撮る。開閉の印・行の押下・ドラッグは debug の `/sidebar/disclose`・`/sidebar/select`・`/sidebar/drag`（一覧の interactive movement で並べ替えの handler を通す）で代える（`SCHEME` で外観を変える）
   - `scripts/ui/check-phone-nav.sh`: iOS シミュレータに架空のデータで、iPhone の根の切り替え・案件の節・主の会話・右から引き出す欄・移動の欄・文書と起票のシートを通して撮る（`SCHEME`・`TEXT_SIZE` で外観と文字の大きさを変える。指の長押しとなぞりと上のバーのボタンは debug の `POST /phone` で代える）
   - `scripts/ui/capture.sh <名前> [taskboard://…] [幅…]`: 幅ごとに撮る（既定 1280、1728、2560）。`List` の画面（サイドバー、一覧、設定）はこちらで見る。`APPEARANCE=dark` でダーク
   - `scripts/ui/uiprobe.swift`: 窓の番号を取る道具（`screencapture -l` に渡す）。窓の一覧を読むだけで、アクセシビリティの許可は要らない

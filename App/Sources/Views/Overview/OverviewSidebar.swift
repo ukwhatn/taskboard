@@ -14,51 +14,15 @@ struct OverviewSidebar: View {
             }
     }
 
-    #if os(macOS)
-    /// Mac は NSOutlineView を直接扱う（`SidebarOutlineView`）。List では開閉・行の同一性・ドラッグをアプリから扱えなかった
+    /// Mac は NSOutlineView（`SidebarOutlineView`）、iPad は UICollectionView（`SidebarCollection`）を直接扱う。List では開閉・行の同一性・ドラッグをアプリから扱えなかった
     private var sidebar: some View {
         let roots = model.sidebarOutline()
+        #if os(macOS)
         return SidebarOutlineView(model: model, roots: roots, selection: model.sidebarOutlineSelection, scroll: model.sidebarScrollTarget)
+        #else
+        return SidebarCollection(model: model, roots: roots, selection: model.sidebarOutlineSelection, scroll: model.sidebarScrollTarget)
+        #endif
     }
-    #else
-    // shortcut: iPad は List のまま（開閉を .id の再作成で反映し、送りを main.async で待つ）。UICollectionView に再作成したら外す
-    private var sidebar: some View {
-        let selection = Binding<SidebarItem?>(
-            get: { model.sidebar },
-            set: { item in
-                guard let item else { return }
-                switch item {
-                case .board(let machine, let id): model.navigate(to: .board(machine: machine, id: id), from: .sidebar)
-                case .orchestrator(let machine): model.navigate(to: .orchestrator(machine), from: .sidebar)
-                case .unassigned(let machine): model.navigate(to: .unassigned(machine), from: .sidebar)
-                case .overview, .settings:
-                    model.logNavigation(item == .overview ? .overview : .settings(model.settingsSection), from: .sidebar)
-                    model.sidebar = item
-                    model.closeTask()
-                }
-            })
-        return ScrollViewReader { proxy in
-            List(selection: selection) {
-                // 案件の行を選ぶとその案件だけを出す。ここで全部に戻す
-                Label("すべての案件", systemImage: "square.grid.2x2")
-                    // 対応待ちの数（Dock のバッジと同じ数）
-                    .badge(model.inboxWaitingCount > 0 ? Text(verbatim: "\(model.inboxWaitingCount)").foregroundStyle(.orange) : nil)
-                    .tag(SidebarItem.overview)
-                SidebarTree(selectable: true)
-                Section {
-                    Label("設定", systemImage: "gearshape")
-                        .tag(SidebarItem.settings)
-                }
-            }
-            .onChange(of: model.sidebarScrollTarget) { _, target in
-                guard let target else { return }
-                model.sidebarScrollTarget = nil
-                // 開いた節の行は、開閉で作り直した木が組み上がるまで無い。組み終えてから送る
-                DispatchQueue.main.async { withAnimation { proxy.scrollTo(target.node) } }
-            }
-        }
-    }
-    #endif
 }
 
 /// サイドバーの右上の「並べ方」。分け方と並び順を選ぶ（この端末に保存）
@@ -80,30 +44,6 @@ struct SidebarArrangementMenu: View {
             Label("並べ方", systemImage: "line.3.horizontal.decrease.circle")
         }
         .help("並べ方")
-    }
-}
-
-/// 先頭にピン留めの組、続けてマシンごとの木（Mac・iPad のサイドバー）。iPhone の根の「すべての案件」は `PhoneTaskList` で、同じタスクを節に分けて出す
-struct SidebarTree: View {
-    @Environment(AppModel.self) private var model
-    let selectable: Bool
-
-    var body: some View {
-        let waiting = model.waitingItemsByTask
-        let pinned = model.pinnedSidebarTasks()
-        if !pinned.isEmpty {
-            TaskGroupTreeRow(
-                id: "pinned", label: String(localized: "ピン留め"),
-                rows: pinned.map { (task: $0, status: model.rowStatus(of: $0, waiting: waiting[$0.id] ?? [])) },
-                move: { model.movePinned(from: $0, to: $1) })
-        }
-        ForEach(model.orderedMachines, id: \.id) { machine in
-            MachineTreeRow(fleetID: machine.id, state: machine.state, selectable: selectable, waiting: waiting)
-        }
-        .onMove { model.moveMachines(from: $0, to: $1) }
-        if model.orderedMachines.isEmpty {
-            NoMachineRow()
-        }
     }
 }
 
@@ -145,54 +85,6 @@ struct SidebarItemRow<Content: View>: View {
         } else {
             NavigationLink(value: PhoneRoute.item(item)) { content }
         }
-    }
-}
-
-/// マシン 1 台。見出しの行の右にオーケストレーターの印（押すとその画面）と今の利用枠。中に案件とタスクなし
-private struct MachineTreeRow: View {
-    @Environment(AppModel.self) private var model
-    let fleetID: String
-    let state: MachineState
-    let selectable: Bool
-    let waiting: [TaskKey: [InboxItem]]
-
-    var body: some View {
-        let isExpanded = !model.collapsedMachines.contains(fleetID)
-        let expanded = Binding(
-            get: { isExpanded },
-            set: { if $0 == model.collapsedMachines.contains(fleetID) { model.toggleCollapsed(fleetID) } })
-        DisclosureGroup(isExpanded: expanded) {
-            let boards = model.orderedBoards(state, fleetID: fleetID)
-            switch model.sidebarArrangement.grouping {
-            case .boards:
-                ForEach(boards) { board in
-                    BoardTreeRow(board: board, state: state, selectable: selectable, waiting: waiting)
-                }
-                .onMove { model.moveBoards(state, fleetID: fleetID, from: $0, to: $1) }
-            case .state:
-                let active = model.sidebarActiveTasks(state)
-                ForEach(model.sidebarStateGroups(on: state, fleetID: fleetID, waiting: waiting, active: active), id: \.group) { group, rows in
-                    TaskGroupTreeRow(id: "state/\(fleetID)/\(group)", label: group.label, rows: rows, scrollable: true)
-                }
-            case .none:
-                let active = model.sidebarActiveTasks(state)
-                ForEach(model.sidebarTasks(on: state, fleetID: fleetID, waiting: waiting, active: active)) { task in
-                    TaskTreeRow(task: task, status: model.rowStatus(of: task, waiting: waiting[task.id] ?? []))
-                        .id(SidebarNode.taskRow(task.id))
-                }
-            }
-            if boards.isEmpty {
-                Text(state.connected ? "案件はありません" : "未接続").foregroundStyle(.secondary)
-            }
-            if let machine = state.machine?.id {
-                UnassignedTreeRow(machine: machine, selectable: selectable)
-            }
-        } label: {
-            // 見出しの行だけに付ける。DisclosureGroup に付けると、中の案件・列・タスクの行の右クリックにもこのメニューが出る
-            MachineHeaderLabel(fleetID: fleetID, state: state, waiting: waiting)
-                .contextMenu { MachineMenuItems(fleetID: fleetID, state: state) }
-        }
-        .id("machine/\(fleetID)/\(isExpanded)")
     }
 }
 
@@ -287,36 +179,7 @@ struct OrchestratorGlyph: View {
     }
 }
 
-/// 案件 1 つ。行を選ぶとその案件のボード。中にタスクのある列
-private struct BoardTreeRow: View {
-    @Environment(AppModel.self) private var model
-    let board: Board
-    let state: MachineState
-    let selectable: Bool
-    let waiting: [TaskKey: [InboxItem]]
-
-    var body: some View {
-        let id = SidebarNode.board(board.machine, board.id)
-        let isExpanded = model.isSidebarBoardExpanded(board.machine, board.id)
-        let expanded = Binding(get: { isExpanded }, set: { model.setSidebarBoard(board.machine, board.id, expanded: $0) })
-        let active = model.sidebarActiveTasks(state)
-        let columns = board.orderedColumns.map { ($0, model.sidebarTasks(in: board, column: $0, state: state, waiting: waiting, active: active)) }.filter { !$0.1.isEmpty }
-        DisclosureGroup(isExpanded: expanded) {
-            ForEach(columns, id: \.0.id) { column, tasks in
-                ColumnTreeRow(board: board, column: column, tasks: tasks, waiting: waiting)
-            }
-        } label: {
-            SidebarItemRow(item: .board(machine: board.machine, id: board.id), selectable: selectable) {
-                // 数は進行中のタスク
-                BoardRowLabel(board: board, state: state, waiting: waiting)
-                    .badge(board.openTaskCount(state.tasks.values))
-            }
-        }
-        .id("\(id)/\(isExpanded)")
-    }
-}
-
-/// 案件の行の中身（印・名前・対応待ちの数）。数の札は置き場ごとに付ける（List は `.badge`、Mac の木は `SidebarCount`）
+/// 案件の行の中身（印・名前・対応待ちの数）。数の札は置き場（サイドバーの木の `SidebarCount`）が付ける
 struct BoardRowLabel: View {
     let board: Board
     let state: MachineState
@@ -334,87 +197,18 @@ struct BoardRowLabel: View {
     }
 }
 
-/// 列 1 つと、その列のタスク。完了と見送り（案件の設定で畳む列）は初めは畳む
-private struct ColumnTreeRow: View {
-    @Environment(AppModel.self) private var model
-    let board: Board
-    let column: BoardColumn
-    let tasks: [BoardTask]
-    let waiting: [TaskKey: [InboxItem]]
-
-    var body: some View {
-        let id = SidebarNode.column(board.machine, board.id, column.id)
-        // 開閉が変わったら行を作り直す（`.id`）。木が描き直され続けている間は、Binding が変わっても画面の行（NSOutlineView）の開閉が追いつかず、
-        // 押しても開閉せず、親を開き直すと開いていた。マシン・案件の節も同じ
-        let isExpanded = model.isSidebarNodeExpanded(id, collapsedByDefault: column.collapsed)
-        let expanded = Binding(
-            get: { isExpanded },
-            set: { model.setSidebarNode(id, expanded: $0, collapsedByDefault: column.collapsed) })
-        DisclosureGroup(isExpanded: expanded) {
-            ForEach(tasks) { task in
-                TaskTreeRow(task: task, status: model.rowStatus(of: task, waiting: waiting[task.id] ?? []))
-                    .id(SidebarNode.taskRow(task.id))
-            }
-        } label: {
-            Text(column.label)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .badge(tasks.count)
-                .accessibilityAddTraits(.isHeader)
-        }
-        .id("\(id)/\(isExpanded)")
-    }
-}
-
-/// タスクの組 1 つ（ピン留めと、状態で分けたときの対応待ち・実行中・未読・待機）と、その組のタスク。畳みはこの端末に覚える
-private struct TaskGroupTreeRow: View {
-    @Environment(AppModel.self) private var model
-    /// 開閉を覚える節の id
-    let id: String
-    let label: String
-    let rows: [(task: BoardTask, status: TaskRowStatus?)]
-    /// ドラッグで並べ替える組（ピン留め）だけ渡す
-    var move: ((IndexSet, Int) -> Void)?
-    /// 行を送り先にする（`SidebarNode.taskRow`）。ピン留めの組は木の行と同じタスクを出すので付けない
-    var scrollable = false
-
-    var body: some View {
-        let isExpanded = model.isSidebarNodeExpanded(id)
-        let expanded = Binding(get: { isExpanded }, set: { model.setSidebarNode(id, expanded: $0) })
-        DisclosureGroup(isExpanded: expanded) {
-            // List の行の id は組ごとに分ける。ピン留めのタスクは木の列の行にも出ていて、同じ TaskKey にすると List がドラッグを木の側の行として扱い、並べ替えを断る
-            ForEach(rows.map { (key: "\(id)/\($0.task.machine.rawValue)/\($0.task.number)", row: $0) }, id: \.key) { item in
-                TaskTreeRow(task: item.row.task, status: item.row.status)
-                    .id(scrollable ? SidebarNode.taskRow(item.row.task.id) : item.key)
-            }
-            .onMove(perform: move)
-        } label: {
-            Text(label)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .badge(rows.count)
-                .accessibilityAddTraits(.isHeader)
-        }
-        // 列の節と同じく、開閉が変わったら行を作り直す（`ColumnTreeRow`）
-        .id("\(id)/\(isExpanded)")
-    }
-}
-
-/// タスクの行。1 行目に番号と題、2 行目に札（応答待ち・回答待ち・CI失敗・未読・実行中など。呼び手が `AppModel.rowStatus` で引いて渡す）と委譲先の進み。押すとタスク画面を開く
+/// タスクの行。1 行目に番号と題、2 行目に札（応答待ち・回答待ち・CI失敗・未読・実行中など。呼び手が `AppModel.rowStatus` で引いて渡す）と委譲先の進み。サイドバーの木の行で、押すと行の選択でタスク画面を開く
+/// （行の中にボタンを置かない。押下をボタンが取り、一覧が選択とドラッグを始められない）
 struct TaskTreeRow: View {
     @Environment(AppModel.self) private var model
     let task: BoardTask
     let status: TaskRowStatus?
-    /// 押したらタスクを開くボタンにするか。Mac の木（`SidebarOutlineView`）は行の選択で開くので false にする。
-    /// ボタンにすると押下をボタンが取り、NSOutlineView が選択とドラッグを始められない
-    let opensOnTap: Bool
     @State private var hovering: Bool
 
     /// `hovering` はマウスを載せた形を snapshot test で描くときだけ渡す
-    init(task: BoardTask, status: TaskRowStatus?, opensOnTap: Bool = true, hovering: Bool = false) {
+    init(task: BoardTask, status: TaskRowStatus?, hovering: Bool = false) {
         self.task = task
         self.status = status
-        self.opensOnTap = opensOnTap
         _hovering = State(initialValue: hovering)
     }
 
@@ -426,34 +220,36 @@ struct TaskTreeRow: View {
         let progressText = progress.map { String(localized: "委譲先\($0.total)件中\($0.done)件済み") }
         let background = model.runningBackgroundTasks(of: task)
         let backgroundText = background > 0 ? StatusAppearance.backgroundTasks(background).label : nil
-        opening {
-            Label {
-                // タイトル行と状態の行。状態（札と委譲先の進み）は幅によらず題の下に置く
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: Space.inline) {
-                        Text(verbatim: "#\(task.number) \(task.title)")
-                            .lineLimit(1)
-                            .fontWeight(selected ? .semibold : nil)
-                        BackgroundTasksGlyph(count: background)
-                        #if os(macOS)
-                        Spacer(minLength: 0)
-                        // マウスを載せたときの操作の置き場。載せている間だけ幅を取り、ほかのときは題に全幅を使わせる（高さは常に取り、行の高さは動かさない）
-                        TaskRowHoverActions.placeholder
-                            .frame(width: hovering ? nil : 0)
-                            .anchorPreference(key: TaskRowActionSlot.self, value: .bounds) { $0 }
-                        #endif
-                    }
-                    if !badge.isEmpty {
-                        Text(verbatim: badge)
-                            .lineLimit(1)
-                            .foregroundStyle(.secondary)
-                    }
+        Label {
+            // タイトル行と状態の行。状態（札と委譲先の進み）は幅によらず題の下に置く
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: Space.inline) {
+                    Text(verbatim: "#\(task.number) \(task.title)")
+                        .lineLimit(1)
+                        .fontWeight(selected ? .semibold : nil)
+                    BackgroundTasksGlyph(count: background)
+                    #if os(macOS)
+                    Spacer(minLength: 0)
+                    // マウスを載せたときの操作の置き場。載せている間だけ幅を取り、ほかのときは題に全幅を使わせる（高さは常に取り、行の高さは動かさない）
+                    TaskRowHoverActions.placeholder
+                        .frame(width: hovering ? nil : 0)
+                        .anchorPreference(key: TaskRowActionSlot.self, value: .bounds) { $0 }
+                    #endif
                 }
-            } icon: {
-                TaskRowGlyph(status: status)
+                if !badge.isEmpty {
+                    Text(verbatim: badge)
+                        .lineLimit(1)
+                        .foregroundStyle(.secondary)
+                }
             }
-            .contentShape(Rectangle())
+        } icon: {
+            TaskRowGlyph(status: status)
+                #if os(iOS)
+                // iPad の List の sidebar は、状態の丸を行頭のほかの印のように大きくしない
+                .imageScale(.medium)
+                #endif
         }
+        .contentShape(Rectangle())
         #if os(macOS)
         // ほかの操作はホバーで出す（右クリックと同じ中身。会話が 1 つなら［終了］も）
         .overlayPreferenceValue(TaskRowActionSlot.self) { slot in
@@ -473,16 +269,6 @@ struct TaskTreeRow: View {
         .help((["#\(task.number) \(task.title)", status?.label, note, progressText, backgroundText]).compactMap { $0 }.joined(separator: "\n"))
         .accessibilityLabel((["#\(task.number) \(task.title)", status?.label, note, progressText, backgroundText]).compactMap { $0 }.joined(separator: "、"))
         .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    @ViewBuilder
-    private func opening(@ViewBuilder _ label: () -> some View) -> some View {
-        if opensOnTap {
-            Button(action: { model.navigate(to: .task(task.id, revealBoard: false), from: .sidebar) }, label: label)
-                .buttonStyle(.plain)
-        } else {
-            label()
-        }
     }
 }
 

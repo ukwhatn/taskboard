@@ -248,7 +248,7 @@ extension DebugServer {
             return .json(404, ["error": "macOS だけ"])
             #endif
         case ("GET", "/outline"):
-            // 主ウィンドウのサイドバー（Mac は SidebarOutlineView の NSOutlineView）の行。段・開いているか・読み上げの名前と、行と開閉の三角の位置（画面の座標。/click と同じ）、選んでいる行。
+            // 主ウィンドウのサイドバー（Mac は SidebarOutlineView の NSOutlineView、iPad は SidebarCollection）の行。段・開いているか・読み上げの名前と、行と開閉の三角の位置（画面の座標。/click と同じ）、選んでいる行。
             // SwiftUI の開閉の状態（AppModel）でなく、画面の上で開いているかを見る
             #if os(macOS)
             guard let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }), let content = window.contentView,
@@ -273,7 +273,13 @@ extension DebugServer {
                 "pinned": model.pinnedTasks.map { "\($0.machine.rawValue)/\($0.number)" },
             ])
             #else
-            return .json(404, ["error": "macOS だけ"])
+            // iPad は SidebarCollection の行（段・開閉は section snapshot から。位置は一覧の中の座標）
+            guard let sidebar = SidebarCollection.Coordinator.current else { return .json(404, ["error": "サイドバーが無い"]) }
+            let (rows, selectedRow) = sidebar.debugRows()
+            return .json(200, [
+                "rows": rows, "selectedRow": selectedRow, "toggled": model.toggledSidebarNodes.sorted(), "collapsedMachines": model.collapsedMachines.sorted(), "expandedBoard": model.expandedSidebarBoard as Any,
+                "pinned": model.pinnedTasks.map { "\($0.machine.rawValue)/\($0.number)" },
+            ])
             #endif
         case ("POST", "/sidebar/select"):
             // {"id": "<サイドバーの節の id>"}。サイドバーの行を選ぶ（行を押したときと同じ選択の知らせで開く）。
@@ -290,7 +296,10 @@ extension DebugServer {
             outline.selectRowIndexes([row], byExtendingSelection: false)
             return .json(200, ["ok": true, "row": row])
             #else
-            return .json(404, ["error": "macOS だけ"])
+            guard let id = request.jsonBody?["id"] as? String else { return .json(400, ["error": "id が要る"]) }
+            guard let sidebar = SidebarCollection.Coordinator.current else { return .json(404, ["error": "サイドバーが無い"]) }
+            if let error = sidebar.debugSelect(id) { return .json(404, ["error": error]) }
+            return .json(200, ["ok": true])
             #endif
         case ("POST", "/menu/perform"):
             // {"title": "Taskboardについて"}。メニューの項目を題で探して実行する（標準のパネルとダイアログの撮影用。アプリは前面に出さない）

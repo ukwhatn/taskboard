@@ -1,7 +1,7 @@
 import Foundation
 import TaskboardKit
 
-/// サイドバーの木の節。Mac の `SidebarOutlineView` が NSOutlineView の行として直接扱う。
+/// サイドバーの木の節。Mac の `SidebarOutlineView` は NSOutlineView の行、iPad の `SidebarCollection` は UICollectionView の行として直接扱う。
 /// id は変わらない識別子で、開閉の保存（`SidebarNode`）・送り先・ドラッグの対象・行の同一性に使う
 struct SidebarOutlineNode: Identifiable, Equatable {
     enum Kind: Equatable {
@@ -15,6 +15,8 @@ struct SidebarOutlineNode: Identifiable, Equatable {
         case note(String)
         case unassigned(MachineID)
         case noMachine
+        /// iPad の木の下の「設定」（Mac の設定は ⌘, の窓）。`sidebarOutline()` には入れず、iPad の部品が別の節に置く
+        case settings
     }
 
     /// ドラッグで並べ替えられる組。同じ組の兄弟の間でだけ動かす
@@ -37,6 +39,7 @@ struct SidebarOutlineNode: Identifiable, Equatable {
         case .overview: .item(.overview)
         case .board(let machine, let board): .item(.board(machine: machine, id: board))
         case .unassigned(let machine): .item(.unassigned(machine: machine))
+        case .settings: .item(.settings)
         case .task(let key, _): .task(key)
         case .pinned, .machine, .column, .group, .note, .noMachine: nil
         }
@@ -122,7 +125,7 @@ extension AppModel {
         SidebarOutlineNode(id: SidebarNode.taskRow(task.id), kind: .task(task.id, status: status))
     }
 
-    /// 節を開閉する（Mac は NSOutlineView の三角、debug の口）。保存先は節の種類ごとの今の置き場
+    /// 節を開閉する（Mac は NSOutlineView の三角、iPad は UICollectionView の開閉、debug の口）。保存先は節の種類ごとの今の置き場
     func setSidebarOutlineNode(_ node: SidebarOutlineNode, expanded: Bool) {
         switch node.kind {
         case .machine(let fleetID):
@@ -134,7 +137,7 @@ extension AppModel {
             setSidebarNode(node.id, expanded: expanded, collapsedByDefault: sidebarColumnCollapsedByDefault(node.id))
         case .pinned, .group:
             setSidebarNode(node.id, expanded: expanded)
-        case .overview, .task, .note, .unassigned, .noMachine:
+        case .overview, .task, .note, .unassigned, .noMachine, .settings:
             break
         }
     }
@@ -171,7 +174,8 @@ extension AppModel {
         case .overview: return "overview"
         case .board(let machine, let id): return SidebarNode.board(machine, id)
         case .unassigned(let machine): return "unassigned/\(machine.rawValue)"
-        case .orchestrator, .settings: return nil
+        case .settings: return "settings"
+        case .orchestrator: return nil
         }
     }
 
@@ -189,7 +193,7 @@ extension AppModel {
         }
     }
 
-    /// 行の読み上げの名前（NSOutlineView のセルに付ける。中の SwiftUI の読み上げの木は、読み上げの道具が問い合わせるまで作られない）
+    /// 行の読み上げの名前（NSOutlineView のセルと debug の `/outline`。中の SwiftUI の読み上げの木は、読み上げの道具が問い合わせるまで作られない）
     func sidebarOutlineLabel(_ node: SidebarOutlineNode) -> String {
         switch node.kind {
         case .overview(let waiting):
@@ -211,7 +215,30 @@ extension AppModel {
             return String(localized: "タスクなし")
         case .noMachine:
             return String(localized: "接続先はありません")
+        case .settings:
+            return String(localized: "設定")
         }
+    }
+
+    /// 行の右の数（List の `.badge` の数）。数の無い行と 0 は nil。`waiting` は対応待ちの数（橙）
+    func sidebarOutlineCount(_ node: SidebarOutlineNode) -> (value: Int, waiting: Bool)? {
+        let value: Int
+        switch node.kind {
+        case .overview(let waiting):
+            return waiting > 0 ? (waiting, true) : nil
+        case .pinned(let count), .column(_, let count), .group(_, let count):
+            value = count
+        case .board(let machine, let id):
+            // 数は進行中のタスク
+            guard let board = fleet.board(id: id, on: machine), let state = fleet.machineState(for: machine) else { return nil }
+            value = board.openTaskCount(state.tasks.values)
+        case .unassigned(let machine):
+            let contents = unassigned(on: machine)
+            value = contents.sessions.rows.count + contents.schedules.count
+        case .machine, .task, .note, .noMachine, .settings:
+            return nil
+        }
+        return value > 0 ? (value, false) : nil
     }
 
     static func find(_ id: String, in nodes: [SidebarOutlineNode]) -> SidebarOutlineNode? {

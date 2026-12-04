@@ -141,6 +141,20 @@ extension DebugServer {
             let roots = model.sidebarOutline()
             guard model.moveSidebarOutlineNode(id, toIndex: to, in: roots) else { return .json(400, ["error": "並べ替えられない節か位置"]) }
             return .json(200, ["ok": true, "order": model.sidebarOutline().flatMap { [$0.id] + $0.children.map(\.id) }])
+        #if os(iOS)
+        case ("POST", "/sidebar/disclose"):
+            // {"id": "<サイドバーの節の id>"}。iPad のサイドバーの行の開閉の印を押したときと同じく、一覧の木を開閉して handler と同じ所を通す
+            guard let id = request.jsonBody?["id"] as? String else { return .json(400, ["error": "id が要る"]) }
+            guard let sidebar = SidebarCollection.Coordinator.current else { return .json(404, ["error": "サイドバーが無い"]) }
+            if let error = sidebar.debugToggle(id) { return .json(404, ["error": error]) }
+            return .json(200, ["ok": true])
+        case ("POST", "/sidebar/drag"):
+            // {"id": "<動かす節の id>", "onto": "<置く所の兄弟の節の id>"}。iPad のサイドバーで、一覧の interactive movement で行を動かし、並べ替えの handler を通す
+            guard let id = request.jsonBody?["id"] as? String, let onto = request.jsonBody?["onto"] as? String else { return .json(400, ["error": "id と onto が要る"]) }
+            guard let sidebar = SidebarCollection.Coordinator.current else { return .json(404, ["error": "サイドバーが無い"]) }
+            if let error = sidebar.debugDrag(id, onto: onto) { return .json(400, ["error": error]) }
+            return .json(200, ["ok": true])
+        #endif
         case ("POST", "/sidebar/arrangement"):
             // {"grouping"?: "boards"|"state"|"none", "order"?: "number"|"recent"|"created"|"title"}。サイドバーの「並べ方」のメニューと同じ
             var arrangement = model.sidebarArrangement
