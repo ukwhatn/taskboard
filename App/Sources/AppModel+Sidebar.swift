@@ -252,8 +252,14 @@ extension AppModel {
         if let column = fleet.board(id: board, on: machine)?.columns.first(where: { $0.id == task.columnID }) {
             setSidebarNode(SidebarNode.column(machine, board, column.id), expanded: true, collapsedByDefault: column.collapsed)
         }
-        sidebarScrollTarget = SidebarNode.taskRow(task.id)
+        sidebarScrollTarget = SidebarScrollRequest(node: SidebarNode.taskRow(task.id), serial: (sidebarScrollTarget?.serial ?? 0) + 1)
     }
+}
+
+/// サイドバーを送る要求。受けた側は番号を覚え、同じ番号を 2 回送らない
+struct SidebarScrollRequest: Equatable {
+    let node: String
+    let serial: Int
 }
 
 /// サイドバーの節と行の id（開閉の保存と `ScrollViewReader` の送り先）

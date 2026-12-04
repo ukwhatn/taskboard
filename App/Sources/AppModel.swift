@@ -83,8 +83,8 @@ final class AppModel {
     var expandedSidebarBoard: String? = DevicePrefs().expandedSidebarBoard {
         didSet { prefs.expandedSidebarBoard = expandedSidebarBoard }
     }
-    /// サイドバーをこの行まで送る（`SidebarNode.taskRow`）。送ったら空に戻す
-    var sidebarScrollTarget: String?
+    /// サイドバーをこの行まで送る要求（`SidebarNode.taskRow`）。同じ行への送り直しも番号で区別する
+    var sidebarScrollTarget: SidebarScrollRequest?
     /// サイドバーの分け方とタスクの並び順（右上のメニュー「並べ方」）
     var sidebarArrangement: SidebarArrangement = DevicePrefs().sidebarArrangement {
         didSet { prefs.sidebarArrangement = sidebarArrangement }

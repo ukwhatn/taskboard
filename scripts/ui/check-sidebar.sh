@@ -49,4 +49,49 @@ check "別のマシンの案件を選ぶ" "$(expanded_board)" "board/demo-laptop
 check "マシンをまたいで 1 つ" "$(open_boards)" 1
 ui_capture "$out/sidebar-machine.png"
 
+# 行の題を押すと、押下が行の中の SwiftUI に取られず NSOutlineView まで届く（List の版は行のボタンが取り、ドラッグが始まらなかった）。
+# 作ったクリックでは NSOutlineView が選択を始めないので、選んで開くのは /sidebar/select で、行を押したときと同じ選択の知らせを通す
+selected() { ui_get /state | python3 -c 'import json,sys; print(json.load(sys.stdin).get("selectedTask") or "")'; }
+mouse_downs() { ui_get /outline | python3 -c 'import json,sys; print(json.load(sys.stdin)["mouseDowns"])'; }
+click_row() {
+    ui_get /outline | python3 -c "
+import json,sys
+rows = [r for r in json.load(sys.stdin)['rows'] if sys.argv[1] in r['label']]
+f = rows[0]['frame']; print(f['x'] + f['w'] // 2, f['y'] + f['h'] // 2)" "$1" | {
+        read -r x y; ui_post /click "{\"x\": $x, \"y\": $y}" >/dev/null; }
+    sleep 0.5
+}
+ui_post /navigate '{"url": "taskboard://board/demo-studio/demo-store"}' >/dev/null
+ui_post /task/close >/dev/null; sleep 1
+before=$(mouse_downs)
+click_row "#209 "
+check "行の題の押下が NSOutlineView に届く" "$(($(mouse_downs) - before))" 1
+ui_post /sidebar/select '{"id": "tree/demo-studio/209"}' >/dev/null
+sleep 1
+check "タスクの行を選ぶと開く" "$(selected)" "demo-studio/209"
+ui_capture "$out/sidebar-click.png"
+
+# ピン留めの並べ替え（ドラッグと同じ処理を /sidebar/move で通し、保存先の順まで見る）
+pinned() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin)["pinned"]))'; }
+for n in 216 222; do ui_post /sidebar/pin "{\"number\": $n, \"machine\": \"demo-studio\", \"pinned\": true}" >/dev/null; done
+sleep 1
+check "ピン留めの初めの順" "$(pinned)" "demo-studio/216 demo-studio/222"
+ui_post /sidebar/move '{"id": "pinned/demo-studio/222", "to": 0}' >/dev/null
+sleep 1
+check "ピン留めを並べ替える" "$(pinned)" "demo-studio/222 demo-studio/216"
+rows=$(ui_get /outline | python3 -c 'import json,sys; r=json.load(sys.stdin)["rows"]; print(" ".join(x["label"].split()[0] for x in r[2:4]))')
+check "画面の上のピン留めの行も並べ替わる" "$rows" "#222 #216"
+ui_capture "$out/sidebar-pinned.png"
+# マシンの並べ替え（後ろのマシンを先頭へ）
+machines() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(r["label"].split()[0] for r in json.load(sys.stdin)["rows"] if r["level"] == 0 and r["expandable"] and not r["label"].startswith("ピン留め")))'; }
+before=$(machines)
+ui_post /sidebar/move '{"id": "machine/fixture:demo-laptop", "to": 0}' >/dev/null
+sleep 1
+after=$(machines)
+check "マシンを並べ替える" "$([ "$before" != "$after" ] && echo moved)" moved
+ui_post /sidebar/move '{"id": "machine/fixture:demo-laptop", "to": 2}' >/dev/null
+sleep 1
+check "マシンを元の順に戻す" "$(machines)" "$before"
+for n in 216 222; do ui_post /sidebar/pin "{\"number\": $n, \"machine\": \"demo-studio\", \"pinned\": false}" >/dev/null; done
+
 [ "$fails" -eq 0 ] && echo "すべて通った" || { echo "$fails 件が通らなかった"; exit 1; }

@@ -44,7 +44,7 @@ Apple が示している作法。下の「使わない書き方」の多くは�
 ## AppKit・UIKit との境目
 
 - 標準の部品で満たせないときは、AppKit・UIKit の部品を使う。WWDC26 は、アプリを SwiftUI だけで作る必要は無く、組み合わせ方はアプリと問題によって決定するとしている
-  - このアプリで AppKit・UIKit にしたもの: 会話の一覧（`ChatList`・`ChatCollection`。行の測りが重かった）、入力欄（`MultilineTextField`。長い文で固まった）
+  - このアプリで AppKit・UIKit にしたもの: 会話の一覧（`ChatList`・`ChatCollection`。行の測りが重かった）、入力欄（`MultilineTextField`。長い文で固まった）、Mac のサイドバー（`SidebarOutlineView`。`List` では開閉を `.id` の再作成でしか反映できず、行のボタンが押下を取ってドラッグでの並べ替えが始まらなかった）
 - 一覧のセルに SwiftUI を置くときは、セルに hosting view を 1 つだけ持たせ、中身が変わったら `rootView` を差し替える（WWDC22）
   - セルの再利用の間に subview を追加・削除しない
   - hosting view の外側の制約は AppKit 側で張る
@@ -353,6 +353,9 @@ Apple が示している作法。下の「使わない書き方」の多くは�
 
 ### ナビゲーションとキー
 
+- 並べ替えられる一覧（`List` の `onMove`、NSOutlineView のドラッグ）の行を、行の中のボタンで開かない
+  - ボタンが押下を取り、一覧がドラッグを始められなかった（Mac のサイドバーのピン留め。押すと色が変わるだけで行が持ち上がらない）。行をボタンにすると NSOutlineView が受ける押下が 0 になることを `check-sidebar.sh` で確認した
+  - 行は選択で開く（`SidebarOutlineView`）
 - iPhone の上のバーの principal に、`fixedSize()` の横並びの選択を置かない
   - 戻ると追加のボタンの下に潜った（ボードの絞り込み）
   - 上のバーにはメニューで置く

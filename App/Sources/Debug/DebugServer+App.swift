@@ -124,6 +124,14 @@ extension DebugServer {
             }
             model.setSidebarNode(id, expanded: expanded, collapsedByDefault: request.jsonBody?["collapsedByDefault"] as? Bool ?? false)
             return .json(200, ["ok": true])
+        case ("POST", "/sidebar/move"):
+            // {"id": "<サイドバーの節の id>", "to": <同じ組の中の位置。動かす前の並びで数える>}。ドラッグでの並べ替えと同じ処理（moveSidebarOutlineNode）を通す
+            guard let id = request.jsonBody?["id"] as? String, let to = request.jsonBody?["to"] as? Int else {
+                return .json(400, ["error": "id と to が要る"])
+            }
+            let roots = model.sidebarOutline()
+            guard model.moveSidebarOutlineNode(id, toIndex: to, in: roots) else { return .json(400, ["error": "並べ替えられない節か位置"]) }
+            return .json(200, ["ok": true, "order": model.sidebarOutline().flatMap { [$0.id] + $0.children.map(\.id) }])
         case ("POST", "/sidebar/arrangement"):
             // {"grouping"?: "boards"|"state"|"none", "order"?: "number"|"recent"|"created"|"title"}。サイドバーの「並べ方」のメニューと同じ
             var arrangement = model.sidebarArrangement

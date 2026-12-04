@@ -66,7 +66,9 @@ extension DebugServer {
                 NSApp.sendEvent(events[0])
             }
             try? await Task.sleep(for: .milliseconds(100))
-            return .json(200, ["ok": true, "window": window.title])
+            // 押下を受けた view（押しても効かないとき、手前の view が取っていないかを見る）
+            let hit = window.contentView?.superview?.hitTest(location) ?? window.contentView?.hitTest(location)
+            return .json(200, ["ok": true, "window": window.title, "hit": hit.map { String(describing: type(of: $0)) } ?? ""])
             #else
             return .json(404, ["error": "macOS だけ"])
             #endif
@@ -246,8 +248,8 @@ extension DebugServer {
             return .json(404, ["error": "macOS だけ"])
             #endif
         case ("GET", "/outline"):
-            // 主ウィンドウのサイドバー（List が作る NSOutlineView）の行。段・開いているか・読み上げの名前と、行と開閉の三角の位置（画面の座標。/click と同じ）。
-            // SwiftUI の開閉の状態（AppModel）でなく、画面の上で開いているかを見る。List は /screenshot に写らないので、開閉はこれで確かめる
+            // 主ウィンドウのサイドバー（Mac は SidebarOutlineView の NSOutlineView）の行。段・開いているか・読み上げの名前と、行と開閉の三角の位置（画面の座標。/click と同じ）、選んでいる行。
+            // SwiftUI の開閉の状態（AppModel）でなく、画面の上で開いているかを見る
             #if os(macOS)
             guard let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }), let content = window.contentView,
                   let outline = Self.firstOutline(in: content)
@@ -267,9 +269,26 @@ extension DebugServer {
                 ]
             }
             return .json(200, [
-                "rows": rows, "toggled": model.toggledSidebarNodes.sorted(), "collapsedMachines": model.collapsedMachines.sorted(), "expandedBoard": model.expandedSidebarBoard as Any,
+                "rows": rows, "selectedRow": outline.selectedRow, "mouseDowns": SidebarNSOutlineView.mouseDowns, "toggled": model.toggledSidebarNodes.sorted(), "collapsedMachines": model.collapsedMachines.sorted(), "expandedBoard": model.expandedSidebarBoard as Any,
                 "pinned": model.pinnedTasks.map { "\($0.machine.rawValue)/\($0.number)" },
             ])
+            #else
+            return .json(404, ["error": "macOS だけ"])
+            #endif
+        case ("POST", "/sidebar/select"):
+            // {"id": "<サイドバーの節の id>"}。サイドバーの行を選ぶ（行を押したときと同じ選択の知らせで開く）。
+            // 作ったクリックでは NSOutlineView が選択を始めないので、押下が届くかは /outline の mouseDowns で、選んだ後はここで確かめる
+            #if os(macOS)
+            guard let id = request.jsonBody?["id"] as? String else { return .json(400, ["error": "id が要る"]) }
+            guard let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }), let content = window.contentView,
+                  let outline = Self.firstOutline(in: content)
+            else { return .json(404, ["error": "サイドバーが無い"]) }
+            guard let row = (0..<outline.numberOfRows).first(where: { (outline.item(atRow: $0) as? SidebarOutlineView.Coordinator.Box)?.node.id == id }) else {
+                return .json(404, ["error": "その行が無い"])
+            }
+            guard outline.delegate?.outlineView?(outline, shouldSelectItem: outline.item(atRow: row) as Any) != false else { return .json(400, ["error": "選べない行"]) }
+            outline.selectRowIndexes([row], byExtendingSelection: false)
+            return .json(200, ["ok": true, "row": row])
             #else
             return .json(404, ["error": "macOS だけ"])
             #endif

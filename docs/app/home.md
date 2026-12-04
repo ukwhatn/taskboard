@@ -12,7 +12,9 @@
 
 ### 木の形
 
-- 上に「すべての案件」、その下にマシン → 案件 → 列 → タスクの 1 本の木（`OverviewSidebar`・`SidebarTree`）
+- 上に「すべての案件」、その下にマシン → 案件 → 列 → タスクの 1 本の木（`OverviewSidebar`）
+  - 木は `AppModel.sidebarOutline`（`SidebarOutlineNode`）が組む。Mac は `SidebarOutlineView` が NSOutlineView の行として直接扱い、開閉・選択・ドラッグでの並べ替えを model の同じ関数（`setSidebarOutlineNode`・`openSidebarOutline`・`moveSidebarOutlineNode`）に渡す。iPad は `SidebarTree` の `List`
+  - Mac の行は、押すと選択で開く（行の中にボタンを置かない。置くと押下をボタンが取り、ドラッグが始まらない）。前面でない窓でも 1 回目のクリックで開く
   - 列は、タスクのある列だけ出す。完了・見送りのように案件の設定で畳む列は、初めは畳む
   - 木に出すタスクは、終了していない会話か、無視していない対応待ちのあるものだけ（`AppModel.sidebarTasks`）。寝かせているタスクはボードから開く
   - iPhone の根の「すべての案件」も同じ木を `List` に並べる（[phone.md](phone.md)）
