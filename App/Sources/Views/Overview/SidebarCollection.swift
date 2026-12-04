@@ -110,6 +110,8 @@ struct SidebarCollection: UIViewRepresentable {
                 for cell in cells.allObjects {
                     guard let id = cell.nodeID, changed.contains(id), let node = nodes[id] else { continue }
                     cell.show(node, level: levels[id] ?? 0, model: model)
+                    // 設定を当て直しただけでは一覧が行の高さを測り直さない（オーケストレーターの印が後から出たマシンの行が低いまま残った）
+                    cell.invalidateIntrinsicContentSize()
                 }
             }
             syncSelection(selection, in: view)
@@ -378,6 +380,7 @@ struct SidebarCollection: UIViewRepresentable {
 /// 行のセル。中身は hosting の設定 1 つで、組み直すときは同じセルに設定を当て直す（hosting view は使い回される）
 final class SidebarCollectionCell: UICollectionViewListCell {
     private(set) var nodeID: String?
+    private let count = SidebarCountView()
 
     override func prepareForReuse() {
         super.prepareForReuse()
@@ -386,23 +389,59 @@ final class SidebarCollectionCell: UICollectionViewListCell {
 
     func show(_ node: SidebarOutlineNode, level: Int, model: AppModel) {
         nodeID = node.id
+        let countValue = model.sidebarOutlineCount(node)
         contentConfiguration = UIHostingConfiguration {
             SidebarOutlineRow(model: model, node: node)
                 .padding(.leading, level > 0 ? ListRowMetrics.sidebarChildInset : 0)
         }
             .minSize(height: ListRowMetrics.sidebarRowMinHeight)
-            // 右の accessory（数・開閉の印）との間はセルが取る。hosting の既定の右の余白を足すと List より狭くなり、長い案件の名前が切れた
-            .margins(.trailing, 0)
+            // 右の accessory との間はセルが取る。hosting の既定の右の余白（16pt）を足すと List より狭くなり、長い案件の名前が切れた
+            .margins(.trailing, countValue == nil ? ListRowMetrics.sidebarContentTrailing : 0)
         var accessories: [UICellAccessory] = []
         // 数は List の `.badge` と同じく、開閉の印の左の accessory に置く
-        if let count = model.sidebarOutlineCount(node) {
-            accessories.append(.label(text: "\(count.value)", options: .init(tintColor: count.waiting ? .systemOrange : .secondaryLabel)))
+        if let value = countValue {
+            // 開閉の印のある行は、UIKit の置く数が List より左になるので、その分だけ右に描く（並べ方は変えない）
+            count.show(value.value, waiting: value.waiting, shift: node.expanded == nil ? 0 : ListRowMetrics.sidebarCountShift)
+            accessories.append(.customView(configuration: .init(customView: count, placement: .trailing(), reservedLayoutWidth: .actual)))
         }
         // 選べない節（マシン・列・組）は行のどこを押しても開閉し、選べる案件の行は印だけで開閉する
         if node.expanded != nil {
             accessories.append(.outlineDisclosure(options: .init(style: node.destination == nil ? .header : .cell, tintColor: .label)))
         }
         self.accessories = accessories
+    }
+}
+
+/// 行の右の数（`UICellAccessory.label` と同じ文字の形）。UIKit が置いた枠の中で、文字だけを `shift` だけ右に描く
+final class SidebarCountView: UIView {
+    private let label = UILabel()
+    private var shift: CGFloat = 0
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        label.font = .preferredFont(forTextStyle: .body)
+        label.adjustsFontForContentSizeCategory = true
+        addSubview(label)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func show(_ value: Int, waiting: Bool, shift: CGFloat) {
+        label.text = "\(value)"
+        label.textColor = waiting ? .systemOrange : .secondaryLabel
+        self.shift = shift
+        invalidateIntrinsicContentSize()
+        setNeedsLayout()
+    }
+
+    override var intrinsicContentSize: CGSize { label.intrinsicContentSize }
+
+    override func sizeThatFits(_ size: CGSize) -> CGSize { label.sizeThatFits(size) }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        label.frame = bounds.offsetBy(dx: shift, dy: 0)
     }
 }
 #endif

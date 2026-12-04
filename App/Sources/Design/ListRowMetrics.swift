@@ -15,5 +15,10 @@ enum ListRowMetrics {
     static let sidebarChildInset: CGFloat = 8
     /// iPad のサイドバーの行頭の印の列と題の間。List の sidebar と同じ（実測）
     static let sidebarTitleGap: CGFloat = 10
+    /// iPad のサイドバーの、右に数の無い行（マシン・タスク）の中身の右の余白。List の sidebar と同じ所でマシンの行の右の印と利用枠が終わる（実測）
+    static let sidebarContentTrailing: CGFloat = 4
+    /// iPad のサイドバーの開閉の印の左の数を、UIKit が置く位置から右へ描く量。List の sidebar の数と同じ位置にし、題に使える幅を揃える（実測）。
+    /// UIKit は開閉の印を List より 1.5pt 左に置き、数と印の間も 2pt 広く取る
+    static let sidebarCountShift: CGFloat = 3.5
     #endif
 }
