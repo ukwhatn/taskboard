@@ -9,11 +9,23 @@ struct PhoneNavigatorHits: Equatable {
 }
 
 #if os(iOS)
-/// 移動の欄の節。空の語では対応待ち・ピン留め・最近見た会話、打つと一致の 1 節
+/// 移動の欄の節。空の語では対応待ち・ピン留め・最近見た会話（3 つの見出しが開いた直後に見えるよう、行は先頭の 3 件まで）、打つと一致の 1 節
 struct PhoneNavigatorSection: Identifiable {
+    /// 空の語の節に並べる行の数
+    static let startLimit = 3
+
     let id: String
     let title: String?
     let rows: [PhoneNavigatorRow]
+    /// 節の全体の件数（見出しに出す。並べた行より多いことがある）
+    var total: Int
+
+    init(id: String, title: String?, rows: [PhoneNavigatorRow], limit: Int? = nil) {
+        self.id = id
+        self.title = title
+        self.rows = limit.map { Array(rows.prefix($0)) } ?? rows
+        total = rows.count
+    }
 }
 
 struct PhoneNavigatorRow: Identifiable {
@@ -60,10 +72,12 @@ extension AppModel {
             PhoneNavigatorRow(id: "pinned/\($0.machine.rawValue)/\($0.number)", target: .task($0, rowStatus(of: $0, waiting: waiting[$0.id] ?? [])))
         }
         let recent = recentConversationEntries.prefix(PaletteSearch.recentLimit).map { PhoneNavigatorRow(id: "recent/\($0.id)", target: .entry($0)) }
+        // 4 件目より後は開かない（対応待ちは根の一覧と受信箱、ピン留めは根の一覧で見る）
+        let limit = PhoneNavigatorSection.startLimit
         return [
-            PhoneNavigatorSection(id: "attention", title: String(localized: "対応待ち"), rows: attention),
-            PhoneNavigatorSection(id: "pinned", title: String(localized: "ピン留め"), rows: pinned),
-            PhoneNavigatorSection(id: "recent", title: String(localized: "最近見た会話"), rows: Array(recent)),
+            PhoneNavigatorSection(id: "attention", title: String(localized: "対応待ち"), rows: attention, limit: limit),
+            PhoneNavigatorSection(id: "pinned", title: String(localized: "ピン留め"), rows: pinned, limit: limit),
+            PhoneNavigatorSection(id: "recent", title: String(localized: "最近見た会話"), rows: Array(recent), limit: limit),
         ].filter { !$0.rows.isEmpty }
     }
 
@@ -161,12 +175,17 @@ struct PhoneNavigator: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(sections) { section in
                         if let title = section.title {
-                            Text(verbatim: title)
-                                .textRole(.caption)
-                                .padding(.horizontal, Space.card)
-                                .padding(.top, Space.block)
-                                .padding(.bottom, Space.inline)
-                                .accessibilityAddTraits(.isHeader)
+                            HStack {
+                                Text(verbatim: title)
+                                Spacer()
+                                Text(verbatim: "\(section.total)").monospacedDigit()
+                            }
+                            .textRole(.caption)
+                            .padding(.horizontal, Space.card)
+                            .padding(.top, Space.block)
+                            .padding(.bottom, Space.inline)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityAddTraits(.isHeader)
                         }
                         ForEach(section.rows) { row in
                             rowView(row)

@@ -34,6 +34,7 @@ nav() { curl -sf "http://127.0.0.1:$port/state" | python3 -c "
 import json,sys
 d=json.load(sys.stdin)['phone']['navigator']
 if '$1' == 'sections': print(' '.join(s['id'] for s in d['sections']))
+elif '$1' == 'counts': print(' '.join('%s:%d/%d' % (s['id'], len(s['rows']), s['total']) for s in d['sections']))
 elif '$1' == 'rows': print('\n'.join(r['id'] for s in d['sections'] for r in s['rows']))
 else: print(d['$1'])"; }
 fails=0
@@ -79,6 +80,9 @@ check "根の画面の右端は移動の欄" "$(nav edge)" navigator
 post /phone '{"navigator": true}' >/dev/null
 check "移動の欄が開く" "$(nav open)" True
 check "空の語は対応待ち・ピン留め・最近見た会話" "$(nav sections)" "attention pinned recent"
+# 3 つの節の見出しが開いた直後に見えるよう、行は 3 件まで。見出しの数は節の全体（fixtures の対応待ちは 9 件）
+check "対応待ちは 3 件まで・見出しは全体の 9" "$(nav counts | tr ' ' '\n' | grep '^attention:')" "attention:3/9"
+check "どの節も行は min(3, 全体)" "$(nav counts | tr ' ' '\n' | awk -F'[:/]' '$2 != ($3 < 3 ? $3 : 3)' | wc -l | tr -d ' ')" 0
 shot navigator-start
 post /phone '{"navigatorQuery": "ランク"}' >/dev/null
 check "語に合うタスク" "$(nav rows | grep -c '^results/task:demo-studio/216$')" 1

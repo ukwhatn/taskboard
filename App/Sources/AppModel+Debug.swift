@@ -56,7 +56,7 @@ extension AppModel {
         [
             "open": phoneNavigatorOpen, "query": phoneNavigatorQuery, "edge": phoneNavigatorEdgeEnabled ? "navigator" : "taskDrawer",
             "sections": phoneNavigatorSections.map { section in
-                ["id": section.id, "rows": section.rows.map { ["id": $0.id, "title": $0.title] }] as [String: Any]
+                ["id": section.id, "total": section.total, "rows": section.rows.map { ["id": $0.id, "title": $0.title] }] as [String: Any]
             },
         ]
         #else
