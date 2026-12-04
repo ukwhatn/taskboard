@@ -94,7 +94,7 @@ struct OverviewBoard: View {
             .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, inset)
             .frame(minWidth: width, alignment: .leading)
-            .id("\(board.machine.rawValue)/\(board.id)")
+            .id("\(board.machine.rawValue)/\(board.id)") // lint-ui: stable-id
         }
     }
 

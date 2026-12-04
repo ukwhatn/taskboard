@@ -2,6 +2,7 @@
 # Mac アプリをビルドし、~/Applications に置く。
 # symlink にしないのは、Spotlight が symlink の先（.build はドット始まりで索引の外）をたどらず、検索に出ないため
 set -euo pipefail
+"$(dirname "$0")/lint-ui.sh"
 cd "$(dirname "$0")/../App"
 xcodegen generate >/dev/null
 # Debug 構成のまま最適化する。-Onone のままだと、ボードのスクロールで引っかかりが 4 倍になった（フェーズ 6 の計測）。

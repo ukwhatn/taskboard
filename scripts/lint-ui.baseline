@@ -1,0 +1,5 @@
+App/Sources/Views/Overview/OverviewSidebar.swift	.id("\(id)/\(isExpanded)")
+App/Sources/Views/Overview/OverviewSidebar.swift	.id("\(id)/\(isExpanded)")
+App/Sources/Views/Overview/OverviewSidebar.swift	.id("\(id)/\(isExpanded)")
+App/Sources/Views/Overview/OverviewSidebar.swift	.id("machine/\(fleetID)/\(isExpanded)")
+App/Sources/Views/Task/OverviewPanelParts.swift	.id("\(part.id)-\(part.updatedAt.timeIntervalSince1970)")

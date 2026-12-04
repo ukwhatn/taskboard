@@ -171,7 +171,7 @@ struct ConversationDiffScreen: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .loaded(let file):
                 ConversationFileDiffView(file: file, fonts: fonts) { feed.restoredDrafts.append(RestoredDraft(text: $0, appends: true)) }
-                    .id("\(feed.diffScope.rawValue):\(file.path)")
+                    .id("\(feed.diffScope.rawValue):\(file.path)") // lint-ui: stable-id
             }
         } else {
             EmptyState("ファイルを選んでください", symbol: "doc.text").frame(maxWidth: .infinity, maxHeight: .infinity)

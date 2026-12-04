@@ -12,6 +12,7 @@ xcodebuild -project App/Taskboard.xcodeproj -scheme Taskboard \
   -destination 'platform=iOS Simulator,id=<udid>' -configuration Debug -derivedDataPath .build/DerivedData-iOS -quiet build
 ```
 
+- `build-mac.sh` は、ビルドの前に `scripts/lint-ui.sh` で [ui-system.md](ui-system.md) が禁じる書き方を調べ、新しい箇所があれば止まる。コミットの前にも回すには `printf '#!/bin/sh\nexec scripts/lint-ui.sh\n' > .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit`（hook は git の追跡外のため、clone ごとに置く）
 - `build-mac.sh` は入れ替える前のアプリを support ディレクトリの `app-prev.noindex/` に、`install-cli.sh` は前の実行ファイルと bundle を `bin.prev/` に残す。壊れた版をインストールしたときは `scripts/rollback-mac.sh app`（アプリ。開き直すと前の版になる）か `scripts/rollback-mac.sh daemon`（daemon を起動し直す）で戻す。もう一度回すと、戻す前の版に戻る
 - Mac Studio（Xcode 無し、CLT の Swift 6.3）では、daemon だけを `swift build -c release` でビルドする。アプリは Xcode 27 のある Mac で作る
 
