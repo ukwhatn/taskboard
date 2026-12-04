@@ -12,22 +12,26 @@ struct PhoneShell: View {
         NavigationStack(path: $model.phoneTaskRoutes) {
             PhoneHome()
                 .navigationDestination(for: PhoneRoute.self) { route in
+                    // 会話の画面（オーケストレーターを含む）の右端のなぞりは、発言の一覧が受ける（`ConversationView`）
                     switch route {
                     case .item(.board(let machine, let id)):
-                        PhoneBoardScreen(machine: machine, id: id)
+                        PhoneBoardScreen(machine: machine, id: id).phoneNavigatorEdge().phoneNavigatorButton()
                     case .item(.orchestrator(let machine)):
-                        OrchestratorScreen(machine: machine)
+                        OrchestratorScreen(machine: machine).phoneNavigatorButton()
                     case .item(.unassigned(let machine)):
-                        UnassignedScreen(machine: machine)
+                        UnassignedScreen(machine: machine).phoneNavigatorEdge().phoneNavigatorButton()
                     case .item:
                         EmptyView()
                     case .task(let key):
-                        TaskDetailScreen(key: key)
+                        TaskDetailScreen(key: key).phoneNavigatorEdge().phoneNavigatorButton()
                     case .conversation(let key):
-                        ConversationView(key: key, feed: model.conversationFeed(for: key)).id(key)
+                        ConversationView(key: key, feed: model.conversationFeed(for: key)).id(key).phoneNavigatorButton()
                     }
                 }
         }
+        .phoneDrawer(isOpen: $model.phoneNavigatorOpen, pull: $model.phoneNavigatorPull) { close in PhoneNavigator(close: close) }
+        // 通知・URL から移ったときも、移った先を隠さないよう閉じる
+        .onChange(of: model.phoneTaskRoutes) { _, _ in model.phoneNavigatorOpen = false }
         .modifier(FailureBanner())
         .sheet(isPresented: $model.phoneSettingsOpen) { PhoneSettingsSheet() }
         // 文書の切り替えでシートを出し直さないよう、出すかどうかだけを Bool で持ち、中身が開いている文書を読む
@@ -62,6 +66,9 @@ private struct PhoneHome: View {
                     Button("設定", systemImage: "gearshape") { model.phoneSettingsOpen = true }
                 }
             }
+            .phoneNavigatorButton()
+            // 右下のボタンの縁を右端の帯が覆わないよう、切り替えの一覧より先に付ける
+            .phoneNavigatorEdge()
             .overlay { PhoneScopeSwitcher() }
     }
 

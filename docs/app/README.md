@@ -9,7 +9,7 @@ Taskboard.app（Mac・iPad・iPhone）の画面ごとの挙動。レイアウト
 | [conversation.md](conversation.md) | 会話の画面（一覧・発言・ツールの行・入力欄・添付・音声入力・コネクタ・設定の書き込み・ファイルの欄） |
 | [documents.md](documents.md) | 文書の画面と、選んだ所へのコメント |
 | [settings.md](settings.md) | 設定の窓と利用状況 |
-| [phone.md](phone.md) | iPhone の画面の道筋（根の案件・右下のボタン・案件の節・右から引き出すタスクの詳細） |
+| [phone.md](phone.md) | iPhone の画面の道筋（根の案件・右下のボタン・案件の節・右から引き出すタスクの詳細・移動の欄） |
 
 ## 画面の構成
 

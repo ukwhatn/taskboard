@@ -421,7 +421,7 @@ Apple が示している作法。下の「使わない書き方」の多くは�
   - `scripts/ui/check-conversation.sh`: fixtures の会話に発言を足し、Mac の会話の一覧が発言を置くか、下端に付いていくか、上へ送ると出る［最新のメッセージへ］で戻るか、なぞった文の選択と右クリックのメニューの［コピー］、入力欄の位置とフォーカスを確かめて撮る
   - `scripts/ui/check-settings.sh`: 設定のウィンドウの区分を全部開いて撮り、設定の案件の画面で列の表の行の数、［折りたたむ］、起動プロンプトの欄の書き替え、保存の失敗（fixtures は書き込めない）、［キャンセル］を通す
   - `scripts/ui/check-sidebar.sh`: 架空のデータで、サイドバーの案件が全体で 1 つだけ開くか（三角で開く・別のマシンの案件を選ぶ）と、タスクを開くとその案件が開くかを、画面の上の開閉（`/outline`）で確かめて撮る
-  - `scripts/ui/check-phone-nav.sh`: iOS シミュレータに架空のデータで、iPhone の根の切り替え・案件の節・主の会話・右から引き出す欄・文書と起票のシートを通して撮る（`SCHEME`・`TEXT_SIZE` で外観と文字の大きさを変える。指の長押しとなぞりは debug の `POST /phone` で代える）
+  - `scripts/ui/check-phone-nav.sh`: iOS シミュレータに架空のデータで、iPhone の根の切り替え・案件の節・主の会話・右から引き出す欄・移動の欄・文書と起票のシートを通して撮る（`SCHEME`・`TEXT_SIZE` で外観と文字の大きさを変える。指の長押しとなぞりと上のバーのボタンは debug の `POST /phone` で代える）
   - `scripts/ui/capture.sh <名前> [taskboard://…] [幅…]`: 幅ごとに撮る（既定 1280、1728、2560）。`List` の画面（サイドバー、一覧、設定）はこちらで見る。`APPEARANCE=dark` でダーク
   - `scripts/ui/uiprobe.swift`: 窓の番号を取る道具（`screencapture -l` に渡す）。窓の一覧を読むだけで、アクセシビリティの許可は要らない
   - カードやボタンの位置は、アプリの debug の口（`/board/card-frames`・`/elements`・`/windows`）がプロセスの中の NSView の階層から読んで返す。アクセシビリティの許可の無いプロセス（taskboard の会話）からも回せる

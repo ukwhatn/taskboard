@@ -125,6 +125,11 @@ final class AppModel {
     var phoneTaskItem: ConversationKey?
     /// iPhone の会話の画面で、右から引き出したタスクの詳細
     var phoneTaskDrawerOpen = false
+    /// iPhone の右から引き出す移動の欄（検索と行き先の一覧）と、引いている途中の量・検索の語・会話の発言の一致
+    var phoneNavigatorOpen = false
+    var phoneNavigatorPull: CGFloat = 0
+    var phoneNavigatorQuery = ""
+    var phoneNavigatorHits = PhoneNavigatorHits()
     /// iPhone の設定のシート
     var phoneSettingsOpen = false
     /// iPhone の右下のボタンの長押しで開く、案件の切り替えの一覧

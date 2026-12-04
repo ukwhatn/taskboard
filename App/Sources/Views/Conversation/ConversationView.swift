@@ -110,6 +110,7 @@ struct ConversationView: View {
                 .equatable()
                 #if os(iOS)
                 .phoneTaskDrawerEdge(enabled: AppModel.isPhone && phoneTask != nil && !model.phoneTaskDrawerOpen, pull: $drawerPull)
+                .phoneNavigatorEdge(enabled: AppModel.isPhone && phoneTask == nil)
                 #endif
             }
             if let conversation, feed.phase != .removed, openable {

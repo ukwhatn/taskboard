@@ -20,7 +20,8 @@ extension DebugServer {
         #if os(iOS)
         case ("POST", "/phone"):
             // iPhone の殻の操作（指の長押しとなぞりを simctl で送れないための代わり）。
-            // {"scope": "board/<machine>/<id>" | "overview" | "unassigned/<machine>" | "orchestrator/<machine>", "switcher": true, "drawer": true, "openTask": "<machine>/<n>", "newTask": true}
+            // {"scope": "board/<machine>/<id>" | "overview" | "unassigned/<machine>" | "orchestrator/<machine>", "switcher": true, "drawer": true, "openTask": "<machine>/<n>", "newTask": true,
+            //  "navigator": true（移動の欄。右端のなぞり・上のバーの［検索］と同じ）, "navigatorQuery": "<語>", "navigatorPick": "<行の id>"（行を押したのと同じ。id は /state の phone.navigator.sections）}
             let body = request.jsonBody ?? [:]
             if let id = body["scope"] as? String {
                 guard let item = SidebarItem(id: id) else { return .json(400, ["error": "scope の形が違う"]) }
@@ -36,6 +37,14 @@ extension DebugServer {
             }
             if let open = body["drawer"] as? Bool { model.phoneTaskDrawerOpen = open }
             if body["newTask"] as? Bool == true { model.startNewTask() }
+            if let open = body["navigator"] as? Bool {
+                if open { model.showPhoneNavigator() } else { model.phoneNavigatorOpen = false }
+            }
+            if let query = body["navigatorQuery"] as? String { model.phoneNavigatorQuery = query }
+            if let id = body["navigatorPick"] as? String {
+                guard let row = model.phoneNavigatorSections.flatMap(\.rows).first(where: { $0.id == id }) else { return .json(404, ["error": "移動の欄にその行が無い"]) }
+                model.openPhoneNavigatorRow(row)
+            }
             return .json(200, ["ok": true, "scope": model.phoneScope.id, "routes": model.phoneTaskRoutes.map(String.init(describing:))])
         #endif
         case ("POST", "/appearance"):

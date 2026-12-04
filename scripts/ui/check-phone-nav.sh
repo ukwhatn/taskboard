@@ -1,7 +1,7 @@
 #!/bin/bash
-# iPhone の画面の道筋（根の案件・右下のボタン・切り替えの一覧・案件の節・主の会話・右から引き出す欄・設定のシート）を、
+# iPhone の画面の道筋（根の案件・右下のボタン・切り替えの一覧・案件の節・主の会話・右から引き出す欄・移動の欄・設定のシート）を、
 # 架空のデータ（demo+demo-laptop）で iOS シミュレータに通し、各段を $out/phone-nav-*.png に撮る。
-# 指の長押しとなぞりは simctl で送れないので、debug の口（/phone）で同じ状態にしてから撮る。指の操作そのものは実機で確かめる。
+# 指の長押しとなぞりと上のバーのボタンは simctl で送れないので、debug の口（/phone）で同じ状態にしてから撮る。指の操作そのものは実機で確かめる。
 #
 #   scripts/ui/check-phone-nav.sh     先に scripts/sync-strings.sh（iOS シミュレータのビルドを兼ねる）を済ませておく
 #   SIMULATOR（既定 iPhone 18 Pro）、SCHEME（既定 light）、TEXT_SIZE（既定 large。大きな文字は accessibility-extra-large など）、OUT（既定 /tmp/tb-phone-nav）
@@ -29,6 +29,13 @@ post() { curl -sf -XPOST "http://127.0.0.1:$port$1" -d "$2" || { echo "FAIL $1 $
 phone() { curl -sf "http://127.0.0.1:$port/state" | python3 -c "import json,sys; print(json.load(sys.stdin)['phone']['$1'])"; }
 suffix="${SCHEME:-light}-${TEXT_SIZE:-large}"
 shot() { sleep "${2:-1}"; xcrun simctl io "$sim" screenshot "$out/phone-nav-$1-$suffix.png" >/dev/null 2>&1; echo "$out/phone-nav-$1-$suffix.png"; }
+# 移動の欄の値（open・query・edge）と、節の id・行の id の並び
+nav() { curl -sf "http://127.0.0.1:$port/state" | python3 -c "
+import json,sys
+d=json.load(sys.stdin)['phone']['navigator']
+if '$1' == 'sections': print(' '.join(s['id'] for s in d['sections']))
+elif '$1' == 'rows': print('\n'.join(r['id'] for s in d['sections'] for r in s['rows']))
+else: print(d['$1'])"; }
 fails=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: $2（期待: $3）"; fails=$((fails + 1)); fi; }
 
@@ -65,6 +72,39 @@ post /phone '{"scope": "board/demo-studio/demo-store"}' >/dev/null
 # タスクの少ない案件で、終わりの列が畳まれていることを撮る
 post /phone '{"scope": "board/demo-studio/demo-internal"}' >/dev/null
 shot board-folded
+# 移動の欄。右端のなぞりと上のバーの［検索］は debug の navigator で代える（ボタンは overview・conversation の画像で見る）
+post /phone '{"scope": "overview"}' >/dev/null
+post /sidebar/pin '{"number": 216, "machine": "demo-studio", "pinned": true}' >/dev/null
+check "根の画面の右端は移動の欄" "$(nav edge)" navigator
+post /phone '{"navigator": true}' >/dev/null
+check "移動の欄が開く" "$(nav open)" True
+check "空の語は対応待ち・ピン留め・最近見た会話" "$(nav sections)" "attention pinned recent"
+shot navigator-start
+post /phone '{"navigatorQuery": "ランク"}' >/dev/null
+check "語に合うタスク" "$(nav rows | grep -c '^results/task:demo-studio/216$')" 1
+post /phone '{"navigatorQuery": "テスト"}' >/dev/null
+sleep 1
+check "会話の発言の一致" "$(nav rows | grep -c '^results/conversation:demo-studio/d-e2e$')" 1
+check "コマンドは出さない" "$(nav rows | grep -c '^results/command:')" 0
+shot navigator-search 0
+post /phone '{"navigatorQuery": "ランク"}' >/dev/null
+post /phone '{"navigatorPick": "results/task:demo-studio/216"}' >/dev/null
+check "行を押すと欄を閉じる" "$(nav open)" False
+check "行を押すとそのタスクの会話へ移る" "$(phone routes | grep -c conversation)" 1
+check "移った先のタスク" "$(curl -sf "http://127.0.0.1:$port/state" | python3 -c "import json,sys; print(json.load(sys.stdin)['selectedTask'])")" "demo-studio/216"
+check "タスクに紐づいた会話の右端はタスクの詳細" "$(nav edge)" taskDrawer
+# タスクに紐づいた会話の画面でも、上のバーの［検索］で開ける。開くとタスクの詳細の欄は閉じる
+post /phone '{"drawer": true}' >/dev/null
+post /phone '{"navigator": true}' >/dev/null
+check "ボタンで開く（タスクの会話）" "$(nav open)" True
+check "タスクの詳細の欄は閉じる" "$(phone drawerOpen)" False
+check "開くと語は空" "$(nav query)" ""
+shot navigator-task
+post /phone '{"navigatorPick": "pinned/demo-studio/216"}' >/dev/null
+check "ピン留めの行を押すと閉じる" "$(nav open)" False
+# タスクに紐づいていない会話の画面（オーケストレーター）は右端が移動の欄
+post /phone '{"scope": "orchestrator/demo-studio"}' >/dev/null
+check "オーケストレーターの右端は移動の欄" "$(nav edge)" navigator
 post /phone '{"scope": "board/demo-studio/demo-store"}' >/dev/null
 post /phone '{"newTask": true}' >/dev/null
 shot newtask

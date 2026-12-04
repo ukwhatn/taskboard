@@ -108,7 +108,7 @@ struct CommandPalette: View {
 }
 
 /// 1 行。選んでいる行は背景で示し、読み上げにも伝える。ボタンの中身なので押せる範囲は行全体
-private struct PaletteRow: View {
+struct PaletteRow: View {
     let entry: PaletteEntry
     let selected: Bool
 

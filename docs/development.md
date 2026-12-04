@@ -65,7 +65,7 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
   - `conversation/<machine-id>/<会話の id>`・`board/<machine-id>/<board-id>`・`task/<machine-id>/<number>`・`unassigned/<machine-id>`・`pr?url=`
   - conversation は、その置き場（タスク・オーケストレーター・タスクなし）の画面で札を選ぶ
 - `POST /presentation {"mode":"modal"}`: タスクの開き方（side / full / modal）
-- `POST /phone {"scope","switcher","openTask","drawer","newTask"}`（iPhone だけ）: 根の案件（`SidebarItem.id`）の切り替え、切り替えの一覧の開け閉め、一覧からタスクを開く（`<machine>/<番号>`）、右から引き出す欄の開け閉め、右下のボタンの起票。`/state` の `phone` に根・積んだ画面・各状態
+- `POST /phone {"scope","switcher","openTask","drawer","newTask","navigator","navigatorQuery","navigatorPick"}`（iPhone だけ）: 根の案件（`SidebarItem.id`）の切り替え、切り替えの一覧の開け閉め、一覧からタスクを開く（`<machine>/<番号>`）、右から引き出す欄の開け閉め、右下のボタンの起票、移動の欄の開け閉め・検索の語・行を押す（行の id）。`/state` の `phone` に根・積んだ画面・各状態と、移動の欄（`navigator`）
 - `POST /home/layout {"layout":"conversations"}`: ホームの形（conversations / columns）。⌘B と同じ所に書く
 - `POST /window/order {"back":true}`: 窓をほかのアプリの窓の後ろへ回す
 - `POST /window/open {"task":200}`: タスク（`{"doc":1}` で文書）を別ウィンドウで開く

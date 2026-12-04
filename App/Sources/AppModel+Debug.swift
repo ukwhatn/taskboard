@@ -50,6 +50,20 @@ extension AppModel {
         #endif
     }
 
+    /// iPhone の移動の欄（開いているか・語・右端のなぞりの受け手・並んでいる行）
+    private var phoneNavigatorDebug: [String: Any] {
+        #if os(iOS)
+        [
+            "open": phoneNavigatorOpen, "query": phoneNavigatorQuery, "edge": phoneNavigatorEdgeEnabled ? "navigator" : "taskDrawer",
+            "sections": phoneNavigatorSections.map { section in
+                ["id": section.id, "rows": section.rows.map { ["id": $0.id, "title": $0.title] }] as [String: Any]
+            },
+        ]
+        #else
+        [:]
+        #endif
+    }
+
     /// DebugServer の `/state` が返す、画面の今。
     var debugDescription: [String: Any] {
         [
@@ -63,7 +77,7 @@ extension AppModel {
             "phone": [
                 "scope": phoneScope.id, "title": phoneScopeDebugTitle, "path": phoneTaskPath.map(\.id), "routes": phoneTaskRoutes.map(String.init(describing:)),
                 "showsTaskScreen": phoneShowsTaskScreen, "drawerOpen": phoneTaskDrawerOpen, "switcherOpen": phoneScopeSwitcherOpen,
-                "settingsOpen": phoneSettingsOpen,
+                "settingsOpen": phoneSettingsOpen, "navigator": phoneNavigatorDebug,
             ] as [String: Any],
             "activeConversation": activeConversation?.debugDescription as Any,
             "subscribedConversations": fleet.subscribedConversations.map { ["key": $0.key.description, "count": $0.value] },

@@ -204,7 +204,7 @@ extension AppModel {
 
     /// 最近画面に出した会話の行（新しい順）。今画面に出ている会話は飛ばす（開き直す先にならない）。
     /// id は全文検索の行と同じにし、パレットで重ねない
-    private var recentConversationEntries: [PaletteEntry] {
+    var recentConversationEntries: [PaletteEntry] {
         recentConversations.keys.compactMap { key -> PaletteEntry? in
             guard let conversation = fleet.conversation(for: key), conversationFeeds.peek(key)?.isOnScreen != true else { return nil }
             let task = conversation.taskNumber.flatMap { fleet.task(for: TaskKey(machine: key.machine, number: $0)) }

@@ -9,9 +9,8 @@ struct PhoneTaskList: View {
 
     var body: some View {
         let waiting = model.waitingItemsByTask
-        let attention = model.inboxItems.filter { $0.group == .waiting }
-        // 止まりの異常は受信箱の項目を持たないので、札から並べる（タブのバッジ `inboxWaitingCount` と同じ集合にする）
-        let problems = model.fleet.conversationTiles.waiting.filter { if case .problem = $0.state { true } else { false } }
+        let attention = model.phoneAttentionItems
+        let problems = model.phoneProblemTiles
         let showsMachine = model.orderedMachines.count > 1
         List {
             PhoneAttentionSection(items: attention, problems: problems, showsMachine: showsMachine)
@@ -29,6 +28,15 @@ struct PhoneTaskList: View {
         .toolbar {
             ToolbarItem { SidebarArrangementMenu() }
         }
+    }
+}
+
+extension AppModel {
+    /// iPhone の対応待ちの節の受信箱の項目
+    var phoneAttentionItems: [InboxItem] { inboxItems.filter { $0.group == .waiting } }
+    /// 対応待ちの節の止まりの異常。受信箱の項目を持たないので、札から並べる（タブのバッジ `inboxWaitingCount` と同じ集合にする）
+    var phoneProblemTiles: [ConversationTile] {
+        fleet.conversationTiles.waiting.filter { if case .problem = $0.state { true } else { false } }
     }
 }
 
@@ -75,18 +83,20 @@ struct PhoneAttentionSection: View {
 }
 
 /// 対応待ちの 1 行。題は 2 行まで、下に札と補足。押すとその置き場（会話・文書・タスク）
-private struct PhoneAttentionRow: View {
+struct PhoneAttentionRow: View {
     @Environment(AppModel.self) private var model
     let item: InboxItem
     /// 複数のマシンのときだけ出すマシン名
     let machine: String?
+    /// 押したときの処理（移動の欄は、開いてから欄を閉じる）。無ければその置き場を開く
+    var open: (() -> Void)?
 
     var body: some View {
         let status = TaskRowStatus(item)
         let detail = [machine, item.detail.isEmpty ? nil : item.detail].compactMap { $0 }.joined(separator: "・")
         let caption = [status?.label, detail.isEmpty ? nil : detail].compactMap { $0 }.joined(separator: "・")
         Button {
-            model.open(inbox: item, from: .attention)
+            if let open { open() } else { model.open(inbox: item, from: .attention) }
         } label: {
             PhoneListRow(title: item.title, glyph: TaskRowGlyph(status: status ?? .blocked)) {
                 if let status { Text(status.label).foregroundStyle(.orange) }
@@ -99,10 +109,11 @@ private struct PhoneAttentionRow: View {
 }
 
 /// 止まりの異常の会話の 1 行。題は会話の題、下に異常の種類とタスク。押すと会話
-private struct PhoneProblemRow: View {
+struct PhoneProblemRow: View {
     @Environment(AppModel.self) private var model
     let tile: ConversationTile
     let machine: String?
+    var open: (() -> Void)?
 
     var body: some View {
         let label: String? = if case .problem(let problem) = tile.state { problem.label } else { nil }
@@ -110,7 +121,7 @@ private struct PhoneProblemRow: View {
         let detail = [machine, task].compactMap { $0 }.joined(separator: "・")
         let title = tile.conversation.displayTitle
         Button {
-            model.navigate(to: .conversation(tile.id), from: .attention)
+            if let open { open() } else { model.navigate(to: .conversation(tile.id), from: .attention) }
         } label: {
             PhoneListRow(title: title, glyph: TaskRowGlyph(status: .blocked)) {
                 if let label { Text(verbatim: label).foregroundStyle(.orange) }
@@ -211,6 +222,7 @@ struct PhoneTaskRow: View {
     @Environment(AppModel.self) private var model
     let task: BoardTask
     let status: TaskRowStatus?
+    var open: (() -> Void)?
 
     var body: some View {
         let progress = model.delegateProgress(of: task).map { String(localized: "委譲先\($0.total)件中\($0.done)件済み") }
@@ -218,7 +230,7 @@ struct PhoneTaskRow: View {
         let situation = model.fleet.machineState(for: task.machine)?.situation(of: task)?.headline
         let title = "#\(task.number) \(task.title)"
         Button {
-            model.openFromPhoneList(task)
+            if let open { open() } else { model.openFromPhoneList(task) }
         } label: {
             PhoneListRow(title: title, glyph: TaskRowGlyph(status: status)) {
                 if let status {
