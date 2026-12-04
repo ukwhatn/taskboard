@@ -18,12 +18,12 @@ public protocol DaemonWriter: Sendable {
     /// 手作業待ちの作業項目を済ませる（作業中に戻し、済んだことを会話へ届ける）。`POST /v1/work/{id}/finish`
     func finishManualWork(id: Int64) async throws
     func approvePanelDraft(task: Int, part: String, body: String) async throws -> OverviewPanel
-    /// 送る文面を承認せずに閉じる（会話には何も送らない）。`POST /v1/tasks/{number}/panel/parts/{id}/close`
-    func closePanelDraft(task: Int, part: String) async throws -> OverviewPanel
-    /// 文書の送る文面を承認せずに閉じる（会話には何も送らない）。`POST /v1/docs/{id}/drafts/{draft}/close`
-    func closeDocDraft(doc: Int64, draft: String) async throws
-    /// レビュー依頼をレビューを送らずに閉じる（会話には何も送らない）。`DELETE /v1/tasks/{number}/review-request`
-    func closeReviewRequest(task: Int) async throws
+    /// 送る文面を承認せずに閉じる。`reason` を渡すと閉じた理由を会話へ届け、nil なら何も送らない。`POST /v1/tasks/{number}/panel/parts/{id}/close`
+    func closePanelDraft(task: Int, part: String, reason: JudgmentCloseReason?) async throws -> OverviewPanel
+    /// 文書の送る文面を承認せずに閉じる。`reason` は `closePanelDraft` と同じ。`POST /v1/docs/{id}/drafts/{draft}/close`
+    func closeDocDraft(doc: Int64, draft: String, reason: JudgmentCloseReason?) async throws
+    /// レビュー依頼をレビューを送らずに閉じる。`reason` は `closePanelDraft` と同じ。`DELETE /v1/tasks/{number}/review-request`
+    func closeReviewRequest(task: Int, reason: JudgmentCloseReason?) async throws
     func submitDoc(doc: Int64, _ request: DocSubmitRequest) async throws -> Document
     func startDocRun(doc: Int64, _ body: ConversationRunRequest) async throws -> ConversationRun
     func conversationRun(_ id: String, run: String) async throws -> ConversationRun
@@ -72,7 +72,10 @@ public protocol DaemonWriter: Sendable {
     func submitReview(task: Int) async throws -> Review
     func asks(task: Int) async throws -> [Ask]
     func answerAsk(id: Int64, _ request: AskAnswerRequest) async throws -> Ask
-    func cancelAsk(id: Int64) async throws
+    /// 答えずに質問を閉じる。`reason` は `closePanelDraft` と同じ。`POST /v1/asks/{id}/cancel`
+    func cancelAsk(id: Int64, reason: JudgmentCloseReason?) async throws
+    /// 問いを開いたまま、問いを出した会話へ説明を求める。`POST /v1/asks/{id}/explain`
+    func explainAsk(id: Int64, questionID: String) async throws
     func pullRequestDetail(url: String) async throws -> PullRequestDetail
     /// 今すぐ取り直す（rate limit で止まっているアカウントは飛ばす）
     func refreshPullRequests() async throws -> PRSnapshot

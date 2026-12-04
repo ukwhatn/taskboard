@@ -1,7 +1,10 @@
 #!/bin/bash
-# 文書の本文の中の質問の欄（選択肢・自由記述・回答の送信）と、送る文面の欄（承認・文面を閉じる）を、一時の daemon に載せた架空の文書で確かめる。
+# 文書の本文の中の質問の欄（選択肢・自由記述・回答の送信・会話で説明を求める）と、送る文面の欄（承認・理由を選んで閉じる・伝えずに閉じる）を、
+# 一時の daemon に載せた架空の文書で確かめる。
 # demo-docs.py で計画書（質問 2 問と送る文面 1 本を本文の印に置いたもの）を載せ、欄のボタンと入力欄を本文の JS から押して（MessageProxy を通る本物の経路）、
-# 送った回答と承認が daemon に届いたかを API で確かめる。閉じる文面は、印の無い文面を持つ文書をもう 1 つ API で載せて通す。各段の画面を $out/doc-forms-*.png に撮る。
+# 送った回答と承認が daemon に届いたかを API で確かめる。閉じる文面と閉じる質問は、文書をもう 1 つずつ API で載せて通す。
+# 閉じた理由と説明の求めが会話への知らせになったか（理由を選ばずに閉じたときはならないか）は、未受領の知らせを feedback/take で取り出して数える。
+# 各段の画面を $out/doc-forms-*.png に撮る。
 #
 #   scripts/ui/check-doc-forms.sh     先に swift build と Mac アプリ（DerivedDataOpt）のビルドを済ませておく
 #   DAEMON_PORT（既定 5822）、PORT（既定 5823）、WIDTH（既定 1400）、HEIGHT（既定 1000）、SCHEME（既定 light）
@@ -38,6 +41,14 @@ wait_for() { # JS の式 期待 回数
     for _ in $(seq "${3:-20}"); do got=$(js "$1"); [ "$got" = "$2" ] && break; sleep 0.5; done
     echo "$got"
 }
+judgments() { # タスクの番号。未受領の判断待ちの知らせを取り出し、「kind:reason:target:題」を | でつないで出す（取り出すと受領済みになる）
+    api "/v1/tasks/$1/feedback/take" -XPOST | python3 -c 'import json,sys; print("|".join(":".join([j["kind"], j.get("reason") or "", j["target"], ",".join(j["subjects"])]) for j in json.load(sys.stdin)["bundle"].get("judgments", [])))'
+}
+wait_judgments() { # タスクの番号 期待。届くまで待つ（取り出した分は足し合わせる）
+    local got="" next
+    for _ in $(seq 20); do next=$(judgments "$1"); [ -n "$next" ] && got="${got:+$got|}$next"; [ "$got" = "$2" ] && break; sleep 0.5; done
+    echo "$got"
+}
 wait_api() { # API の path python の式（d が JSON） 期待
     local got
     for _ in $(seq 20); do got=$(api "$1" | python3 -c "import json,sys; d=json.load(sys.stdin); print($2)" 2>/dev/null); [ "$got" = "$3" ] && break; sleep 0.5; done
@@ -57,6 +68,18 @@ check "答える前は送信できない" "$(js "String($send_button.disabled)")
 check "帯の案内" "$(js "document.querySelector('#tb-bar-forms .tb-hint')?.textContent")" "すべての質問に答えると送信できます。"
 shot top
 
+# ［会話で説明を求める］: 問いは開いたまま、説明の求めが会話への知らせになる。押した後はボタンが止まり、案内が出る
+explain_button="document.querySelector('[data-tb-card=\"ask:q1\"] .tb-explain button')"
+check "問いの欄に［会話で説明を求める］" "$(js "$explain_button?.textContent")" "会話で説明を求める"
+js "$explain_button.click(); 'ok'" >/dev/null
+check "説明の求めが会話への知らせになる" "$(wait_judgments 1 "explain::question:ランクを決める期間はどちらにしますか")" "explain::question:ランクを決める期間はどちらにしますか"
+check "説明を求めた後も問いは開いたまま" "$(api /v1/state | python3 -c 'import json,sys; print([a["status"] for a in json.load(sys.stdin)["asks"] if a["askID"] == 1][0])')" open
+check "求めた後は案内が出る" "$(wait_for "document.querySelector('[data-tb-card=\"ask:q1\"] .tb-explain .tb-hint')?.textContent" "会話に説明を求めました。返答を読んでから答えてください。")" "会話に説明を求めました。返答を読んでから答えてください。"
+check "求めた後はボタンが止まる" "$(js "String($explain_button.disabled)")" true
+js "document.querySelector('[data-tb-card=\"ask:q1\"]').scrollIntoView({ block: 'center' }); 'ok'" >/dev/null
+sleep 1
+shot explain
+
 # 選択肢を押すと選んだ印が付き、もう 1 問が残る間は送信できない
 js "document.querySelector('[data-tb-card=\"ask:q1\"] .tb-option').click(); 'ok'" >/dev/null
 check "押した選択肢を選ぶ" "$(wait_for "[...document.querySelectorAll('[data-tb-card=\"ask:q1\"] .tb-option')].map(b => b.getAttribute('aria-checked')).join(',')" "true,false")" "true,false"
@@ -66,9 +89,9 @@ js "(() => { const a = document.querySelector('[data-tb-card=\"ask:q2\"] textare
 check "自由記述で答えると送信できる" "$(wait_for "String($send_button.disabled)" false)" false
 check "送信のボタンの名前" "$(js "$send_button.textContent")" "回答を送信"
 # 送る文面を承認の印にすると、ボタンが回答と承認の両方を送る名前になる
-js "document.querySelector('[data-tb-card=\"draft:announce\"] .tb-actions button:last-child').click(); 'ok'" >/dev/null
+js "document.querySelector('[data-tb-card=\"draft:announce\"] .tb-approve').click(); 'ok'" >/dev/null
 check "承認の印" "$(wait_for "document.querySelector('[data-tb-card=\"draft:announce\"] .tb-form-head .tb-accent')?.textContent" "承認する")" "承認する"
-check "承認のボタンが［承認を外す］になる" "$(js "document.querySelector('[data-tb-card=\"draft:announce\"] .tb-actions button:last-child').textContent")" "承認を外す"
+check "承認のボタンが［承認を外す］になる" "$(js "document.querySelector('[data-tb-card=\"draft:announce\"] .tb-approve').textContent")" "承認を外す"
 check "回答と承認を一緒に送る" "$(js "$send_button.textContent")" "回答と承認を送信"
 shot filled
 
@@ -81,17 +104,46 @@ check "文面に承認済みと出る" "$(wait_for "String(!!document.querySelec
 check "送った後は帯が消える" "$(wait_for "String(document.getElementById('tb-forms-bar').hidden)" true)" true
 shot sent
 
-# 印の無い文面は本文の末尾に置き、［文面を閉じる］で承認せずに閉じる
+# 印の無い文面は本文の末尾に置き、［文面を閉じる］のメニューで承認せずに閉じる。理由を選ぶと会話に伝え、［会話に伝えずに閉じる］は伝えない
 body=$(python3 -c 'import json; print(json.dumps({"name": "followup.md", "format": "markdown", "title": "検索の改善の報告", "content": "# 検索の改善\n\n応答は 180 ms になりました。\n",
-    "drafts": [{"id": "followup", "title": "検索の改善の告知", "to": "#shop-dev", "body": "商品検索の応答を 180 ms にしました。"}]}, ensure_ascii=False))')
+    "drafts": [{"id": "followup", "title": "検索の改善の告知", "to": "#shop-dev", "body": "商品検索の応答を 180 ms にしました。"},
+               {"id": "followup-ops", "title": "検索の改善の連絡", "to": "#shop-ops", "body": "検索の監視の閾値を 200 ms にします。"}]}, ensure_ascii=False))')
 doc=$(api /v1/tasks/2/docs -XPOST -d "$body" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("docID") or d["document"]["docID"])')
 ui_post /navigate "{\"url\": \"taskboard://task/$machine/2/doc/$doc\"}" >/dev/null
 sleep 4
 check "印の無い文面は末尾" "$(wait_for "String(!!document.querySelector('#tb-forms-end [data-tb-card=\"draft:followup\"]'))" true)" true
 check "承認の印が無い間は送信できない" "$(js "String($send_button.disabled)")" true
-js "document.querySelector('[data-tb-card=\"draft:followup\"] .tb-actions button:first-child').click(); 'ok'" >/dev/null
+menu() { echo "document.querySelector('[data-tb-card=\"$1\"] details.tb-close')"; }
+js "$(menu draft:followup).querySelector('summary').click(); 'ok'" >/dev/null
+check "［文面を閉じる］で理由のメニューが開く" "$(wait_for "String($(menu draft:followup).open)" true)" true
+check "メニューの項目" "$(js "[...$(menu draft:followup).querySelectorAll('.tb-menu-item')].map(b => b.textContent).join(',')")" "自分で対応した,不要になった,会話に伝えずに閉じる"
+shot close-menu
+js "$(menu draft:followup).querySelector('[data-tb-reason=\"unneeded\"]').click(); 'ok'" >/dev/null
 check "daemon の文面が閉じる" "$(wait_api "/v1/docs/$doc" '[x for x in d["drafts"] if x["id"] == "followup"][0].get("closedAt") is not None' True)" True
+check "理由を選んで閉じた文面が会話への知らせになる" "$(wait_judgments 2 "closed:unneeded:draft:検索の改善の告知")" "closed:unneeded:draft:検索の改善の告知"
 check "閉じた文面に取り下げ済みと出る" "$(wait_for "document.querySelector('[data-tb-card=\"draft:followup\"] .tb-form-head .tb-chip')?.textContent" "取り下げ済み")" "取り下げ済み"
 check "閉じた文面には承認のボタンが無い" "$(js "String(document.querySelectorAll('[data-tb-card=\"draft:followup\"] .tb-actions').length)")" 0
+js "$(menu draft:followup-ops).querySelector('[data-tb-reason=\"\"]').click(); 'ok'" >/dev/null
+check "伝えずに閉じた文面も閉じる" "$(wait_api "/v1/docs/$doc" '[x for x in d["drafts"] if x["id"] == "followup-ops"][0].get("closedAt") is not None' True)" True
+sleep 2
+check "伝えずに閉じた文面は会話への知らせにならない" "$(judgments 2)" ""
 shot closed
+
+# 下の帯の［質問を閉じる］のメニューで、理由を選んで質問を閉じる
+body=$(python3 -c 'import json; print(json.dumps({"name": "cache.md", "format": "markdown", "title": "検索のキャッシュの相談", "content": "# キャッシュ\n\n<!-- ask: q1 -->\n",
+    "questions": [{"id": "q1", "question": "検索の結果を 5 分キャッシュしますか", "options": [{"label": "する", "recommended": True}, {"label": "しない"}]}]}, ensure_ascii=False))')
+doc=$(api /v1/tasks/2/docs -XPOST -d "$body" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("docID") or d["document"]["docID"])')
+ask=$(api /v1/state | python3 -c 'import json,sys; print(max(a["askID"] for a in json.load(sys.stdin)["asks"] if a["taskNumber"] == 2))')
+ui_post /navigate "{\"url\": \"taskboard://task/$machine/2/doc/$doc\"}" >/dev/null
+sleep 4
+bar_menu="document.querySelector('#tb-bar-forms details.tb-close')"
+check "帯に［質問を閉じる］のメニュー" "$(wait_for "$bar_menu?.querySelector('summary').textContent" "質問を閉じる")" "質問を閉じる"
+js "$bar_menu.querySelector('summary').click(); 'ok'" >/dev/null
+check "帯のメニューは上に開く" "$(wait_for "String($bar_menu.open && $bar_menu.classList.contains('tb-up'))" true)" true
+shot close-ask-menu
+js "$bar_menu.querySelector('[data-tb-reason=\"handled\"]').click(); 'ok'" >/dev/null
+check "daemon の質問が取り下げになる" "$(wait_api /v1/tasks/2/asks "[a[\"status\"] for a in d if a[\"askID\"] == $ask][0]" cancelled)" cancelled
+check "理由を選んで閉じた質問が会話への知らせになる" "$(wait_judgments 2 "closed:handled:question:検索の結果を 5 分キャッシュしますか")" "closed:handled:question:検索の結果を 5 分キャッシュしますか"
+check "閉じた質問に取り下げ済みと出る" "$(wait_for "[...document.querySelectorAll('[data-tb-card=\"ask:q1\"] .tb-chip')].some(c => c.textContent === '取り下げ済み') + ''" true)" true
+shot closed-ask
 [ "$fails" -eq 0 ] && echo "すべて通った" || { echo "$fails 件が通らなかった"; exit 1; }

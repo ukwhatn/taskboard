@@ -142,7 +142,7 @@ API の一覧は [api.md](api.md)、MCP の tool は [mcp.md](mcp.md)、表と m
 
 ### 答えずに閉じる
 
-利用者が答えずに閉じた判断待ち（`docs/ux-principles.md` の「不要にする」）は、会話に何も送らない。
+利用者が答えずに閉じた判断待ち（`docs/ux-principles.md` の「不要にする」）は、理由を選んだときだけ会話に知らせる。選ばずに閉じたら何も送らない。
 
 - 質問は `ask.status = cancelled`
 - 送る文面は `docDraft.closedAt`・`panelPart.closedAt`（migration v55）
@@ -150,7 +150,27 @@ API の一覧は [api.md](api.md)、MCP の tool は [mcp.md](mcp.md)、表と m
   - 会話が本文を書き換えると、承認と同じく外れて待ち直す
   - 閉じた文面への承認は書かない
 - レビュー依頼は行の削除で持つ
-- 口は `POST /v1/docs/{id}/drafts/{draft}/close`、`POST /v1/tasks/{n}/panel/parts/{id}/close`、`DELETE /v1/tasks/{n}/review-request`。どれも済んだものには何もしない
+- 口は `POST /v1/asks/{id}/cancel`、`POST /v1/docs/{id}/drafts/{draft}/close`、`POST /v1/tasks/{n}/panel/parts/{id}/close`、`DELETE /v1/tasks/{n}/review-request`。どれも済んだものには何もしない
+- 理由は 4 つの口で共通の `?reason=handled`（自分で対応した）・`?reason=unneeded`（不要になった）。知らない値は 400。省くと今までどおり何も送らない
+  - 理由つきで閉じると、閉じる書き込みと同じ transaction で `judgmentNotice` に 1 行書く（migration v56。下の「判断待ちの知らせ」）
+  - MCP の `ask_cancel`（会話が自分で取り下げる）は理由を渡さない
+
+### 判断待ちの知らせ
+
+利用者が理由を選んで閉じた判断待ちと、問いの説明の求めを、回答と同じ未受領の束（`FeedbackBundle.judgments`）で会話に届ける。
+
+- 説明の求めは `POST /v1/asks/{id}/explain {questionID}`。問いは開いたまま残し、204 を返す
+  - open でない質問は 409、束に無い問いの id は 400
+  - 同じ問いの求めが届く前に重ねて押されたら、行を書き足さない
+- 表は migration v56 の `judgmentNotice`（`Store+JudgmentNotices`）
+  - 列は `taskNumber`（タスクと cascade）、`kind`（`closed`・`explain`）、`reason`、`target`（`question`・`draft`・`review_request`）、`subjects`（問いの文・文面の題・レビュー依頼の添え書きの JSON の配列）、`docName`、`askId`、`questionId`、`requesterSessionId`、`createdAt`、`deliveredAt`、`deliveryAttempts`
+  - 閉じた元の行は消えたり書き換わったりするので、届ける文に要る題と届け先（元の行の `requesterSessionId`）を写しておく
+  - 受領・再試行は回答と同じ列の扱い（`FeedbackItem.judgment`）で、届け先も同じ規則で決める（下の「届け先」）
+- 止まった会話を起こすかは種類で分ける
+  - 閉じた知らせだけの束は `DeliveryKind.closedJudgment` で届け、止まった会話も止まった TUI の lead も起こさない。会話が次に動いたとき（入力待ちに入った・再開した・Stop hook・`feedback_list`）に渡る
+  - 説明の求めは回答と同じ `feedback` で、止まった会話も起こす（利用者が返事を待つため）。閉じた知らせが同じ束にあれば一緒に届く
+- 文は「taskboard で判断待ちを閉じました（#番号）。」と「taskboard で問いの説明を求めました（#番号）。」から始まる。1 行目の印は `<!-- taskboard: judgment_closed task=N -->` と `<!-- taskboard: explain task=N ask=M -->`
+  - MCP の instructions は、閉じた知らせを利用者の判断、説明の求めを利用者の依頼として扱うと書く
 
 ### レビューとコメント
 

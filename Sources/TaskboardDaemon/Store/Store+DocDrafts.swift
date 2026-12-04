@@ -135,8 +135,8 @@ extension Store {
         return number
     }
 
-    /// 利用者が文書の送る文面を承認せずに閉じた（不要になった依頼）。会話には何も送らない。承認済みか閉じた後なら何もしない
-    public func closeDocDraft(doc docID: Int64, draftID: String, now: Date = Date()) throws {
+    /// 利用者が文書の送る文面を承認せずに閉じた。承認済みか閉じた後なら何もしない。理由を選んで閉じたら（`reason`）、閉じた知らせを未受領に残す
+    public func closeDocDraft(doc docID: Int64, draftID: String, reason: JudgmentCloseReason? = nil, now: Date = Date()) throws {
         let number = try database.write { db -> Int? in
             guard let number = try Int.fetchOne(db, sql: "SELECT taskNumber FROM doc WHERE id = ?", arguments: [docID]) else { throw StoreError.docNotFound(docID) }
             guard var row = try DocDraftRow.filter(Column("docId") == docID && Column("draftId") == draftID).fetchOne(db) else {
@@ -145,6 +145,10 @@ extension Store {
             guard row.answerId == nil, row.closedAt == nil else { return nil }
             row.closedAt = now
             try row.update(db)
+            let draft = try? JSONDecoder().decode(PanelDraft.self, from: Data(row.spec.utf8))
+            try Self.recordClosed(
+                db, reason: reason, task: number, target: .draft, subjects: [Self.draftSubject(id: draftID, draft)], docName: try Self.docName(db, doc: docID),
+                requester: row.requesterSessionId, at: now)
             try Self.touchTask(db, number: number, at: now)
             return number
         }

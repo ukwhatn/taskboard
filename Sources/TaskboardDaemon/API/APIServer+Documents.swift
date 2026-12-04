@@ -132,16 +132,21 @@ extension APIServer {
             let (result, _) = try mapStoreError { try dependencies.requireStore().requestReview(task: number, note: body.note, requester: requester) }
             return try json(result, encoder)
         }
-        v1.delete("tasks/{number}/review-request") { _, context in
+        v1.delete("tasks/{number}/review-request") { request, context in
             let number = try context.parameters.require("number", as: Int.self)
-            try mapStoreError { try dependencies.requireStore().closeReviewRequest(task: number) }
+            let reason = try closeReason(request)
+            try mapStoreError { try dependencies.requireStore().closeReviewRequest(task: number, reason: reason) }
+            if reason != nil { try await dependencies.requireFeedback().notify(task: number) }
             return Response(status: .noContent)
         }
-        v1.post("docs/{id}/drafts/{draft}/close") { _, context in
+        v1.post("docs/{id}/drafts/{draft}/close") { request, context in
             let id = try context.parameters.require("id", as: Int64.self)
             // Hummingbird は path の引数を decode しない
             let draft = try context.parameters.require("draft").removingPercentEncoding ?? context.parameters.require("draft")
-            try mapStoreError { try dependencies.requireStore().closeDocDraft(doc: id, draftID: draft) }
+            let reason = try closeReason(request)
+            let store = try dependencies.requireStore()
+            try mapStoreError { try store.closeDocDraft(doc: id, draftID: draft, reason: reason) }
+            if reason != nil, let number = try store.document(id: id)?.taskNumber { try await dependencies.requireFeedback().notify(task: number) }
             return Response(status: .noContent)
         }
         v1.get("tasks/{number}/asks") { _, context in
@@ -162,9 +167,18 @@ extension APIServer {
             try await dependencies.requireFeedback().notify(task: ask.taskNumber)
             return try json(ask, encoder)
         }
-        v1.post("asks/{id}/cancel") { _, context in
+        v1.post("asks/{id}/cancel") { request, context in
             let id = try context.parameters.require("id", as: Int64.self)
-            _ = try mapStoreError { try dependencies.requireStore().cancelAsk(id: id) }
+            let reason = try closeReason(request)
+            let ask = try mapStoreError { try dependencies.requireStore().cancelAsk(id: id, reason: reason) }
+            if reason != nil, let ask { try await dependencies.requireFeedback().notify(task: ask.taskNumber) }
+            return Response(status: .noContent)
+        }
+        v1.post("asks/{id}/explain") { request, context in
+            let id = try context.parameters.require("id", as: Int64.self)
+            let body = try await request.decode(as: AskExplainRequest.self, context: context)
+            let number = try mapStoreError { try dependencies.requireStore().explainAsk(id: id, questionID: body.questionID) }
+            try await dependencies.requireFeedback().notify(task: number)
             return Response(status: .noContent)
         }
         daemonOnly.post("feedback/claim") { request, context in

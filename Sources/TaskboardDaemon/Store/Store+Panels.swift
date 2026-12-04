@@ -221,16 +221,19 @@ extension Store {
         return panel
     }
 
-    /// 利用者が送る文面を承認せずに閉じた（不要になった依頼）。会話には何も送らない。承認済みか閉じた後なら何もしない
-    public func closePanelDraft(task number: Int, partID: String, now: Date = Date()) throws -> OverviewPanel {
+    /// 利用者が送る文面を承認せずに閉じた。承認済みか閉じた後なら何もしない。理由を選んで閉じたら（`reason`）、閉じた知らせを未受領に残す
+    public func closePanelDraft(task number: Int, partID: String, reason: JudgmentCloseReason? = nil, now: Date = Date()) throws -> OverviewPanel {
         let (panel, closed) = try database.write { db -> (OverviewPanel?, Bool) in
             guard var row = try PanelPartRow.filter(Column("taskNumber") == number && Column("partId") == partID).fetchOne(db),
-                let spec = try? JSONDecoder().decode(PanelPartSpec.self, from: Data(row.spec.utf8)), case .draft = spec.content
+                let spec = try? JSONDecoder().decode(PanelPartSpec.self, from: Data(row.spec.utf8)), case .draft(let draft) = spec.content
             else { throw StoreError.refused(.notFound, ["kind": "panel_part"], Copy.text("agent.panel.notFound", ["id": partID])) }
             var closed = false
             if row.answerId == nil, row.closedAt == nil {
                 row.closedAt = now
                 try row.update(db)
+                try Self.recordClosed(
+                    db, reason: reason, task: number, target: .draft, subjects: [Self.draftSubject(id: partID, draft)], docName: nil,
+                    requester: row.requesterSessionId, at: now)
                 try Self.touchTask(db, number: number, at: now)
                 closed = true
             }

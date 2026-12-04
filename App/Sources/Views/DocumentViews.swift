@@ -494,24 +494,35 @@ struct DocumentScreen: View {
         switch action {
         case .submit(let request):
             submit(request, doc: doc)
-        case .cancel(let id):
+        case .cancel(let id, let reason):
             guard let ask = formAsks.first(where: { $0.askID == id }) else { return }
             Task {
                 do {
-                    try await model.cancelAsk(ask)
+                    try await model.cancelAsk(ask, reason: reason)
                     web?.formResult(kind: "ask", id: "\(id)", error: nil)
                     await loadSide(task: TaskKey(machine: doc.machine, number: doc.taskNumber))
                 } catch {
                     web?.formResult(kind: "ask", id: "\(id)", error: UserFacingError("質問を閉じられませんでした", error: error)?.text)
                 }
             }
-        case .closeDraft(let id):
+        case .closeDraft(let id, let reason):
             Task {
                 do {
-                    try await model.closeDocDraft(key, draft: id)
+                    try await model.closeDocDraft(key, draft: id, reason: reason)
                     web?.formResult(kind: "draft", id: id, error: nil)
                 } catch {
                     web?.formResult(kind: "draft", id: id, error: UserFacingError("文面を閉じられませんでした", error: error)?.text)
+                }
+            }
+        case .explain(let id, let question):
+            guard let ask = formAsks.first(where: { $0.askID == id }) else { return }
+            let slot = "\(id)/\(question)"
+            Task {
+                do {
+                    try await model.explainAsk(ask, question: question)
+                    web?.formResult(kind: "explain", id: slot, error: nil)
+                } catch {
+                    web?.formResult(kind: "explain", id: slot, error: UserFacingError("説明を求められませんでした", error: error)?.text)
                 }
             }
         }

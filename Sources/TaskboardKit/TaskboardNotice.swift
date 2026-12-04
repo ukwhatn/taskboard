@@ -17,6 +17,10 @@ public enum TaskboardNotice: String, Hashable, Sendable, CaseIterable {
     case finished
     /// 概況の送る文面の承認（`FeedbackText.forPrompt`）
     case draft
+    /// 利用者が理由を選んで閉じた判断待ち（`FeedbackText.forPrompt`）
+    case judgmentClosed = "judgment_closed"
+    /// 利用者が問いの説明を求めた（`FeedbackText.forPrompt`）
+    case explain
     /// 利用枠が戻った後の続き
     case limitResume = "limit_resume"
     /// ネットワークの接続が戻った後の続き
@@ -40,6 +44,8 @@ public enum TaskboardNotice: String, Hashable, Sendable, CaseIterable {
     public static let reviewPrefix = "taskboard でレビューしました（#"
     public static let finishedPrefix = "taskboard で手作業を済ませました（#"
     public static let draftPrefix = "taskboard で送る文面を承認しました（#"
+    public static let judgmentClosedPrefix = "taskboard で判断待ちを閉じました（#"
+    public static let explainPrefix = "taskboard で問いの説明を求めました（#"
     public static let feedbackTooLong = "taskboard に回答・レビューが届いていますが、長くてここに入りません。feedback_list で取ってください。"
     public static let limitResumeText = "利用枠が戻ったので、止まったところから続けてください。"
     /// 会話に入れる利用枠の続き（印と `limitResumeText`）
@@ -123,6 +129,10 @@ public enum TaskboardNotice: String, Hashable, Sendable, CaseIterable {
             self = .review
         } else if text.hasPrefix(Self.finishedPrefix) {
             self = .finished
+        } else if text.hasPrefix(Self.judgmentClosedPrefix) {
+            self = .judgmentClosed
+        } else if text.hasPrefix(Self.explainPrefix) {
+            self = .explain
         } else if text == Self.limitResumeText {
             self = .limitResume
         } else if Self.matches(firstLine, prefix: Self.wakePrefix, marker: Self.wakeMarker)

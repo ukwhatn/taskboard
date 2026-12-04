@@ -88,14 +88,18 @@ private struct JudgmentRow: View {
         .help(item.title)
         .overlay(alignment: .trailing) {
             if showsCloseButton {
-                Button { model.close([item.close]) } label: {
+                Menu {
+                    JudgmentCloseItems(judgments: [item.close])
+                } label: {
                     Image(systemName: "xmark")
                         .foregroundStyle(.secondary)
                         .frame(width: Self.buttonWidth)
                         .frame(maxHeight: .infinity)
                         .contentShape(Rectangle())
                 }
+                .menuStyle(.button)
                 .buttonStyle(.plain)
+                .menuIndicator(.hidden)
                 .opacity(hovering ? 1 : 0)
                 .help(item.closeLabel)
                 .accessibilityLabel(item.closeLabel)
@@ -104,7 +108,7 @@ private struct JudgmentRow: View {
         .onHover { hovering = $0 }
         .contextMenu {
             if canClose {
-                Button(item.closeLabel, systemImage: "xmark.circle") { model.close([item.close]) }
+                Menu(item.closeLabel, systemImage: "xmark.circle") { JudgmentCloseItems(judgments: [item.close]) }
             }
         }
     }
@@ -119,4 +123,17 @@ private struct JudgmentRow: View {
 
     /// 押せる範囲の最小より広く取る（文書の一覧の目の印と同じ幅）
     private static let buttonWidth = HitTarget.size + Space.block
+}
+
+/// 判断待ちを閉じるメニューの項目。理由を選ぶと閉じた理由を会話へ届け、［会話に伝えずに閉じる］は何も届けない
+struct JudgmentCloseItems: View {
+    @Environment(AppModel.self) private var model
+    let judgments: [JudgmentClose]
+
+    var body: some View {
+        Button("自分で対応した") { model.close(judgments, reason: .handled) }
+        Button("不要になった") { model.close(judgments, reason: .unneeded) }
+        Divider()
+        Button("会話に伝えずに閉じる") { model.close(judgments) }
+    }
 }

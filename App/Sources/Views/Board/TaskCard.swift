@@ -71,7 +71,7 @@ struct TaskCardButton: View, @MainActor Equatable {
         if task.waitLine(signals)?.tone == .mine {
             Button("対応待ちを非表示", systemImage: "eye.slash") { model.dismiss(model.waitingItems(for: task.id)) }
             if model.canWrite(task.machine) {
-                Button("判断待ちをすべて閉じる", systemImage: "xmark.circle") { model.close(model.closableJudgments(for: task.id)) }
+                Menu("判断待ちをすべて閉じる", systemImage: "xmark.circle") { JudgmentCloseItems(judgments: model.closableJudgments(for: task.id)) }
             }
         }
         Divider()

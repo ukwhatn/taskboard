@@ -12,6 +12,8 @@ extension TaskboardNotice {
         case .review: String(localized: "文書のレビュー")
         case .finished: String(localized: "手作業の完了")
         case .draft: String(localized: "送る文面の承認")
+        case .judgmentClosed: String(localized: "閉じた判断待ち")
+        case .explain: String(localized: "問いの説明の依頼")
         case .limitResume: String(localized: "利用枠の回復")
         case .networkResume: String(localized: "ネットワークの回復")
         case .wake: String(localized: "再開の予定")
@@ -68,6 +70,10 @@ extension TaskboardNotice {
             return Self.number(in: firstLine, after: Self.finishedPrefix).map { String(localized: "タスク#\($0)") }
         case .draft:
             return Self.number(in: firstLine, after: Self.draftPrefix).map { String(localized: "タスク#\($0)") }
+        case .judgmentClosed:
+            return Self.number(in: firstLine, after: Self.judgmentClosedPrefix).map { String(localized: "タスク#\($0)") }
+        case .explain:
+            return Self.number(in: firstLine, after: Self.explainPrefix).map { String(localized: "タスク#\($0)") }
         case .limitResume, .networkResume:
             return String(localized: "続きを送信しました")
         case .wake:

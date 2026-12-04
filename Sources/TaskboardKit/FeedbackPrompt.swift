@@ -63,6 +63,7 @@ extension FeedbackText {
             if items.contains(where: { $0.docName != nil }) { lines.append(Copy.text("agent.notice.feedbackPrompt.draft.send.document")) }
             blocks.append(lines.joined(separator: "\n"))
         }
+        blocks += judgmentBlocks(bundle.judgments)
         for entry in bundle.reviews {
             var lines = [TaskboardNotice.reviewPrefix + "\(entry.review.taskNumber)）。"]
             if !entry.review.summary.isEmpty { lines.append(Copy.text("agent.notice.feedbackPrompt.lines.3", ["summary": "\(entry.review.summary)"])) }
@@ -82,6 +83,38 @@ extension FeedbackText {
         return marker(bundle) + "\n" + blocks.joined(separator: "\n\n")
     }
 
+    /// 説明の求めはタスクごとに 1 つ、閉じた判断待ちもタスクごとに 1 つの塊にする
+    static func judgmentBlocks(_ judgments: [JudgmentNotice]) -> [String] {
+        var blocks: [String] = []
+        let explains = judgments.filter { $0.kind == .explain }
+        for (number, items) in Dictionary(grouping: explains, by: \.taskNumber).sorted(by: { $0.key < $1.key }) {
+            var lines = [TaskboardNotice.explainPrefix + "\(number)）。"]
+            for item in items.sorted(by: { ($0.createdAt, $0.noticeID) < ($1.createdAt, $1.noticeID) }) {
+                for subject in item.subjects { lines.append(Copy.text("agent.notice.judgment.explain.item", ["question": subject, "place": place(item)])) }
+            }
+            lines.append(Copy.text("agent.notice.judgment.explain.next"))
+            blocks.append(lines.joined(separator: "\n"))
+        }
+        let closed = judgments.filter { $0.kind == .closed }
+        for (number, items) in Dictionary(grouping: closed, by: \.taskNumber).sorted(by: { $0.key < $1.key }) {
+            var lines = [TaskboardNotice.judgmentClosedPrefix + "\(number)）。"]
+            for item in items.sorted(by: { ($0.createdAt, $0.noticeID) < ($1.createdAt, $1.noticeID) }) {
+                let reason = Copy.text(item.reason == .handled ? "agent.notice.judgment.reason.handled" : "agent.notice.judgment.reason.unneeded")
+                let target = Copy.text("agent.notice.judgment.target.\(item.target.rawValue)")
+                let subjects = item.subjects.map { "「\($0)」" }.joined(separator: "、")
+                lines.append(Copy.text("agent.notice.judgment.closed.item", ["target": target, "subjects": subjects, "place": place(item), "reason": reason]))
+            }
+            lines.append(Copy.text("agent.notice.judgment.closed.next"))
+            blocks.append(lines.joined(separator: "\n"))
+        }
+        return blocks
+    }
+
+    /// 文書の問い・文面なら「（文書 {name}）」
+    private static func place(_ item: JudgmentNotice) -> String {
+        item.docName.map { Copy.text("agent.notice.judgment.place", ["name": $0]) } ?? ""
+    }
+
     /// 回答があれば回答、無ければ済ませた手作業、それも無ければレビューの印。値は最初の項目のタスクと文書・作業項目
     static func marker(_ bundle: FeedbackBundle) -> String {
         if let ask = bundle.answeredAsks.first {
@@ -92,6 +125,12 @@ extension FeedbackText {
         }
         if let item = bundle.drafts.first {
             return TaskboardNotice.marker(.draft, ["task": String(item.taskNumber), "part": item.partID])
+        }
+        if let item = bundle.judgments.first(where: { $0.kind == .explain }) {
+            return TaskboardNotice.marker(.explain, ["task": String(item.taskNumber), "ask": item.askID.map(String.init) ?? ""])
+        }
+        if let item = bundle.judgments.first {
+            return TaskboardNotice.marker(.judgmentClosed, ["task": String(item.taskNumber)])
         }
         return TaskboardNotice.marker(.review, ["task": bundle.reviews.first.map { String($0.review.taskNumber) } ?? ""])
     }

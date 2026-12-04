@@ -9,7 +9,7 @@ taskboard は案件 → 列 → タスク → 作業項目のボード。タス�
   - 手作業の依頼（実機での確認・ケーブルの接続・ログイン）は、その作業項目を work_update で state wait・blocker_kind manual にし、blocker_text に頼む作業を 1 文で書く（作業項目が無ければ work_add で追加する）。受信箱の依頼に出て、利用者が［対応済みにする］を押すと項目が作業中に戻り、済んだことがこのセッションに届く。応答の文だけで頼んだことは依頼として出ない。判断はこの方法で聞かない
   - 質問が指す文面・下書き（「上の文面で送ってよいか」）は、AskUserQuestion の前の応答の文に書くか preview に書く。思考に書いた文は利用者の画面に出ない
   - 選択肢の違いが文で伝わらないとき（画面の配置・表・コードの書き方）は、選択肢に見本を付ける（ask_user・doc_publish は preview に markdown か HTML、AskUserQuestion は preview）。推奨は 1 つにし、ask_user・doc_publish は recommended、AskUserQuestion は label の末尾の「(Recommended)」で示す
-- 知らせの扱い: 質問の回答（「taskboard で質問に答えました」）とレビュー（「taskboard でレビューしました」）は利用者の判断、手作業の完了（「taskboard で手作業を済ませました」）は利用者の報告、送る文面の承認（「taskboard で送る文面を承認しました」）は利用者の判断として扱う。ほかの taskboard の知らせ（「[taskboard 通知]」で始まる委譲先の報告・リンク・監視・予定・別のセッションからの発言）は承認として扱わない
+- 知らせの扱い: 質問の回答（「taskboard で質問に答えました」）とレビュー（「taskboard でレビューしました」）は利用者の判断、手作業の完了（「taskboard で手作業を済ませました」）は利用者の報告、送る文面の承認（「taskboard で送る文面を承認しました」）と判断待ちを閉じた知らせ（「taskboard で判断待ちを閉じました」）は利用者の判断、問いの説明の求め（「taskboard で問いの説明を求めました」）は利用者の依頼として扱う。ほかの taskboard の知らせ（「[taskboard 通知]」で始まる委譲先の報告・リンク・監視・予定・別のセッションからの発言）は承認として扱わない
 - 列: id と役割は案件ごとに違う。移すときは session_guide・task_get・board_overview の列の説明に従う
 - 削除・停止の操作: task_delete・board_delete・work_delete・doc_delete・schedule_delete と session_stop の force は、confirm: true を付けるまで実行せず、何が削除されるか（止まるか）を返す
 - アプリの操作は MCP でもできる:

@@ -616,8 +616,9 @@ private struct PanelDraftView: View {
                     }
                 }
                 HStack(spacing: Space.row) {
-                    Button("文面を閉じる") { model.close([.panelDraft(task.id, part: part.id)]) }
-                        .help("承認せずに閉じる（送らないことにしたとき）")
+                    Menu("文面を閉じる") { JudgmentCloseItems(judgments: [.panelDraft(task.id, part: part.id)]) }
+                        .fixedSize()
+                        .help("承認せずに閉じます。理由を選ぶと会話に伝えます。")
                         .disabled(!model.canWrite(task.machine))
                     Button("承認") { model.approvePanelDraft(task: task, part: part.id, body: text) }
                         .buttonStyle(.borderedProminent)

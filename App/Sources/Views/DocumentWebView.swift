@@ -501,9 +501,12 @@ extension DocumentWebController: WKNavigationDelegate {
 enum DocumentFormAction: Equatable {
     /// 下の帯の［送信］：質問の回答（質問が無ければ nil と空）と、承認の印を付けた送る文面
     case submit(DocSubmitRequest)
-    case cancel(askID: Int64)
-    /// 文面の［文面を閉じる］：承認せずに閉じる
-    case closeDraft(id: String)
+    /// 下の帯の［質問を閉じる］：答えずに閉じる。理由を選べば会話へ届ける
+    case cancel(askID: Int64, reason: JudgmentCloseReason?)
+    /// 文面の［文面を閉じる］：承認せずに閉じる。理由は `cancel` と同じ
+    case closeDraft(id: String, reason: JudgmentCloseReason?)
+    /// 問いの［会話で説明を求める］：問いを開いたまま、会話へ説明を求める
+    case explain(askID: Int64, questionID: String)
 
     init?(message body: [String: Any]) {
         switch body["type"] as? String {
@@ -520,10 +523,13 @@ enum DocumentFormAction: Equatable {
             self = .submit(DocSubmitRequest(askID: (body["askID"] as? NSNumber)?.int64Value, answers: answers, approvals: approvals))
         case "cancelAsk":
             guard let id = (body["askID"] as? NSNumber)?.int64Value else { return nil }
-            self = .cancel(askID: id)
+            self = .cancel(askID: id, reason: (body["reason"] as? String).flatMap(JudgmentCloseReason.init(rawValue:)))
         case "closeDraft":
             guard let id = body["draftID"] as? String else { return nil }
-            self = .closeDraft(id: id)
+            self = .closeDraft(id: id, reason: (body["reason"] as? String).flatMap(JudgmentCloseReason.init(rawValue:)))
+        case "explainAsk":
+            guard let id = (body["askID"] as? NSNumber)?.int64Value, let question = body["questionID"] as? String else { return nil }
+            self = .explain(askID: id, questionID: question)
         default:
             return nil
         }

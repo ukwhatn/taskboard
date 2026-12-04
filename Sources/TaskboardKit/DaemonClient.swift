@@ -160,16 +160,21 @@ public final class DaemonClient: SessionSource, DaemonWriter, UsageHistorySource
         try await send("POST", "/v1/tasks/\(task)/panel/parts/\(Self.pathComponent(part))/approve", PanelDraftApproveRequest(body: body))
     }
 
-    public func closePanelDraft(task: Int, part: String) async throws -> OverviewPanel {
-        try await send("POST", "/v1/tasks/\(task)/panel/parts/\(Self.pathComponent(part))/close", EmptyBody())
+    public func closePanelDraft(task: Int, part: String, reason: JudgmentCloseReason? = nil) async throws -> OverviewPanel {
+        try await send("POST", "/v1/tasks/\(task)/panel/parts/\(Self.pathComponent(part))/close", EmptyBody(), query: Self.closeQuery(reason))
     }
 
-    public func closeDocDraft(doc: Int64, draft: String) async throws {
-        try await sendNoContent("POST", "/v1/docs/\(doc)/drafts/\(Self.pathComponent(draft))/close")
+    public func closeDocDraft(doc: Int64, draft: String, reason: JudgmentCloseReason? = nil) async throws {
+        try await sendNoContent("POST", "/v1/docs/\(doc)/drafts/\(Self.pathComponent(draft))/close", query: Self.closeQuery(reason))
     }
 
-    public func closeReviewRequest(task: Int) async throws {
-        try await sendNoContent("DELETE", "/v1/tasks/\(task)/review-request")
+    public func closeReviewRequest(task: Int, reason: JudgmentCloseReason? = nil) async throws {
+        try await sendNoContent("DELETE", "/v1/tasks/\(task)/review-request", query: Self.closeQuery(reason))
+    }
+
+    /// 判断待ちを閉じる要求の `?reason=`。理由が無ければ付けない（会話に何も届けない）
+    static func closeQuery(_ reason: JudgmentCloseReason?) -> [URLQueryItem] {
+        reason.map { [URLQueryItem(name: "reason", value: $0.rawValue)] } ?? []
     }
 
     /// path に載せる id（`/` も符号にする）
@@ -177,8 +182,8 @@ public final class DaemonClient: SessionSource, DaemonWriter, UsageHistorySource
         id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "/"))) ?? id
     }
 
-    private func sendNoContent(_ method: String, _ path: String) async throws {
-        var req = request(for: path)
+    private func sendNoContent(_ method: String, _ path: String, query: [URLQueryItem] = []) async throws {
+        var req = request(for: path, query: query)
         req.httpMethod = method
         let (_, response) = try await session.data(for: req)
         try expectNoContent(response)
@@ -527,11 +532,18 @@ public final class DaemonClient: SessionSource, DaemonWriter, UsageHistorySource
         return try decode(data, response)
     }
 
-    public func cancelAsk(id: Int64) async throws {
-        var req = request(for: "/v1/asks/\(id)/cancel")
+    public func cancelAsk(id: Int64, reason: JudgmentCloseReason? = nil) async throws {
+        try await sendNoContent("POST", "/v1/asks/\(id)/cancel", query: Self.closeQuery(reason))
+    }
+
+    /// 問いを開いたまま、問いを出した会話に説明を求める
+    public func explainAsk(id: Int64, questionID: String) async throws {
+        var req = request(for: "/v1/asks/\(id)/explain")
         req.httpMethod = "POST"
-        let (_, response) = try await session.data(for: req)
-        try expectNoContent(response)
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try WireJSON.encoder().encode(AskExplainRequest(questionID: questionID))
+        let (data, response) = try await session.data(for: req)
+        try expectNoContent(response, data)
     }
 
     public func claimFeedback(_ body: FeedbackClaimRequest) async throws -> FeedbackClaimResponse {
@@ -950,8 +962,8 @@ public final class DaemonClient: SessionSource, DaemonWriter, UsageHistorySource
         try await send("POST", "/v1/import/taskherd", body)
     }
 
-    func send<B: Encodable, T: Decodable>(_ method: String, _ path: String, _ body: B, authorized: Bool = true) async throws -> T {
-        var req = request(for: path, authorized: authorized)
+    func send<B: Encodable, T: Decodable>(_ method: String, _ path: String, _ body: B, authorized: Bool = true, query: [URLQueryItem] = []) async throws -> T {
+        var req = request(for: path, authorized: authorized, query: query)
         req.httpMethod = method
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = try WireJSON.encoder().encode(body)

@@ -56,4 +56,11 @@ extension APIServer {
             throw error.apiError
         }
     }
+
+    /// 判断待ちを閉じる要求の `?reason=`（`handled`・`unneeded`）。省くと nil（会話に何も届けない）。知らない値は断る
+    static func closeReason(_ request: Request) throws -> JudgmentCloseReason? {
+        guard let value = request.uri.queryParameters.get("reason") else { return nil }
+        guard let reason = JudgmentCloseReason(rawValue: value) else { throw APIError.invalid("reason は handled か unneeded") }
+        return reason
+    }
 }

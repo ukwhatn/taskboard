@@ -69,6 +69,8 @@ extension TaskboardNotice {
         case .answer: "checkmark.bubble"
         case .finished: "hand.thumbsup"
         case .draft: "paperplane"
+        case .judgmentClosed: "xmark.circle"
+        case .explain: "questionmark.circle"
         case .sessionPrompt: "arrow.left.arrow.right"
         case .slack: "number"
         }

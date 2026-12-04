@@ -58,14 +58,19 @@ extension AppModel {
         _ = try await requireSource(ask.machine).answerAsk(id: ask.askID, AskAnswerRequest(answers: answers))
     }
 
-    /// 答えずに質問を閉じる（チャットで話して済んだとき）。エージェントには何も届けない
-    func cancelAsk(_ ask: Ask) async throws {
-        try await requireSource(ask.machine).cancelAsk(id: ask.askID)
+    /// 答えずに質問を閉じる。理由を選べば会話へ届け、選ばなければ何も届けない
+    func cancelAsk(_ ask: Ask, reason: JudgmentCloseReason? = nil) async throws {
+        try await requireSource(ask.machine).cancelAsk(id: ask.askID, reason: reason)
     }
 
-    /// 文書の送る文面を承認せずに閉じる。エージェントには何も届けない
-    func closeDocDraft(_ key: DocKey, draft: String) async throws {
-        try await requireSource(key.machine).closeDocDraft(doc: key.id, draft: draft)
+    /// 文書の送る文面を承認せずに閉じる。理由は `cancelAsk` と同じ
+    func closeDocDraft(_ key: DocKey, draft: String, reason: JudgmentCloseReason? = nil) async throws {
+        try await requireSource(key.machine).closeDocDraft(doc: key.id, draft: draft, reason: reason)
+    }
+
+    /// 問いを開いたまま、問いを出した会話へ説明を求める（会話の返答を読んでから同じ欄で答える）
+    func explainAsk(_ ask: Ask, question: String) async throws {
+        try await requireSource(ask.machine).explainAsk(id: ask.askID, questionID: question)
     }
 
     /// 文書を開いて、本文の中の質問か送る文面の欄（`ask:q1`・`draft:id`）まで送る

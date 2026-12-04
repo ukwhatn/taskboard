@@ -5,7 +5,7 @@ taskboard が会話（Claude Code・Codex）へ送る文と CLI の出力の置�
 対象は次の文。読み手はエージェントで、CLI の出力だけは端末で読む開発者。
 
 - MCP の instructions、tool の説明、tool の結果と誤り
-- taskboard の知らせ（委譲先の報告、リンク・監視・予定の通知、質問の回答、レビュー、手作業の完了）
+- taskboard の知らせ（委譲先の報告、リンク・監視・予定の通知、質問の回答、レビュー、手作業の完了、閉じた判断待ち、問いの説明の求め）
 - hook の文（SessionStart の案内、Stop と PostToolUse と UserPromptSubmit が追加する文）
 - 起動プロンプトの既定、オーケストレーターの起動プロンプト、列の既定の説明
 - CLI の出力とエラー、`--help` の文
@@ -50,7 +50,7 @@ SwiftPM は `Agent.xcstrings` とテンプレートを compile せずに `taskbo
 
 - `<!-- taskboard: ... -->` の印
 - 「[taskboard 通知]」と、それに続く見出し（「委譲先の会話がターンを終えた」「別のセッションからの発言」「Slack から依頼が届いた」など）
-- 「taskboard で質問に答えました（#」「taskboard でレビューしました（#」「taskboard で手作業を済ませました（#」「taskboard で送る文面を承認しました（#」
+- 「taskboard で質問に答えました（#」「taskboard でレビューしました（#」「taskboard で手作業を済ませました（#」「taskboard で送る文面を承認しました（#」「taskboard で判断待ちを閉じました（#」「taskboard で問いの説明を求めました（#」
 - 知らせの本文の項目名のうち、`TaskboardNoticeSummary` が読む「- 送り主:」「- 会話:」
 
 ## 使わない語

@@ -24,7 +24,7 @@
 | `prs_list` | PR 一覧 | 不要 |
 | `usage_get` | 利用枠 | 不要 |
 | `usage_history` | 利用状況の記録 | 不要 |
-| `feedback_list` | 未受領の回答・レビュー | 不要 |
+| `feedback_list` | 未受領の回答・レビュー・判断待ちの知らせ（閉じた理由・説明の求め） | 不要 |
 
 ### health が返すもの
 

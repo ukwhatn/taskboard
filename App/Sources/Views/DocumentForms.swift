@@ -166,7 +166,13 @@ enum DocumentForms {
             "sending": String(localized: "送信しています…"),
             "sendHelp": String(localized: "送信（⌘↩）"),
             "close": String(localized: "質問を閉じる"),
-            "closeHelp": String(localized: "答えずに閉じる（チャットで話して済んだとき）"),
+            "closeHelp": String(localized: "答えずに閉じます。理由を選ぶと会話に伝えます。"),
+            "closeHandled": String(localized: "自分で対応した"),
+            "closeUnneeded": String(localized: "不要になった"),
+            "closeSilently": String(localized: "会話に伝えずに閉じる"),
+            "explain": String(localized: "会話で説明を求める"),
+            "explainHelp": String(localized: "問いを開いたまま、会話に説明を求めます。"),
+            "explainSent": String(localized: "会話に説明を求めました。返答を読んでから答えてください。"),
             "next": String(localized: "次の未回答へ"),
             "allRequired": String(localized: "すべての質問に答えると送信できます。"),
             "answered": String(localized: "回答済み"),
@@ -181,7 +187,7 @@ enum DocumentForms {
             "markRequired": String(localized: "承認する文面を選ぶと送信できます。"),
             "restore": String(localized: "元の本文に戻す"),
             "closeDraft": String(localized: "文面を閉じる"),
-            "closeDraftHelp": String(localized: "承認せずに閉じる（送らないことにしたとき）"),
+            "closeDraftHelp": String(localized: "承認せずに閉じます。理由を選ぶと会話に伝えます。"),
             "checkOK": String(localized: "問題なし"),
             "checkNG": String(localized: "要確認"),
         ]
@@ -237,6 +243,15 @@ enum DocumentForms {
         .tb-button{font:13px -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;padding:4px 12px;border-radius:\(Int(Radius.control))px;border:1px solid rgba(127,127,127,.4);background:Canvas;color:CanvasText;cursor:pointer}
         .tb-button.tb-primary{background:AccentColor;border-color:AccentColor;color:#fff}
         .tb-button:disabled{opacity:.45;cursor:default}
+        .tb-close{position:relative;display:inline-block}
+        .tb-close>summary{list-style:none;display:inline-block} .tb-close>summary::-webkit-details-marker{display:none}
+        .tb-close.tb-disabled>summary{opacity:.45;cursor:default}
+        .tb-menu{position:absolute;right:0;top:calc(100% + \(Int(Space.inline))px);z-index:20;display:flex;flex-direction:column;min-width:max-content;padding:\(Int(Space.inline))px;border-radius:\(Int(Radius.box))px;background:Canvas;border:1px solid rgba(127,127,127,.3);box-shadow:0 4px 16px rgba(0,0,0,.18)}
+        .tb-close.tb-up .tb-menu{top:auto;bottom:calc(100% + \(Int(Space.inline))px)}
+        .tb-menu-item{all:unset;box-sizing:border-box;font:13px -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:CanvasText;padding:\(Int(Space.inline))px \(Int(Space.row))px;border-radius:\(Int(Radius.control))px;cursor:pointer;white-space:nowrap}
+        .tb-menu-item:hover,.tb-menu-item:focus-visible{background:AccentColor;color:#fff}
+        .tb-menu-sep{height:1px;background:rgba(127,127,127,.25);margin:\(Int(Space.inline))px 2px}
+        .tb-explain{margin-top:\(Int(Space.inline))px}
         .tb-error{color:#d70015;font-size:.86em;margin-top:\(Int(Space.inline))px} @media (prefers-color-scheme: dark){.tb-error{color:#ff6961}}
         .tb-forms-bar{position:fixed;left:0;right:0;bottom:0;padding:\(Int(Space.row))px \(Int(Space.block))px;background:color-mix(in srgb,Canvas 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid rgba(255,149,0,.35);font:13px -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:CanvasText}
         .tb-forms-bar .tb-actions{margin:0}
@@ -265,7 +280,7 @@ enum DocumentForms {
 
     static let script = """
         (function(){
-        const F = window.__tbForms = { data: null, picks: {}, texts: {}, focus: {}, drafts: {}, marked: {}, busy: {}, errors: {}, pendingScroll: null };
+        const F = window.__tbForms = { data: null, picks: {}, texts: {}, focus: {}, drafts: {}, marked: {}, busy: {}, errors: {}, explained: {}, pendingScroll: null };
         function post(m){ if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tb) window.webkit.messageHandlers.tb.postMessage(m); }
         function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
         function L(k){ return (F.data && F.data.labels[k]) || k; }
@@ -347,9 +362,45 @@ enum DocumentForms {
           } else if (given && given.freeText) {
             card.append(el('div', 'tb-answer', given.freeText));
           }
+          if (live) card.append(explainRow(ask, q));
           if (ask.status === 'answered' && !ask.delivered) card.append(el('div', 'tb-status', L('undelivered')));
           return card;
         }
+        // 問いを開いたまま会話に説明を求める。求めた後はこのページの間ボタンを止め、返答を読んでから同じ欄で答えてもらう
+        function explainRow(ask, q){
+          const k = key(ask.askID, q.id), state = F.explained[k], error = F.errors['explain:' + k];
+          const row = el('div', 'tb-actions tb-explain');
+          if (error) { row.append(el('span', 'tb-hint tb-error', error)); }
+          else if (state === 'sent') { row.append(el('span', 'tb-hint', L('explainSent'))); }
+          const b = el('button', 'tb-button', state === 'busy' ? L('sending') : L('explain')); b.type = 'button'; b.title = L('explainHelp');
+          b.disabled = state === 'busy' || state === 'sent' || !!F.busy['forms'];
+          b.addEventListener('click', () => explain(ask, q));
+          row.append(b);
+          return row;
+        }
+        function explain(ask, q){
+          const k = key(ask.askID, q.id);
+          if (!writable() || F.explained[k]) return;
+          F.explained[k] = 'busy'; F.errors['explain:' + k] = null; render();
+          post({ type: 'explainAsk', askID: ask.askID, questionID: q.id });
+        }
+        // ［閉じる］のメニュー。理由を選ぶと会話に伝え、［会話に伝えずに閉じる］は何も伝えない。帯の中は上に開く
+        function closeMenu(label, help, disabled, up, pick){
+          const box = el('details', 'tb-close' + (up ? ' tb-up' : '') + (disabled ? ' tb-disabled' : ''));
+          const summary = el('summary', 'tb-button', label); summary.title = help; summary.setAttribute('aria-haspopup', 'menu');
+          if (disabled) { summary.setAttribute('aria-disabled', 'true'); summary.addEventListener('click', e => e.preventDefault()); }
+          box.append(summary);
+          const menu = el('div', 'tb-menu'); menu.setAttribute('role', 'menu');
+          for (const [name, reason] of [['closeHandled', 'handled'], ['closeUnneeded', 'unneeded'], [null, null], ['closeSilently', null]]) {
+            if (!name) { menu.append(el('div', 'tb-menu-sep')); continue; }
+            const item = el('button', 'tb-menu-item', L(name)); item.type = 'button'; item.setAttribute('role', 'menuitem'); item.dataset.tbReason = reason || '';
+            item.addEventListener('click', () => { box.open = false; if (!disabled) pick(reason); });
+            menu.append(item);
+          }
+          box.append(menu);
+          return box;
+        }
+        document.addEventListener('click', e => { document.querySelectorAll('details.tb-close[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
         function fillPreview(box, option){
           box.replaceChildren(el('div', 'tb-preview-label', L('preview') + option.display));
           const frame = document.createElement('iframe'); frame.setAttribute('sandbox', ''); frame.setAttribute('title', L('preview') + option.display); frame.srcdoc = option.preview; box.append(frame);
@@ -389,26 +440,24 @@ enum DocumentForms {
           const restore = el('button', 'tb-button', L('restore')); restore.type = 'button'; restore.hidden = state.text === d.body;
           restore.addEventListener('click', () => { state.text = d.body; area.value = d.body; restore.hidden = true; approve.disabled = !live; pending(); });
           const on = !!F.marked[d.id];
-          const approve = el('button', 'tb-button' + (on ? '' : ' tb-primary'), on ? L('unapprove') : L('approve')); approve.type = 'button'; approve.title = L('approveHelp');
+          const approve = el('button', 'tb-button tb-approve' + (on ? '' : ' tb-primary'), on ? L('unapprove') : L('approve')); approve.type = 'button'; approve.title = L('approveHelp');
           approve.setAttribute('aria-pressed', on ? 'true' : 'false');
           approve.disabled = !live || !state.text.trim() || !!F.busy['forms'];
           approve.addEventListener('click', () => toggleDraft(d));
           area.addEventListener('input', () => { state.text = area.value; restore.hidden = state.text === d.body; approve.disabled = !live || !state.text.trim(); updateBar(); pending(); });
-          const close = el('button', 'tb-button', L('closeDraft')); close.type = 'button'; close.title = L('closeDraftHelp');
-          close.disabled = !live || !!F.busy['forms'];
-          close.addEventListener('click', () => closeDraft(d));
+          const close = closeMenu(L('closeDraft'), L('closeDraftHelp'), !live || !!F.busy['forms'], false, reason => closeDraft(d, reason));
           actions.append(close, restore, approve); card.append(actions);
           return card;
         }
-        function closeDraft(d){
+        function closeDraft(d, reason){
           if (!writable() || F.busy['forms']) return;
           F.busy['forms'] = true; F.errors['forms'] = null; delete F.marked[d.id]; render();
-          post({ type: 'closeDraft', draftID: d.id });
+          post({ type: 'closeDraft', draftID: d.id, reason: reason });
         }
         function toggleDraft(d){
           if (!writable() || F.busy['forms']) return;
           F.marked[d.id] = !F.marked[d.id]; render(); pending();
-          const again = document.querySelector('[data-tb-card="' + CSS.escape('draft:' + d.id) + '"] .tb-actions button:last-child'); if (again) again.focus();
+          const again = document.querySelector('[data-tb-card="' + CSS.escape('draft:' + d.id) + '"] .tb-approve'); if (again) again.focus();
         }
         function canSend(){
           if (!writable() || F.busy['forms']) return false;
@@ -421,10 +470,10 @@ enum DocumentForms {
           F.busy['forms'] = true; F.errors['forms'] = null; render();
           post({ type: 'submitForms', askID: ask ? ask.askID : null, answers: ask ? ask.questions.map(q => answerFor(ask, q)) : [], approvals: approvals() });
         }
-        function cancel(){
+        function cancel(reason){
           const ask = openAsk(); if (!ask || !writable() || F.busy['forms']) return;
           F.busy['forms'] = true; F.errors['forms'] = null; updateBar();
-          post({ type: 'cancelAsk', askID: ask.askID });
+          post({ type: 'cancelAsk', askID: ask.askID, reason: reason });
         }
         function next(){
           const ask = openAsk(); if (!ask) return;
@@ -440,7 +489,7 @@ enum DocumentForms {
           if (F.errors['forms']) hint.classList.add('tb-error');
           actions.append(hint);
           if (rest.length && ask.questions.length > 1) { const n = el('button', 'tb-button', L('next')); n.type = 'button'; n.addEventListener('click', next); actions.append(n); }
-          if (ask) { const c = el('button', 'tb-button', L('close')); c.type = 'button'; c.title = L('closeHelp'); c.disabled = busy || !writable(); c.addEventListener('click', cancel); actions.append(c); }
+          if (ask) actions.append(closeMenu(L('close'), L('closeHelp'), busy || !writable(), true, cancel));
           const label = busy ? L('sending') : ask && marked ? L('sendBoth') : ask ? L('send') : L('sendApprovals');
           const s = el('button', 'tb-button tb-primary', label); s.type = 'button'; s.title = L('sendHelp');
           s.disabled = !canSend(); s.addEventListener('click', send);
@@ -467,6 +516,7 @@ enum DocumentForms {
         };
         function refresh(){ render(); pending(); }
         F.result = function(kind, id, error){
+          if (kind === 'explain') { F.explained[id] = error ? null : 'sent'; F.errors['explain:' + id] = error; render(); return; }
           F.busy['forms'] = false; F.errors['forms'] = error; render();
         };
         F.scrollTo = function(name){

@@ -7140,6 +7140,138 @@
         }
       }
     },
+    "agent.notice.feedbackText.guidance.3" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "judgments は判断待ちについての利用者の知らせ。kind closed は利用者が理由を選んで閉じたもの（reason handled は自分で対応した、unneeded は不要になった）で、同じ判断待ちを再作成しない。kind explain は問いの説明の求めで、問いは開いたまま残っている。次の返答に、その問いで判断する事柄、選択肢ごとの違い、推奨とその理由を記載する。\n"
+          }
+        }
+      }
+    },
+    "agent.notice.judgment.closed.item" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- {{target}}{{subjects}}{{place}}: {{reason}}"
+          }
+        }
+      }
+    },
+    "agent.notice.judgment.closed.next" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- 次の操作: これは利用者の判断。閉じた判断待ちを再作成しない。「自分で対応した」は利用者がその判断・作業を完了したので、その結果を前提に続ける（結果が分からなければ、次の報告で利用者に確認する）。「不要になった」は、その判断・送信を前提にした作業を進めない"
+          }
+        }
+      }
+    },
+    "agent.notice.judgment.draftTo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "宛先 {{to}} への文面"
+          }
+        }
+      }
+    },
+    "agent.notice.judgment.explain.item" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- 「{{question}}」{{place}}"
+          }
+        }
+      }
+    },
+    "agent.notice.judgment.explain.next" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- 次の操作: これは利用者の依頼。この問いで判断する事柄、選択肢ごとの違い、推奨とその理由を次の返答に記載する。問いは開いたまま残してあり、利用者は返答を読んでから同じ欄で答える。問いを再作成・取り下げしない"
+          }
+        }
+      }
+    },
+    "agent.notice.judgment.place" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（文書 {{name}}）"
+          }
+        }
+      }
+    },
+    "agent.notice.judgment.reason.handled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分で対応した"
+          }
+        }
+      }
+    },
+    "agent.notice.judgment.reason.unneeded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不要になった"
+          }
+        }
+      }
+    },
+    "agent.notice.judgment.target.draft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送る文面"
+          }
+        }
+      }
+    },
+    "agent.notice.judgment.target.question" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "質問"
+          }
+        }
+      }
+    },
+    "agent.notice.judgment.target.review_request" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レビュー依頼"
+          }
+        }
+      }
+    },
     "agent.notice.linkNotices.approved" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8104,6 +8236,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "出力が長いので、末尾の {{kb}}KB だけを載せた。"
+          }
+        }
+      }
+    },
+    "agent.store.explain.unknownQuestion" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "質問の束に id {{id}} の問いが無い"
           }
         }
       }
@@ -9325,6 +9468,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PR を今すぐ再取得する（rate limit を待っているアカウントは飛ばす）"
+          }
+        }
+      }
+    },
+    "agent.tool.questionsSchema" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "人に答えてほしい問い。人に問うのは、AGENTS.md の確認が必要なもの（緩和しない安全項目と計画の承認を含む）と、ユーザーしか持たない事実が判断を左右するものだけ。ほかは自分で判断して報告に記載する"
           }
         }
       }

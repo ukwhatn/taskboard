@@ -121,6 +121,7 @@ public final class Store: Sendable {
         registerTaskStatusMigration(&migrator)  // v53（Store+TaskStatus）
         registerDocHiddenMigration(&migrator)  // v54（Store+Documents）
         registerDraftClosedMigration(&migrator)  // v55（Store+DocDrafts）
+        registerJudgmentNoticeMigration(&migrator)  // v56（Store+JudgmentNotices）
         return migrator
     }
 

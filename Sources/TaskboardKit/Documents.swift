@@ -707,17 +707,21 @@ public struct FeedbackBundle: Codable, Hashable, Sendable {
     public var finishedWork: [FinishedWork]
     /// 概況の送る文面の承認（人が編集した本文）
     public var drafts: [PanelDraftFeedback]
+    /// 利用者が理由を選んで閉じた判断待ちと、説明を求めた問い
+    public var judgments: [JudgmentNotice]
 
     public init(
-        reviews: [ReviewEntry] = [], answeredAsks: [Ask] = [], finishedWork: [FinishedWork] = [], drafts: [PanelDraftFeedback] = []
+        reviews: [ReviewEntry] = [], answeredAsks: [Ask] = [], finishedWork: [FinishedWork] = [], drafts: [PanelDraftFeedback] = [],
+        judgments: [JudgmentNotice] = []
     ) {
         self.reviews = reviews
         self.answeredAsks = answeredAsks
         self.finishedWork = finishedWork
         self.drafts = drafts
+        self.judgments = judgments
     }
 
-    private enum CodingKeys: String, CodingKey { case reviews, answeredAsks, finishedWork, drafts }
+    private enum CodingKeys: String, CodingKey { case reviews, answeredAsks, finishedWork, drafts, judgments }
 
     /// 手作業を載せる前の daemon の応答は `finishedWork` を持たない
     public init(from decoder: any Decoder) throws {
@@ -726,21 +730,81 @@ public struct FeedbackBundle: Codable, Hashable, Sendable {
         answeredAsks = try c.decode([Ask].self, forKey: .answeredAsks)
         finishedWork = try c.decodeIfPresent([FinishedWork].self, forKey: .finishedWork) ?? []
         drafts = try c.decodeIfPresent([PanelDraftFeedback].self, forKey: .drafts) ?? []
+        judgments = try c.decodeIfPresent([JudgmentNotice].self, forKey: .judgments) ?? []
     }
 
-    public var isEmpty: Bool { reviews.isEmpty && answeredAsks.isEmpty && finishedWork.isEmpty && drafts.isEmpty }
-    public var count: Int { reviews.count + answeredAsks.count + finishedWork.count + drafts.count }
+    public var isEmpty: Bool { reviews.isEmpty && answeredAsks.isEmpty && finishedWork.isEmpty && drafts.isEmpty && judgments.isEmpty }
+    public var count: Int { reviews.count + answeredAsks.count + finishedWork.count + drafts.count + judgments.count }
 
-    /// 上限に収まらないときに落とす順（レビュー・回答・手作業・送る文面の順に、後ろから 1 件ずつ）。落とせなければ nil
+    /// 上限に収まらないときに落とす順（レビュー・回答・手作業・送る文面・判断待ちの知らせの順に、後ろから 1 件ずつ）。落とせなければ nil
     func droppingLast() -> FeedbackBundle? {
         var next = self
         if !next.reviews.isEmpty { next.reviews.removeLast() }
         else if !next.answeredAsks.isEmpty { next.answeredAsks.removeLast() }
         else if !next.finishedWork.isEmpty { next.finishedWork.removeLast() }
         else if !next.drafts.isEmpty { next.drafts.removeLast() }
+        else if !next.judgments.isEmpty { next.judgments.removeLast() }
         else { return nil }
         return next
     }
+}
+
+/// 利用者が判断待ち（質問・送る文面・レビュー依頼）を閉じた理由。閉じる要求で省くと、会話には何も届けない
+public enum JudgmentCloseReason: String, Codable, Hashable, Sendable, CaseIterable {
+    /// 自分で対応した
+    case handled
+    /// 不要になった
+    case unneeded
+}
+
+/// 判断待ちについて利用者から会話へ届ける知らせ。閉じた理由（`closed`）と、問いの説明の求め（`explain`）
+public struct JudgmentNotice: Codable, Hashable, Sendable {
+    public enum Kind: String, Codable, Hashable, Sendable {
+        /// 理由を選んで閉じた。止まった会話は起こさない
+        case closed
+        /// 問いを開いたまま、説明を求めた。止まった会話も起こす
+        case explain
+    }
+
+    /// 閉じたもの・説明を求めたもの
+    public enum Target: String, Codable, Hashable, Sendable {
+        case question, draft, reviewRequest = "review_request"
+    }
+
+    public var noticeID: Int64
+    public var taskNumber: Int
+    public var kind: Kind
+    /// `closed` のときだけ
+    public var reason: JudgmentCloseReason?
+    public var target: Target
+    /// 問いの文・文面の題・レビュー依頼の添え書き（問いが複数なら 1 つずつ）
+    public var subjects: [String]
+    /// 文書の問い・文面なら、その文書の名前
+    public var docName: String?
+    public var askID: Int64?
+    public var createdAt: Date
+
+    public init(
+        noticeID: Int64, taskNumber: Int, kind: Kind, reason: JudgmentCloseReason?, target: Target, subjects: [String], docName: String?,
+        askID: Int64?, createdAt: Date
+    ) {
+        self.noticeID = noticeID
+        self.taskNumber = taskNumber
+        self.kind = kind
+        self.reason = reason
+        self.target = target
+        self.subjects = subjects
+        self.docName = docName
+        self.askID = askID
+        self.createdAt = createdAt
+    }
+}
+
+/// `POST /v1/asks/{id}/explain`。説明を求める問い（`AskQuestion.id`）
+public struct AskExplainRequest: Codable, Hashable, Sendable {
+    public var questionID: String
+
+    public init(questionID: String) { self.questionID = questionID }
 }
 
 // MARK: - 要求と応答

@@ -7,6 +7,7 @@ extension TaskboardTools {
     /// `ask_user` / `doc_publish` の questions。id は並び順で振る（q1, q2, …）ので渡さない
     static let questionsSchema: Value = .object([
         "type": .string("array"), "maxItems": .int(8),
+        "description": .string(Copy.text("agent.tool.questionsSchema")),
         "items": schema([
             "question": property("string", Copy.text("agent.tool.questionsSchema.question")),
             "header": property("string", Copy.text("agent.tool.questionsSchema.header")),

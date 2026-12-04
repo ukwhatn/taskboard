@@ -118,5 +118,6 @@ DB の backup は `backups/` に 3 世代残る。migration の前の backup は
 | v53 | `task` の `statusText`・`statusConversationId`・`statusSetAt` | タスクの状態の文 |
 | v54 | `doc.hiddenAt` | 一覧で折りたたんだ文書 |
 | v55 | `docDraft.closedAt`・`panelPart.closedAt` | 答えずに閉じた送る文面 |
+| v56 | `judgmentNotice` | 利用者が理由を選んで閉じた判断待ちと、問いの説明の求め（会話への未受領の知らせ） |
 
 各表を読み書きする仕組みは、[会話](conversations.md)・[ボード](board.md)・[連携](integrations.md)・[自動実行](automation.md) に書く。

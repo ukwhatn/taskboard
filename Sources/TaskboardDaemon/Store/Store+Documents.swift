@@ -330,17 +330,38 @@ extension Store {
         return Self.ask(from: updated, machine: machine)
     }
 
-    /// 取り下げ。open でなければ何もしない（nil）。
-    public func cancelAsk(id: Int64) throws -> Ask? {
+    /// 取り下げ。open でなければ何もしない（nil）。利用者が理由を選んで閉じたら（`reason`）、閉じた知らせを未受領に残す（`FeedbackService` が届ける）
+    public func cancelAsk(id: Int64, reason: JudgmentCloseReason? = nil) throws -> Ask? {
         let ask = try database.write { db -> Ask? in
             guard let row = try AskRow.fetchOne(db, key: id) else { throw StoreError.askNotFound(id) }
             guard row.status == "open" else { return nil }
+            let now = Date()
             try db.execute(sql: "UPDATE ask SET status = 'cancelled' WHERE id = ?", arguments: [id])
-            if let item = row.workItemId { try Self.resumeWorkItem(db, id: item, at: Date()) }
+            if let item = row.workItemId { try Self.resumeWorkItem(db, id: item, at: now) }
+            let questions = Self.decodeJSON([AskQuestion].self, row.questions) ?? []
+            try Self.recordClosed(
+                db, reason: reason, task: row.taskNumber, target: .question, subjects: questions.map(\.question), docName: try Self.docName(db, doc: row.docId),
+                askID: id, requester: row.requesterSessionId, at: now)
             return try AskRow.fetchOne(db, key: id).map { Self.ask(from: $0, machine: machineID) }
         }
         if let ask { changed(.ask(ask.askID), .task(ask.taskNumber), .workItems(task: ask.taskNumber)) }
         return ask
+    }
+
+    /// 利用者が問いの説明を求めた（問いは開いたまま）。求めを未受領に残し（`FeedbackService` が問いを出した会話へ届ける）、タスクの番号を返す。
+    /// open でない問いと、束に無い問いは断る。同じ問いの求めが届く前なら書き足さない
+    public func explainAsk(id: Int64, questionID: String) throws -> Int {
+        try database.write { db -> Int in
+            guard let row = try AskRow.fetchOne(db, key: id) else { throw StoreError.askNotFound(id) }
+            guard row.status == "open" else { throw StoreError.askNotOpen(id) }
+            guard let question = (Self.decodeJSON([AskQuestion].self, row.questions) ?? []).first(where: { $0.id == questionID }) else {
+                throw StoreError.invalid(Copy.text("agent.store.explain.unknownQuestion", ["id": questionID]))
+            }
+            _ = try Self.recordExplain(
+                db, task: row.taskNumber, askID: id, questionID: questionID, question: question.question, docName: try Self.docName(db, doc: row.docId),
+                requester: row.requesterSessionId, at: Date())
+            return row.taskNumber
+        }
     }
 
     /// タスクの未回答の質問を取り下げ、取り下げたものを返す
@@ -600,11 +621,15 @@ extension Store {
         return result
     }
 
-    /// 利用者がレビュー依頼をレビューを送らずに閉じた（不要になった依頼）。会話には何も送らない。書きかけのレビューとコメントは残す
-    public func closeReviewRequest(task number: Int) throws {
+    /// 利用者がレビュー依頼をレビューを送らずに閉じた。書きかけのレビューとコメントは残す。理由を選んで閉じたら（`reason`）、閉じた知らせを未受領に残す
+    public func closeReviewRequest(task number: Int, reason: JudgmentCloseReason? = nil) throws {
         let removed = try database.write { db -> Bool in
+            guard let row = try ReviewRequestRow.fetchOne(db, key: number) else { return false }
             try db.execute(sql: "DELETE FROM reviewRequest WHERE taskNumber = ?", arguments: [number])
-            return db.changesCount > 0
+            try Self.recordClosed(
+                db, reason: reason, task: number, target: .reviewRequest, subjects: row.note.isEmpty ? [] : [row.note], docName: nil,
+                requester: row.requesterSessionId, at: Date())
+            return true
         }
         if removed { changed(.reviewRequest(task: number), .task(number)) }
     }
@@ -649,6 +674,7 @@ extension Store {
                             UNION SELECT taskNumber FROM ask WHERE status = 'answered' AND deliveredAt IS NULL
                             UNION SELECT taskNumber FROM workItem WHERE finishedAt IS NOT NULL AND finishDeliveredAt IS NULL
                             UNION \(Self.undeliveredDraftSQL)
+                            UNION \(Self.undeliveredJudgmentSQL)
                             """))
             }
         }
@@ -665,7 +691,8 @@ extension Store {
         let finished = try Int.fetchOne(
             db, sql: "SELECT COUNT(*) FROM workItem WHERE taskNumber = ? AND finishedAt IS NOT NULL AND finishDeliveredAt IS NULL", arguments: [number]) ?? 0
         let drafts = try Self.undeliveredDraftRows(db, task: number).count
-        return reviews + asks + finished + drafts
+        let judgments = try Self.undeliveredJudgmentRows(db, task: number).count
+        return reviews + asks + finished + drafts + judgments
     }
 
     /// 未受領の 1 件（レビュー・回答・済ませた手作業）
@@ -676,6 +703,8 @@ extension Store {
         case finished(Int64)
         /// 送る文面の承認の id（`panelAnswer`）
         case draft(Int64)
+        /// 判断待ちの知らせの id（`judgmentNotice`）
+        case judgment(Int64)
     }
 
     public struct UndeliveredFeedback: Sendable {
@@ -686,7 +715,8 @@ extension Store {
         var attempts: [FeedbackItem: Int] = [:]
 
         var items: [FeedbackItem] {
-            bundle.reviews.map { .review($0.review.id) } + bundle.answeredAsks.map { .ask($0.askID) } + bundle.finishedWork.map { .finished($0.itemID) } + bundle.drafts.map { .draft($0.answerID) }
+            bundle.reviews.map { .review($0.review.id) } + bundle.answeredAsks.map { .ask($0.askID) } + bundle.finishedWork.map { .finished($0.itemID) }
+                + bundle.drafts.map { .draft($0.answerID) } + bundle.judgments.map { .judgment($0.noticeID) }
         }
         var askIDs: [Int64] { bundle.answeredAsks.map(\.askID) }
 
@@ -703,7 +733,8 @@ extension Store {
                     reviews: bundle.reviews.filter { kept.contains(.review($0.review.id)) },
                     answeredAsks: bundle.answeredAsks.filter { kept.contains(.ask($0.askID)) },
                     finishedWork: bundle.finishedWork.filter { kept.contains(.finished($0.itemID)) },
-                    drafts: bundle.drafts.filter { kept.contains(.draft($0.answerID)) }),
+                    drafts: bundle.drafts.filter { kept.contains(.draft($0.answerID)) },
+                    judgments: bundle.judgments.filter { kept.contains(.judgment($0.noticeID)) }),
                 requesters: requesters.filter { kept.contains($0.key) }, attempts: attempts.filter { kept.contains($0.key) })
         }
     }
@@ -738,6 +769,7 @@ extension Store {
         try database.write { db in
             for (table, column, values) in [
                 ("review", "deliveryAttempts", ids.reviews), ("ask", "deliveryAttempts", ids.asks), ("workItem", "finishDeliveryAttempts", ids.finished), ("panelAnswer", "deliveryAttempts", ids.drafts),
+                ("judgmentNotice", "deliveryAttempts", ids.judgments),
             ]
             where !values.isEmpty {
                 try db.execute(sql: "UPDATE \(table) SET \(column) = \(column) + 1 WHERE id IN (\(values.map(String.init).joined(separator: ",")))")
@@ -757,14 +789,15 @@ extension Store {
         return taken
     }
 
-    private static func ids(_ items: [FeedbackItem]) -> (reviews: [Int64], asks: [Int64], finished: [Int64], drafts: [Int64]) {
-        var result: (reviews: [Int64], asks: [Int64], finished: [Int64], drafts: [Int64]) = ([], [], [], [])
+    private static func ids(_ items: [FeedbackItem]) -> (reviews: [Int64], asks: [Int64], finished: [Int64], drafts: [Int64], judgments: [Int64]) {
+        var result: (reviews: [Int64], asks: [Int64], finished: [Int64], drafts: [Int64], judgments: [Int64]) = ([], [], [], [], [])
         for item in items {
             switch item {
             case .review(let id): result.reviews.append(id)
             case .ask(let id): result.asks.append(id)
             case .finished(let id): result.finished.append(id)
             case .draft(let id): result.drafts.append(id)
+            case .judgment(let id): result.judgments.append(id)
             }
         }
         return result
@@ -775,6 +808,7 @@ extension Store {
         let ids = ids(items)
         for (table, column, values) in [
             ("review", "deliveredAt", ids.reviews), ("ask", "deliveredAt", ids.asks), ("workItem", "finishDeliveredAt", ids.finished), ("panelAnswer", "deliveredAt", ids.drafts),
+            ("judgmentNotice", "deliveredAt", ids.judgments),
         ]
         where !values.isEmpty {
             try db.execute(sql: "UPDATE \(table) SET \(column) = ? WHERE id IN (\(values.map(String.init).joined(separator: ",")))", arguments: [now])
@@ -827,9 +861,16 @@ extension Store {
             requesters[.draft(row.id!)] = row.requesterSessionId
             attempts[.draft(row.id!)] = row.deliveryAttempts
         }
+        var judgments: [JudgmentNotice] = []
+        for row in try undeliveredJudgmentRows(db, task: number) {
+            judgments.append(judgmentNotice(from: row))
+            requesters[.judgment(row.id!)] = row.requesterSessionId
+            attempts[.judgment(row.id!)] = row.deliveryAttempts
+        }
         return UndeliveredFeedback(
             bundle: FeedbackBundle(
-                reviews: entries, answeredAsks: askRows.map { ask(from: $0, machine: machine) }, finishedWork: finished, drafts: drafts),
+                reviews: entries, answeredAsks: askRows.map { ask(from: $0, machine: machine) }, finishedWork: finished, drafts: drafts,
+                judgments: judgments),
             requesters: requesters, attempts: attempts)
     }
 

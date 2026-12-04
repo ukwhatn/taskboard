@@ -185,7 +185,7 @@ daemon の HTTP と WebSocket の口の一覧。アプリ・MCP（`taskboard mcp
 | `POST /v1/docs/{id}/asks` | 両方 | 質問だけ付ける | [board.md](board.md) |
 | `POST /v1/docs/{id}/submit` | 両方 | 回答と承認の送信 | [board.md](board.md) |
 | `POST /v1/docs/{id}/runs` | 両方 | 文書のコードブロックを lead の会話のシェルで動かす | — |
-| `POST /v1/docs/{id}/drafts/{draft}/close` | 両方 | 文面を閉じる | [board.md](board.md) |
+| `POST /v1/docs/{id}/drafts/{draft}/close` | 両方 | 文面を閉じる（`?reason=` は質問の取り下げと同じ） | [board.md](board.md) |
 | `GET /v1/docs/{id}/revisions` | 両方 | 版の一覧 | [board.md](board.md) |
 | `GET /v1/docs/{id}/content?rev=` | 両方 | 版の本文 | [board.md](board.md) |
 | `GET /v1/docs/{id}/source` | daemon | 元のファイルのパス | [board.md](board.md) |
@@ -200,10 +200,11 @@ daemon の HTTP と WebSocket の口の一覧。アプリ・MCP（`taskboard mcp
 | `PATCH /v1/tasks/{n}/review` | 両方 | レビューの総括 | [board.md](board.md) |
 | `POST /v1/tasks/{n}/review/submit` | 両方 | レビューを送る | [board.md](board.md) |
 | `POST /v1/tasks/{n}/review-request` | 両方 | レビュー依頼 | [board.md](board.md) |
-| `DELETE /v1/tasks/{n}/review-request` | 両方 | レビュー依頼を閉じる | [board.md](board.md) |
+| `DELETE /v1/tasks/{n}/review-request` | 両方 | レビュー依頼を閉じる（`?reason=` は質問の取り下げと同じ） | [board.md](board.md) |
 | `GET /v1/tasks/{n}/asks` | 両方 | 質問の一覧 | [board.md](board.md) |
 | `POST /v1/asks/{id}/answer` | 両方 | 質問への回答 | [board.md](board.md) |
-| `POST /v1/asks/{id}/cancel` | 両方 | 質問の取り下げ | [board.md](board.md) |
+| `POST /v1/asks/{id}/cancel` | 両方 | 質問の取り下げ（`?reason=` で閉じた理由を会話に知らせる） | [board.md](board.md) |
+| `POST /v1/asks/{id}/explain` | 両方 | 問いを開いたまま会話に説明を求める | [board.md](board.md) |
 | `POST /v1/feedback/claim` | daemon | 未受領の束の claim | [board.md](board.md) |
 | `POST /v1/feedback/ack` | daemon | 未受領の束の ack | [board.md](board.md) |
 | `POST /v1/tasks/{n}/feedback/take` | daemon | 未受領の束を取る | [board.md](board.md) |
@@ -211,7 +212,7 @@ daemon の HTTP と WebSocket の口の一覧。アプリ・MCP（`taskboard mcp
 | `PUT /v1/tasks/{n}/panel` | 両方 | 部品の置き換え（`panel_set`） | [board.md](board.md) |
 | `POST /v1/tasks/{n}/panel/parts` | 両方 | 部品の追加・置き換え（`panel_update`） | [board.md](board.md) |
 | `POST /v1/tasks/{n}/panel/parts/{id}/approve` | 両方 | 送る文面の承認 | [board.md](board.md) |
-| `POST /v1/tasks/{n}/panel/parts/{id}/close` | 両方 | 送る文面を閉じる | [board.md](board.md) |
+| `POST /v1/tasks/{n}/panel/parts/{id}/close` | 両方 | 送る文面を閉じる（`?reason=` は質問の取り下げと同じ） | [board.md](board.md) |
 
 ### 受信箱・作業ディレクトリ・worktree・コマンド
 

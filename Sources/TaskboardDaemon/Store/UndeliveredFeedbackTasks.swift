@@ -2,7 +2,7 @@ import Foundation
 import GRDB
 
 /// 未受領の回答・レビューがあるタスクの番号の控え。state のイベントのたびに走る「届けるものがあるか」の判定（`FeedbackService`）を DB に行かせない。
-/// `ask`・`review`・`workItem`（済ませた手作業）への書き込みが commit されたら捨て、次に要るときに読み直す。読んでいる間に commit されたら、読んだ値は控えない
+/// `ask`・`review`・`workItem`（済ませた手作業）・`panelAnswer`・`judgmentNotice` への書き込みが commit されたら捨て、次に要るときに読み直す。読んでいる間に commit されたら、読んだ値は控えない
 final class UndeliveredFeedbackTasks: TransactionObserver, @unchecked Sendable {
     private let lock = NSLock()
     private var numbers: Set<Int>?
@@ -24,7 +24,7 @@ final class UndeliveredFeedbackTasks: TransactionObserver, @unchecked Sendable {
     }
 
     func observes(eventsOfKind eventKind: DatabaseEventKind) -> Bool {
-        ["ask", "review", "workItem", "panelAnswer"].contains(eventKind.tableName)
+        ["ask", "review", "workItem", "panelAnswer", "judgmentNotice"].contains(eventKind.tableName)
     }
 
     func databaseDidChange(with event: DatabaseEvent) {

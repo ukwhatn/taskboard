@@ -186,8 +186,9 @@ public actor FeedbackService {
                 switch await lead(task: number) {
                 // 止まった lead の会話は起こして入れる（頼んだ会話が host の会話のときと同じ）
                 case .conversation(let id): await deliverViaHost(subset, conversation: id, task: number)
-                // 止まった TUI は会話で戻し、空いたら入れる
-                case .stoppedTerminal(let agentSessionID): await conversations?.resumeStoppedLead(task: number, agentSessionID: agentSessionID, for: .feedback)
+                // 止まった TUI は会話で戻し、空いたら入れる（閉じた知らせだけなら戻さない）
+                case .stoppedTerminal(let agentSessionID):
+                    await conversations?.resumeStoppedLead(task: number, agentSessionID: agentSessionID, for: Self.deliveryKind(subset.bundle))
                 case nil: break
                 }
             }
@@ -222,15 +223,17 @@ public actor FeedbackService {
         guard !prompt.included.isEmpty else { return }
         let included = free.only(Set(prompt.included.reviews.map { .review($0.review.id) } + prompt.included.answeredAsks.map { .ask($0.askID) }
             + prompt.included.finishedWork.map { .finished($0.itemID) }
-            + prompt.included.drafts.map { .draft($0.answerID) }))
+            + prompt.included.drafts.map { .draft($0.answerID) }
+            + prompt.included.judgments.map { .judgment($0.noticeID) }))
         let claimID = UUID().uuidString.lowercased()
         claims[claimID] = Claim(taskNumber: number, items: included.items, createdAt: now(), delivering: true)
         deliveringConversations.insert(id)
         defer { deliveringConversations.remove(id) }
-        let outcome = await conversations.deliver(conversationID: id, text: prompt.text, uuid: Self.messageID(included), kind: .feedback)
+        let outcome = await conversations.deliver(conversationID: id, text: prompt.text, uuid: Self.messageID(included), kind: Self.deliveryKind(included.bundle))
         let metadata: Logger.Metadata = [
             "task": .stringConvertible(number), "conversation": .string(id), "reviews": .stringConvertible(included.bundle.reviews.count),
-            "asks": .stringConvertible(included.bundle.answeredAsks.count), "finished": .stringConvertible(included.bundle.finishedWork.count), "outcome": .string(outcome.map { "\($0)" } ?? "stopped"),
+            "asks": .stringConvertible(included.bundle.answeredAsks.count), "finished": .stringConvertible(included.bundle.finishedWork.count),
+            "judgments": .stringConvertible(included.bundle.judgments.count), "outcome": .string(outcome.map { "\($0)" } ?? "stopped"),
         ]
         switch outcome {
         case .delivered:
@@ -255,9 +258,16 @@ public actor FeedbackService {
             case .ask(let id): return "a\(id).\(attempt)"
             case .finished(let id): return "w\(id).\(attempt)"
             case .draft(let id): return "p\(id).\(attempt)"
+            case .judgment(let id): return "j\(id).\(attempt)"
             }
         }.joined(separator: ",")
         return StableUUID.make(seed)
+    }
+
+    /// 閉じた知らせだけの束は止まった会話を起こさない（`closedJudgment`）。ほかの分と一緒なら、そちらに合わせて起こす
+    static func deliveryKind(_ bundle: FeedbackBundle) -> DeliveryKind {
+        let onlyClosed = bundle.count == bundle.judgments.count && bundle.judgments.allSatisfy { $0.kind == .closed }
+        return onlyClosed ? .closedJudgment : .feedback
     }
 
     /// 最後の await の後、claim を置く前に呼ぶ（間にほかの配送が同じ分を取っていないか、記録と claim を読み直す）

@@ -6,6 +6,7 @@ public enum FeedbackText {
     public static let guidance =
         Copy.text("agent.notice.feedbackText.guidance")
         + Copy.text("agent.notice.feedbackText.guidance.2")
+        + Copy.text("agent.notice.feedbackText.guidance.3")
 
     static let clipNotice =
         Copy.text("agent.notice.feedbackText.clipNotice")
@@ -54,6 +55,17 @@ public enum FeedbackText {
             var edited: Bool
         }
         var approvedDrafts: [DraftDigest]
+        struct JudgmentDigest: Encodable {
+            /// closed（理由を選んで閉じた）か explain（問いの説明を求めた）
+            var kind: String
+            /// closed のとき handled（自分で対応した）か unneeded（不要になった）
+            var reason: String?
+            var target: String
+            var subjects: [String]
+            var document: String?
+            var askId: Int64?
+        }
+        var judgments: [JudgmentDigest]
     }
 
     static func digest(_ bundle: FeedbackBundle) -> Digest {
@@ -74,7 +86,10 @@ public enum FeedbackText {
                     })
             },
             finishedWork: bundle.finishedWork.map { .init(workItem: $0.itemID, title: $0.title, request: $0.request) },
-            approvedDrafts: bundle.drafts.map { .init(part: $0.partID, document: $0.docName, to: $0.to, body: $0.body, edited: $0.edited) })
+            approvedDrafts: bundle.drafts.map { .init(part: $0.partID, document: $0.docName, to: $0.to, body: $0.body, edited: $0.edited) },
+            judgments: bundle.judgments.map {
+                .init(kind: $0.kind.rawValue, reason: $0.reason?.rawValue, target: $0.target.rawValue, subjects: $0.subjects, document: $0.docName, askId: $0.askID)
+            })
     }
 
     /// `feedback_list` と `review_request --wait` が返す全文。
