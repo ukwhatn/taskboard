@@ -32,13 +32,19 @@ while read -r key; do
     total=$((total + 1))
     ui_post /cursor "{\"key\": \"$key\"}" >/dev/null
     sleep 0.5
-    if ! read -r _ x y w h ax ay aw ah < <("$probe" cards "$pid" | awk -v k="$key" '$1 == k' | head -1); then
-        failed+=("$key → 描かれていない"); continue
+    # 描かれた位置と見えている範囲はアプリの debug の口から取る（読み上げの木をプロセスの中で読むので、アクセシビリティの許可が要らない）
+    if ! read -r x y w h ax ay aw ah < <(ui_get /board/card-frames | python3 -c '
+import json, sys
+d = json.load(sys.stdin); a = d["area"]
+for c in d["cards"]:
+    if c["key"] == sys.argv[1]: print(c["x"], c["y"], c["w"], c["h"], a["x"], a["y"], a["w"], a["h"]); break
+' "$key"); then
+        failed+=("${key} → 描かれていない"); continue
     fi
     cx=$((x + w / 2)); cy=$((y + h / 2))
     # ボードの見えている範囲（サイドバーの右、題の帯の下）に中心が無ければ、送り切れていない
     if ! { [ "$cx" -gt "$ax" ] && [ "$cx" -lt $((ax + aw)) ] && [ "$cy" -gt "$ay" ] && [ "$cy" -lt $((ay + ah)) ]; }; then
-        failed+=("$key（$cx,$cy）→ 見える位置まで送れない"); continue
+        failed+=("${key}（$cx,${cy}）→ 見える位置まで送れない"); continue
     fi
     ui_post /click "{\"x\": $cx, \"y\": $cy}" >/dev/null
     sleep 0.5
@@ -46,7 +52,7 @@ while read -r key; do
     if [ "$got" = "$key" ]; then
         opened=$((opened + 1))
     else
-        failed+=("$key（$cx,$cy）→ ${got:-開かない}")
+        failed+=("${key}（$cx,${cy}）→ ${got:-開かない}")
     fi
     ui_post /task/close >/dev/null
     sleep 0.4

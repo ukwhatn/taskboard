@@ -35,14 +35,19 @@ import UserNotifications
 /// - `GET  /chat/question`（AskUserQuestion の今の問）/ `POST /chat/answer {"choices": [番号], "other"?}`（質問の欄の［次へ］・［回答を送信］）
 /// - `GET  /chat`（会話の末尾と貼った画像）/ `POST /chat/paste {"path"}`（画像のファイルを入力欄に貼る）/ `POST /chat/send {"text"}`（貼った画像も送る）
 /// - `GET  /prs` / `POST /prs/open {"url"}`（結んだタスクの PR の欄か、タスクなしの画面で開く）/ `POST /prs/refresh` / `GET /prs/detail?url=`（daemon から中身を取る）
+/// - `GET  /elements?kind=&id=&label=`（`View.debugFrame` の目印と AppKit のボタンの画面の位置。プロセスの中から読むので許可が要らない）/ `GET /windows`（窓の枠と画面の使える枠）
+/// - `GET  /board/card-frames`（全体のボードのカードの描かれた位置と、ボードの見えている範囲）/ `GET /chat/menu`（選んだ発言の右クリックのメニューの項目）
 @MainActor
 final class DebugServer {
     static let shared = DebugServer()
+    /// 口を開いたか。App の init で開くので、画面を組む前に決まる（`View.debugFrame` が見る）
+    private(set) static var isActive = false
     private var listener: NWListener?
     private weak var model: AppModel?
 
     func start(port: Int, model: AppModel) {
         self.model = model
+        Self.isActive = true
         do {
             let params = NWParameters.tcp
             params.requiredInterfaceType = .loopback
@@ -96,6 +101,9 @@ final class DebugServer {
         if let response = await respondChatPerf(to: request, model: model) { return response }
         if let response = await respondFields(to: request, model: model) { return response }
         if let response = await respondWindow(to: request, model: model) { return response }
+        #if os(macOS)
+        if let response = await respondElements(to: request, model: model) { return response }
+        #endif
         return .json(404, ["error": "unknown route"])
     }
 }

@@ -11,11 +11,16 @@ extension DebugServer {
         case ("GET", "/fields"):
             // 見えている窓の入力欄（Mac は NSTextField・NSTextView、iPhone と iPad は UITextField・UITextView）。名前（読み上げの名前かプレースホルダー）・種類・字数・窓の題・
             // 画面の位置（左上が原点。NSTextView は外の NSScrollView の位置。iPhone と iPad は窓の中の位置で、窓の題は測りの欄の窓だけ「測りの欄」）・フォーカスがあるか
-            let fields = Self.textInputs().map { input in
-                [
+            let fields = Self.textInputs().map { input -> [String: Any] in
+                var entry = [
                     "name": Self.fieldName(input.view), "kind": String(describing: type(of: input.view)), "chars": Self.fieldText(input.view).count,
                     "window": Self.windowTitle(input.window), "frame": Self.screenFrame(input.view), "focused": Self.isFocused(input),
                 ] as [String: Any]
+                #if os(macOS)
+                // 題が同じ窓（設定の「案件」と主ウィンドウ）を見分ける番号（/windows の number）
+                entry["windowNumber"] = input.window.windowNumber
+                #endif
+                return entry
             }
             return .json(200, ["fields": fields])
         case ("POST", "/field/fill"):

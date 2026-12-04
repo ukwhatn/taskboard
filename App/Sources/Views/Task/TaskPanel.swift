@@ -552,6 +552,7 @@ struct TaskPanelBar: View {
                 .buttonStyle(.borderless)
                 .hitTarget()
                 .help(inWindow ? "閉じる" : "閉じる（Esc）")
+                .debugFrame("panel-close")
         }
         .padding(.horizontal, inset)
         .padding(.vertical, Space.inline)

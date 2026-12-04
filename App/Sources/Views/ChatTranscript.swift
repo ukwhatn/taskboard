@@ -151,6 +151,7 @@ struct ChatTranscript: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
+                .debugFrame("chat-latest")
                 .padding(Space.block)
             }
         }

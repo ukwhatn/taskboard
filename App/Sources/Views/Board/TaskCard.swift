@@ -26,6 +26,7 @@ struct TaskCardButton: View, @MainActor Equatable {
         .buttonStyle(CardButtonStyle())
         // 実画面の確認（scripts/ui）がカードを見分ける。ホバーのメニューに付かないよう、重ねる前のボタンに付ける
         .accessibilityIdentifier("task:\(task.machine.rawValue)/\(task.number)")
+        .debugFrame("task:\(task.machine.rawValue)/\(task.number)")
         // 選択とカーソルは子のビューで読む（ここで読むと、選択が変わるたびに全カードが作り直される）
         .overlay { CardSelectionRing(task: task.id).allowsHitTesting(false) }
         #if os(macOS)

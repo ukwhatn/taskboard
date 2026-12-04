@@ -1,6 +1,7 @@
 #!/bin/bash
 # タスクのパネルを開き方 4 種（サイドビュー・全面・中央モーダル・別ウィンドウ）と幅 3 種で撮り、文書の画面も撮る（docs/ui-system.md「確かめ方」）。
-# 撮った画像を見て崩れを確かめる。あわせて、パネルの右上の「閉じる」がパネルの中に描かれているか（押し広げられて外に出ていないか）を読み上げの木で確かめる。
+# 撮った画像を見て崩れを確かめる。あわせて、パネルの右上の「閉じる」がパネルの中に描かれているか（押し広げられて外に出ていないか）を確かめる。
+# 窓の枠と「閉じる」の位置（目印 panel-close）はアプリの debug の口（/windows・/elements）がプロセスの中で読むので、アクセシビリティの許可は要らない。
 # アプリは前面に出さず、窓はほかの窓の後ろに置く。マウスとキーボードは動かさない（scripts/ui/lib.sh）。先に scripts/build-mac.sh でビルドしておく
 #
 #   scripts/ui/check-panel.sh [タスクの番号] [文書の id]   既定は fixtures stress の #200（長い題と長い待ち理由）と文書 1
@@ -13,6 +14,14 @@ widths=(1280 1728 2560)
 ui_launch
 machine=$(ui_get /board/cards | python3 -c 'import json,sys; print(json.load(sys.stdin)["columns"][0]["cards"][0].split("/")[0])')
 open_task() { ui_post /navigate "{\"url\": \"taskboard://task/$machine/$number\"}" >/dev/null; sleep 1; }
+# 題がそれで始まる窓（省くと主ウィンドウ）の「x y w h」（画面の座標、左上が原点）
+window_frame() { ui_get /windows | python3 -c '
+import json, sys
+title = sys.argv[1] if len(sys.argv) > 1 else None
+for w in json.load(sys.stdin)["windows"]:
+    if (w["title"].startswith(title) if title else w["main"] and not w["title"].startswith("#")):
+        f = w["frame"]; print(f["x"], f["y"], f["w"], f["h"]); break
+' "$@"; }
 
 failed=()
 for mode in side full modal; do
@@ -22,11 +31,16 @@ for mode in side full modal; do
         open_task
         ui_capture "$out/panel-$mode-$width.png"
         # 「閉じる」のボタン（パネルの右上と帯）が、どれも窓の中に描かれているか
-        read -r _ wx wy ww wh < <("$probe" window "$pid")
+        read -r wx wy ww wh < <(window_frame)
         # パネルの最小の高さが窓に伝わると、開いたタスクの長い文で窓が画面より高く伸びる（TaskPanel の根の minHeight）。
         # 窓が伸びずに中身がはみ出したときは、下の「閉じる」の検査で上下の端を見る
         [ "$wh" = 1000 ] || failed+=("$mode $width: 窓の高さが ${wh} に変わった")
-        if ! "$probe" elements "$pid" | awk -F'\t' -v r=$((wx + ww)) -v t="$wy" -v b=$((wy + wh)) '$2 == "AXButton" && $3 == "閉じる" { n++; if ($4 + $6 > r + 1 || $5 < t - 1 || $5 + $7 > b + 1) bad = 1 } END { exit (bad || n == 0) }'; then
+        if ! ui_get "/elements?kind=marker&id=panel-close" | python3 -c '
+import json, sys
+r, t, b = (int(v) for v in sys.argv[1:4])
+found = [e for e in json.load(sys.stdin)["elements"] if not e["window"].startswith("#")]
+sys.exit(not found or any(e["x"] + e["w"] > r + 1 or e["y"] < t - 1 or e["y"] + e["h"] > b + 1 for e in found))
+' $((wx + ww)) "$wy" $((wy + wh)); then
             failed+=("$mode $width: 閉じるが窓の外か、見つからない")
         fi
         echo "$out/panel-$mode-$width.png"
@@ -51,9 +65,11 @@ title=$(ui_get /menu | python3 -c 'import json,sys; print(next((w for w in json.
 if [ -z "$title" ]; then
     failed+=("別ウィンドウが開かない")
 else
-    # 開いた直後は既定の大きさ（TaskboardApp の defaultSize の高さ 760）のまま
-    read -r _ _ _ _ wh < <("$probe" window "$pid" "#$number")
-    [ "$wh" = 760 ] || failed+=("別ウィンドウ: 開いた直後の高さが ${wh}")
+    # 開いた直後は既定の大きさ（TaskboardApp の defaultSize の高さ 760）か、前に変えた大きさのまま（パネルの最小の高さで伸びない）。
+    # SwiftUI は窓の枠を UserDefaults.standard の「NSWindow Frame task-AppWindow-1」に残し、fixtures で起こしたアプリもユーザーのアプリと同じ所から読む（AppDefaults で分かれない）
+    expected=$(defaults read uk.whatn.taskboard "NSWindow Frame task-AppWindow-1" 2>/dev/null | awk '{ print $4 }')
+    read -r _ _ _ wh < <(window_frame "#$number")
+    [ "$wh" = "${expected:-760}" ] || failed+=("別ウィンドウ: 開いた直後の高さが ${wh}（期待 ${expected:-760}）")
     for width in 900 1280; do
         ui_post /window/frame "{\"width\": $width, \"height\": 900, \"title\": \"$title\"}" >/dev/null
         ui_post /window/order '{"back": true}' >/dev/null

@@ -157,6 +157,29 @@ extension DebugServer {
                 ["containerWidth": sizes.container.width, "containerHeight": sizes.container.height, "contentWidth": sizes.content.width, "contentHeight": sizes.content.height, "offsetX": sizes.offset.x, "offsetY": sizes.offset.y]
             }
             return .json(200, ["limit": BoardMetrics.cardLimit, "columns": columns, "scroll": sizes ?? [:]])
+        #if os(macOS)
+        case ("GET", "/board/card-frames"):
+            // 全体のボードのカード（目印の名前が task:<マシン>/<番号>。`View.debugFrame`）の描かれた位置と、ボードの見えている範囲（area）。どちらも /click と同じ画面の座標。
+            // 範囲は、カードの中心を一番多く含む NSScrollView の枠と、主ウィンドウの題の帯とツールバーを除いた枠の重なり
+            guard let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }), let content = window.contentView else {
+                return .json(404, ["error": "窓が無い"])
+            }
+            let top = Self.screenTop
+            let cards = Self.elements().filter { $0.window == window.title && $0.kind == "marker" && $0.identifier.hasPrefix("task:") }
+            func screen(_ rect: CGRect) -> CGRect {
+                let r = window.convertToScreen(rect)
+                return CGRect(x: r.minX, y: top - r.maxY, width: r.width, height: r.height)
+            }
+            let scrolls = Self.allScrollViews(in: content).map { screen($0.convert($0.bounds, to: nil)) }
+            let board = scrolls.max { a, b in
+                cards.count { a.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) } < cards.count { b.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+            }
+            let area = screen(window.contentLayoutRect).intersection(board ?? screen(content.bounds))
+            return .json(200, [
+                "cards": cards.map { ["key": String($0.identifier.dropFirst("task:".count)), "x": Int($0.frame.minX), "y": Int($0.frame.minY), "w": Int($0.frame.width), "h": Int($0.frame.height)] },
+                "area": ["x": Int(area.minX), "y": Int(area.minY), "w": Int(area.width), "h": Int(area.height)],
+            ])
+        #endif
         case ("POST", "/cursor/move"):
             // {"direction": "down"}。↑↓←→ と同じくキーのカーソルを動かす（キーを送らないので、アプリを前面に出さずに済む。計測の scripts/ui/perf.sh）
             let direction: BoardCursorGrid.Direction? = switch request.jsonBody?["direction"] as? String {

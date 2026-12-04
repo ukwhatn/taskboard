@@ -19,6 +19,14 @@ extension DebugServer {
             default: return .json(400, ["error": "action は find / zoomIn / zoomOut / zoomReset"])
             }
             return .json(200, ["ok": true, "chatFontSize": SessionTextSize.current(AppPreferences.chatFontSizeKey, default: SessionTextSize.chatDefault)])
+        #if os(macOS)
+        case ("GET", "/chat/menu"):
+            // 選んでいる会話の一覧の、右クリックで出すメニューの項目（ChatListView.menu(adding:) と同じ組み立て。メニューは開かず、項目も実行しない）
+            let lists = NSApp.windows.filter(\.isVisible).compactMap(\.contentView).flatMap { Self.all(ChatListView.self, in: $0) }
+            guard let list = lists.first(where: \.hasSelection) else { return .json(404, ["error": "選んでいる会話の一覧が無い", "lists": lists.count]) }
+            let items = list.menu(adding: nil)?.items.filter { !$0.isSeparatorItem } ?? []
+            return .json(200, ["items": items.map { ["title": $0.title, "enabled": $0.isEnabled] }])
+        #endif
         case ("GET", "/usage"):
             // マシンごとの表の行（バーと表が出すもの）
             let rows: [[String: Any]] = model.fleet.machines.sorted { $0.key < $1.key }.map { id, state in

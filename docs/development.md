@@ -72,6 +72,8 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
 - `POST /window/frame {"width":…,"height":…}`: 窓の大きさ
 - `GET /menu`・`POST /window/close {"title":"#7 ..."}`: メニューの項目とウィンドウの一覧、題でウィンドウを閉じる
   - `/menu?update=1` で、メニューを開いたときと同じ更新をかけ、チェックの `state` も読む
+- `GET /windows`: 見えている窓の題・枠・中身の枠（題の帯とツールバーを除く）・載っている画面の使える枠（どれも /click と同じ座標）
+- `GET /elements?kind=marker&id=panel-close`: 見えている窓の目印（`.debugFrame` を付けた部品。kind は marker）と AppKit のボタン（kind は button。SwiftUI が AppKit で描くボタンは名前が空）の名前・値（ボタンの state）・画面の枠。`id` は先頭一致。プロセスの中で読むので、アクセシビリティの許可の無いプロセスからも使える
 - `POST /menu/perform {"title":"Taskboardについて"}`: メニューの項目を題で探して実行する（標準のパネルの撮影用）
 - `POST /overlay {"name":"palette"}`: ⌘K / ⌘/ / 案件を作るシートを出す（palette / shortcuts / newBoard、none で閉じる）
 - `POST /only-machine {"enabled":true,"id":"local"}`: 1 台だけ表示（⌃⌘1 と同じ所。id を省くと今の残すマシン）
@@ -95,6 +97,7 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
   - List は /screenshot に写らない。アクセシビリティの許可の無いプロセスからも開閉を確かめられる
 - `POST /attention/next`: ［次の入力待ちへ移動］。開いた項目か、無いときの知らせを返す
 - `GET /board/cards`: 全体のボードのカードの並び。scroll に面と中身の大きさと位置（位置はサイドバーとツールバーの分だけ負から始まる）
+- `GET /board/card-frames`: 全体のボードのカードの描かれた位置と、ボードの見えている範囲（`area`。/click と同じ座標）
 - `POST /cursor {"key":"<machine>/<number>"}`: そのカードまで送るキーのカーソル（開かない）
 - `POST /cursor/move {"direction":"down"}`: ↑↓←→ と同じくカーソルを動かす
 - `POST /board/scroll {"dy":24,"steps":90,"interval":16}`: 全体のボードを 1 フレームずつ下へ送って戻す（合成したホイールは ScrollView に届かないので、位置を直接動かす）
@@ -167,6 +170,7 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
 - `POST /chat/paste {"path":"/tmp/a.png"}`: ⌘V・ドロップ・［ペースト］の代わりに、この Mac の画像のファイルを入力欄に貼る
 - `GET /chat/question`・`POST /chat/answer {"choices":[2]}`: AskUserQuestion の今の問（画面を読み直す）と、質問の欄の［次へ］・［回答を送信］（`"other"` で自由記述。確かめの画面は `{}`）
 - `GET /chat/selection`: 会話の一覧が選んでいる文（⌘C で写す文。クリップボードには書かない）
+- `GET /chat/menu`: 選んでいる会話の一覧の右クリックのメニューの項目（メニューは開かず、実行もしない）
 - `POST /session/mode {"mode":"chat"}`: セッションの表示（chat / terminal）。UserDefaults に残る
 - `POST /session/actions {"action":"find"}`: 表示のメニューの［検索…］（zoomIn / zoomOut / zoomReset は拡大・縮小・実際のサイズ）。開いているチャット・会話・端末が受け、受ける画面が無ければ 409
 
