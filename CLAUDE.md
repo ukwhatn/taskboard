@@ -10,6 +10,7 @@
 
 - ビルド: `swift build`（`.build/debug` は `.build/out/Products/Debug` への symlink）。daemon の入れ替えは `scripts/install-cli.sh`（実行ファイルを support ディレクトリの `bin/` に写して署名し、launchd と `~/.local/bin/taskboard` はその写しを指す。repo のビルドは `swift test` でも作り直されるので、動いている daemon の実行ファイルにしない）、Mac アプリは `scripts/build-mac.sh`（Debug 構成を -O でビルドして `~/Applications/Taskboard.app` にコピーし、Spotlight に登録する。symlink は Spotlight が拾わない。DerivedData は `.build/DerivedDataOpt`）
 - テストは書かない（2026-11-20 裁定。速く作って速く出すことを優先する）。代わりに、実装の前に変更が触るもの（呼び出し元・同じデータを読み書きする経路・画面）を検索で全部挙げて読み、変えた操作を実物（daemon の API・アプリの `/state`・`/screenshot`・3 台の `usage_get` など）で 1 回確認する
+- 画面のコードを変える前に `scripts/ui/check-changed.sh --plan` を回し、出た `docs/ui-system.md` の節を読む。`scripts/build-mac.sh` は書き方の検査（`scripts/lint-ui.sh`）と、変えた画面の確認の手順（`check-changed.sh`）が通ったときだけアプリを入れ替える。壊れた版は `scripts/rollback-mac.sh app|daemon` で戻す
 - 動作確認: `docs/development.md`「アプリの動作確認」。daemon は `taskboard serve`、アプリは `--debug-port` で起動して `/state` と `/screenshot` を見る。実ウィンドウのクリックと幅ごとの撮影は `scripts/ui/check-board.sh`・`scripts/ui/check-panel.sh`・`scripts/ui/capture.sh`（`docs/ui-system.md`「確かめ方」）
 - 画面の文の catalog: 文を足したり直したりしたら `scripts/sync-strings.sh`（`docs/ui-copy.md`「String Catalog」）。`Localizable.xcstrings` の差分も一緒にコミットする
 - `swift build` と xcodebuild は、それぞれ自分の Package.resolved しか書かないので、回した後に Package.resolved を `git checkout` で戻さなくてよい

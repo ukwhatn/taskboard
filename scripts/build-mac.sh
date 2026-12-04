@@ -11,6 +11,13 @@ xcodegen generate >/dev/null
 xcodebuild -project Taskboard.xcodeproj -scheme Taskboard -destination 'platform=macOS' -configuration Debug -derivedDataPath ../.build/DerivedDataOpt -quiet \
     SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule GCC_OPTIMIZATION_LEVEL=s build
 src=../.build/DerivedDataOpt/Build/Products/Debug/Taskboard.app
+# 入れ替える前に、変えた画面の確認の手順をビルドしたアプリで回し、通らなければ入れ替えない。
+# 急ぎで飛ばすときは SKIP_UI_CHECKS に理由を入れる（理由は出力に残る）
+if [ -n "${SKIP_UI_CHECKS:-}" ]; then
+  echo "確認の手順を飛ばした: $SKIP_UI_CHECKS" >&2
+else
+  ../scripts/ui/check-changed.sh
+fi
 dst="$HOME/Applications/Taskboard.app"
 # 入れ替える前の版は scripts/rollback-mac.sh で戻せるよう残す。.noindex は Spotlight に前の版を出さないため
 prev="$HOME/Library/Application Support/taskboard/app-prev.noindex/Taskboard.app"
@@ -24,4 +31,5 @@ fi
 ditto "$src" "$dst"
 "$lsregister" -f "$dst"
 mdimport "$dst"
+git rev-parse HEAD >"$HOME/Library/Application Support/taskboard/app-installed.commit"
 echo "$dst"

@@ -1,0 +1,16 @@
+{
+  "comment": "App/Sources の変更が、どの確認の手順を回し、docs/ui-system.md のどの節を読むかの対応。上から全部の行を見て、合った行を全部使う。どの行にも合わない App/Sources の変更は fallback を使う。paths は fnmatch（* は / もまたぐ）",
+  "always_sections": ["原則", "SwiftUI の同一性と更新", "使わない書き方", "確かめ方"],
+  "rules": [
+    {"paths": ["App/Sources/Design/*"], "checks": ["check-board", "check-panel", "check-sidebar", "check-composer", "check-fields", "check-doc-threads"], "sections": ["部品", "余白・角丸・幅"]},
+    {"paths": ["App/Sources/Design/Multiline*", "App/Sources/Design/InlineField.swift", "App/Sources/Design/StackedField.swift", "App/Sources/Design/LabeledTextEditor.swift"], "checks": ["check-fields", "check-composer"], "sections": ["入力", "入力欄"]},
+    {"paths": ["App/Sources/Views/Overview/OverviewSidebar*", "App/Sources/Views/Overview/Sidebar*"], "checks": ["check-sidebar"], "sections": ["AppKit・UIKit との境目", "選択の形"]},
+    {"paths": ["App/Sources/Views/Overview/*", "App/Sources/Views/Board/*"], "checks": ["check-board"], "sections": ["重さ", "幅と並べ方"]},
+    {"paths": ["App/Sources/Views/Task/*", "App/Sources/Views/TaskPanel*"], "checks": ["check-panel"], "sections": ["画面の枠と帯", "配置と大きさ"]},
+    {"paths": ["App/Sources/Views/Document*"], "checks": ["check-doc-threads", "check-panel"], "sections": ["入力欄"]},
+    {"paths": ["App/Sources/Views/ChatComposer.swift", "App/Sources/Views/ComposerInput.swift", "App/Sources/Views/MentionSuggestions.swift", "App/Sources/Views/Conversation/ConversationComposerArea.swift"], "checks": ["check-composer"], "sections": ["入力欄"]},
+    {"paths": ["App/Sources/Views/Chat*", "App/Sources/Views/ChatPlatform/*"], "checks": ["check-panel"], "sections": ["チャット", "Mac の会話の一覧と AppKit の描画"]},
+    {"paths": ["App/Sources/Views/Phone/*", "App/Sources/Views/Phone*"], "checks": ["check-phone-nav"], "platform": "ios", "sections": ["端末ごとの作法", "ナビゲーションとキー"]}
+  ],
+  "fallback": {"checks": ["check-board", "check-panel"], "sections": []}
+}

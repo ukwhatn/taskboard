@@ -26,17 +26,23 @@ ui_launch() {
     pid=$!
     trap 'kill $pid 2>/dev/null || true' EXIT
     for _ in $(seq 50); do ui_get /state >/dev/null 2>&1 && break; sleep 0.2; done
-    # 後ろで起動したアプリは、前面に出るまで最初の窓を作らない（2026-10-06 に実測。fixtures でも NSApp.windows が空のままだった）
-    local front
-    front=$(lsappinfo info -only bundleID "$(lsappinfo front)" | sed -E 's/.*"CFBundleIdentifier"="([^"]*)".*/\1/')
-    open -a "$app"
-    for _ in $(seq 50); do [ "$(ui_windows)" -gt 0 ] && break; sleep 0.2; done
-    [ -n "$front" ] && open -b "$front"
+    ui_raise_once
     # 本物のデータは接続して読み込むまで待つ
     if [ -n "$scenario" ]; then sleep 1.5; else sleep 6; fi
     # 確かめ方は列の形のホーム（カードの並び・/board/cards・/board/scroll）を前提にする。見張り盤を見るときは HOME_LAYOUT=conversations
     ui_post /home/layout "{\"layout\": \"${HOME_LAYOUT:-columns}\"}" >/dev/null
     ui_post /window/order '{"back": true}' >/dev/null
+}
+
+# 後ろで起動したアプリは、前面に出るまで最初の窓を作らない（2026-10-06 に実測。fixtures でも NSApp.windows が空のままだった）。
+# 1 度だけ前面に出して窓を作らせ、前面を元のアプリに返す。lsappinfo の出力は "CFBundleIdentifier"="…" と bundleID="…" の 2 つの形がある
+# （macOS 27.2 では後者。終了したアプリが前面として返ることもある）ので両方から取り、返せなくても止まらない
+ui_raise_once() {
+    local front
+    front=$(lsappinfo info -only bundleID "$(lsappinfo front)" 2>/dev/null | sed -nE 's/.*("CFBundleIdentifier"=|bundleID=)"([^"]+)".*/\2/p' | head -1)
+    open -a "$app"
+    for _ in $(seq 50); do [ "$(ui_windows)" -gt 0 ] && break; sleep 0.2; done
+    if [ -n "$front" ]; then open -b "$front" 2>/dev/null || true; fi
 }
 
 # 見えている主ウィンドウの数

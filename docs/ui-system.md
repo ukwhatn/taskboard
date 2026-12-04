@@ -405,6 +405,11 @@ Apple が示している作法。下の「使わない書き方」の多くは�
 
 ## 確かめ方
 
+- 画面のコードを変える前に `scripts/ui/check-changed.sh --plan` を回し、出た節をこの文書で読む。変更の範囲と、読む節・回す確認の手順の対応は `scripts/ui/checks.json` に置く
+- `scripts/build-mac.sh` は、ビルドの前に `scripts/lint-ui.sh` で「使わない書き方」の一部（状態で同一性を変える `.id`）を調べ、ビルドの後に `scripts/ui/check-changed.sh` で、最後にインストールした版からの変更に対応する確認の手順を回す。どちらかが通らなければアプリを入れ替えない
+  - 回した手順が撮った画像の一覧は `.build/ui/changed-shots.txt` に出る。一覧の画像を開いて見てから完了にする
+  - 入れ替えた版に不具合があれば `scripts/rollback-mac.sh app` で前の版に戻す（[development.md](development.md)「ビルド」）
+- 新しい画面や操作を作ったら、その確認の手順を `scripts/ui/` に追加し、`checks.json` に範囲を載せる
 - 実ウィンドウは `scripts/ui/` のスクリプトで撮り、クリックとスクロールを送って確かめる。どれもアプリを fixtures（既定は `stress`）で別に起動するので、本物の daemon とセッションには触れない。先に `scripts/build-mac.sh` でビルドしておく
   - `scripts/ui/check-board.sh [幅] [高さ]`: 全体のボードの見えているカードを 1 枚ずつ本当にクリックし、押したカードのタスクが開くかを `/state` で確かめる。開かないカードと、別のタスクが開いたカードを出して失敗する
   - `scripts/ui/check-panel.sh [番号] [文書の id]`: タスクのパネルを開き方 4 種（並べて表示・大きく表示・中央に表示・別ウインドウ）と幅 3 種で撮り、文書の画面も撮る。タスクを開いて窓の高さが変わったときと、「閉じる」が窓の外に出ていれば失敗する。崩れは画像を見て確かめる

@@ -1,13 +1,14 @@
 #!/bin/bash
 # Mac の会話の入力欄（MultilineTextField）が、↩ の送信・⇧↩ と ⌥↩ の改行・変換中の ↩・/ の候補のキー・Tab・下書きの持ち越し・高さを今までどおりに扱うかを確かめる。
 # fixtures の conversations の会話をタスクのモーダルで開き、debug の口（/conversation/composer・/conversation/fill）でキーと文を入力欄の窓に直に渡す。
-# マウス・キーボード・クリップボードと本物の入力メソッドは使わない。アプリは実行ファイルを裏で直に起こし、前面に出さない。
+# マウス・キーボード・クリップボードと本物の入力メソッドは使わない。アプリは実行ファイルを裏で直に起こし、窓を作らせるために 1 度だけ前面に出して元のアプリに返す（scripts/ui/lib.sh の ui_raise_once）。
 #
 #   scripts/ui/check-composer.sh   APP（既定 .build/DerivedDataOpt の -O のビルド）、PORT（既定 5797）。撮った画面は .build/ui/composer-*.png
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 app=${APP:-$root/.build/DerivedDataOpt/Build/Products/Debug/Taskboard.app}
 port=${PORT:-5797}
+PORT=$port source "$root/scripts/ui/lib.sh"
 base="http://127.0.0.1:$port"
 out="$root/.build/ui"
 mkdir -p "$out"
@@ -33,6 +34,7 @@ frame() { get /fields | field '" ".join(str(f["frame"]["y"] + f["frame"]["height
 pid=$!
 trap 'kill $pid 2>/dev/null || true' EXIT
 for _ in $(seq 50); do get /state >/dev/null 2>&1 && break; sleep 0.2; done
+ui_raise_once
 post /window/order '{"back": true}' >/dev/null
 post /window/frame '{"width": 1600, "height": 1000}' >/dev/null
 post /window/order '{"back": true}' >/dev/null
