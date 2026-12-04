@@ -128,7 +128,7 @@ extension AppModel {
                     "taskCount": state.tasks.count,
                     "workItemCount": state.workItems.count,
                     "documents": state.documents.values.sorted { $0.docID < $1.docID }.map {
-                        ["id": $0.docID, "task": $0.taskNumber, "name": $0.name, "format": $0.format.rawValue, "rev": $0.latestRev, "openComments": $0.openComments, "draftComments": $0.draftComments]
+                        ["id": $0.docID, "task": $0.taskNumber, "name": $0.name, "format": $0.format.rawValue, "rev": $0.latestRev, "openComments": $0.openComments, "draftComments": $0.draftComments, "replyCount": $0.replyCount]
                     },
                     "asks": state.asks.values.sorted { $0.askID < $1.askID }.map {
                         ["id": $0.askID, "task": $0.taskNumber, "doc": $0.docID, "status": $0.status.rawValue, "questions": $0.questions.count]

@@ -157,6 +157,7 @@ API の一覧は [api.md](api.md)、MCP の tool は [mcp.md](mcp.md)、表と m
 - 人のコメントと返信は、レビューを送るまで下書きで、送るとセッションに届く
 - コメントは `GET|POST /v1/docs/{id}/comments`、`PATCH|DELETE /v1/comments/{id}`、`POST /v1/comments/{id}/reply|resolve|reopen`
 - レビューは `GET|PATCH /v1/tasks/{n}/review` と `POST /v1/tasks/{n}/review/submit`、レビュー依頼は `POST /v1/tasks/{n}/review-request`
+- コメントと返信を変えると `doc.updated` が出る。`Document` の `openComments`・`draftComments`・`replyCount`（返信の数）のどれかが変わると、開いている文書の画面がコメントを読み直す
 
 ### 届け先
 

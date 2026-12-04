@@ -46,6 +46,8 @@ public struct Document: Codable, Hashable, Identifiable, Sendable {
     public var openComments: Int
     /// 下書きのコメント数（まだセッションに届いていない）
     public var draftComments: Int
+    /// コメントに付いた返信の数（下書きを含む）。返信は上の 2 つの数を変えないので、開いている画面はこの数でも読み直す
+    public var replyCount: Int
     /// 本文に置いた送る文面（`doc_publish` の `drafts`）。承認を待つものと承認済みのもの
     public var drafts: [DocDraft]
     /// 利用者が一覧で畳んだ文書。新しい版を載せても外さない（毎日書き直す報告が一覧に戻らないように）
@@ -55,7 +57,7 @@ public struct Document: Codable, Hashable, Identifiable, Sendable {
 
     public init(
         machine: MachineID, docID: Int64, taskNumber: Int, name: String, format: DocFormat, title: String? = nil, latestRev: Int,
-        hasSourceFile: Bool = false, openComments: Int = 0, draftComments: Int = 0, drafts: [DocDraft] = [], hidden: Bool = false, createdAt: Date, updatedAt: Date
+        hasSourceFile: Bool = false, openComments: Int = 0, draftComments: Int = 0, replyCount: Int = 0, drafts: [DocDraft] = [], hidden: Bool = false, createdAt: Date, updatedAt: Date
     ) {
         self.machine = machine
         self.docID = docID
@@ -67,6 +69,7 @@ public struct Document: Codable, Hashable, Identifiable, Sendable {
         self.hasSourceFile = hasSourceFile
         self.openComments = openComments
         self.draftComments = draftComments
+        self.replyCount = replyCount
         self.drafts = drafts
         self.hidden = hidden
         self.createdAt = createdAt
@@ -74,7 +77,7 @@ public struct Document: Codable, Hashable, Identifiable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case machine, docID, taskNumber, name, format, title, latestRev, hasSourceFile, openComments, draftComments, drafts, hidden, createdAt, updatedAt
+        case machine, docID, taskNumber, name, format, title, latestRev, hasSourceFile, openComments, draftComments, replyCount, drafts, hidden, createdAt, updatedAt
     }
 
     public init(from decoder: any Decoder) throws {
@@ -89,13 +92,14 @@ public struct Document: Codable, Hashable, Identifiable, Sendable {
         hasSourceFile = try c.decode(Bool.self, forKey: .hasSourceFile)
         openComments = try c.decode(Int.self, forKey: .openComments)
         draftComments = try c.decode(Int.self, forKey: .draftComments)
+        replyCount = try c.decodeIfPresent(Int.self, forKey: .replyCount) ?? 0
         drafts = try c.decodeIfPresent([DocDraft].self, forKey: .drafts) ?? []
         hidden = try c.decodeIfPresent(Bool.self, forKey: .hidden) ?? false
         createdAt = try c.decode(Date.self, forKey: .createdAt)
         updatedAt = try c.decode(Date.self, forKey: .updatedAt)
     }
 
-    /// `drafts` は 1 件以上、`hidden` は true のときだけ書く（使わない文書の state の形を変えない）
+    /// `replyCount` と `drafts` は 1 件以上、`hidden` は true のときだけ書く（使わない文書の state の形を変えない）
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(machine, forKey: .machine)
@@ -108,6 +112,7 @@ public struct Document: Codable, Hashable, Identifiable, Sendable {
         try c.encode(hasSourceFile, forKey: .hasSourceFile)
         try c.encode(openComments, forKey: .openComments)
         try c.encode(draftComments, forKey: .draftComments)
+        if replyCount > 0 { try c.encode(replyCount, forKey: .replyCount) }
         if !drafts.isEmpty { try c.encode(drafts, forKey: .drafts) }
         if hidden { try c.encode(hidden, forKey: .hidden) }
         try c.encode(createdAt, forKey: .createdAt)

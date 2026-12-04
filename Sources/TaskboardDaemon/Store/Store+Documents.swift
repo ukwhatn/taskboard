@@ -849,9 +849,11 @@ extension Store {
             let latest = try Int.fetchOne(db, sql: "SELECT MAX(rev) FROM docRevision WHERE docId = ?", arguments: [id]) ?? 0
             let open = try CommentRow.filter(Column("docId") == id && Column("state") == "open").fetchCount(db)
             let drafts = try CommentRow.filter(Column("docId") == id && Column("state") == "draft").fetchCount(db)
+            let replies = try Int.fetchOne(
+                db, sql: "SELECT COUNT(*) FROM commentReply WHERE commentId IN (SELECT id FROM docComment WHERE docId = ?)", arguments: [id]) ?? 0
             return Document(
                 machine: machine, docID: id, taskNumber: row.taskNumber, name: row.name, format: DocFormat(rawValue: row.format) ?? .markdown,
-                title: row.title, latestRev: latest, hasSourceFile: row.sourcePath != nil, openComments: open, draftComments: drafts,
+                title: row.title, latestRev: latest, hasSourceFile: row.sourcePath != nil, openComments: open, draftComments: drafts, replyCount: replies,
                 drafts: try fetchDocDrafts(db, doc: id), hidden: row.hiddenAt != nil, createdAt: row.createdAt, updatedAt: row.updatedAt)
         }
     }

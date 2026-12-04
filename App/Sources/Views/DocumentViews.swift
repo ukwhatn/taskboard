@@ -326,7 +326,7 @@ struct DocumentScreen: View {
         .modifier(FormsHandling(screen: self, doc: doc))
         .task(id: "\(key)/\(doc.latestRev)/\(selectedRev ?? -1)/\(web != nil)/\(showsDiff)") { await loadContent() }
         .onChange(of: key) { _, _ in showsDiff = false }
-        .task(id: "\(key)/\(doc.openComments)/\(doc.draftComments)/\(askSignature)") { await loadSide(task: task) }
+        .task(id: "\(key)/\(doc.openComments)/\(doc.draftComments)/\(doc.replyCount)/\(askSignature)") { await loadSide(task: task) }
         .onChange(of: comments) { _, _ in pushHighlights() }
         .onChange(of: bodyTextSize) { _, size in web?.setTextSize(size) }
         .confirmationDialog("文書の削除", isPresented: $confirmDelete, titleVisibility: .visible) {

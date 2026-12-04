@@ -64,6 +64,12 @@ check "帯のレビューの区画" "$(js "document.querySelector('#tb-bar-revie
 check "引用の検索はスレッドの文を数えない" "$(js "String(Object.keys(__tb.ranges).length)")" 2
 shot top
 
+# 会話が返信すると、開いたままの画面のスレッドに出る（返信は未解決と下書きの数を変えないので、画面は返信の数で読み直す）
+api "/v1/comments/$a/reply" -XPOST -d '{"author": "agent", "body": "告知は 1 月 8 日に出します。", "resolve": false}' >/dev/null
+check "会話の返信が開いたまま出る" "$(wait_for "String([...document.querySelectorAll('[data-tb-thread=\"$a\"] .tb-thread-body')].some(e => e.textContent === '告知は 1 月 8 日に出します。'))" true)" true
+check "返信の後のスレッドの文" "$(js "String(document.querySelectorAll('[data-tb-thread=\"$a\"] .tb-thread-body').length)")" 3
+shot agent-reply
+
 # 選んだ所の下に入力欄を開き、下書きに追加する
 ui_post /doc/select '{"text": "毎月ランクが動く"}' >/dev/null
 sleep 0.5
@@ -90,7 +96,7 @@ sleep 1
 check "Esc は書きかけの入力欄を閉じない" "$(js "String(!!document.querySelector('[data-tb-composer]'))")" true
 shot composer
 # 打っている間に別のコメントが届いても欄を作り直さず（フォーカスと文が残る）、欄を離れてから届いた分を出す
-# 画面がコメントを読み直すのは未解決と下書きの数が変わったときなので、下書きのコメントを足して確かめ、後で消す
+# 下書きのコメントを足して確かめ、後で消す
 js "document.querySelector('[data-tb-composer-text]').focus(); 'ok'" >/dev/null
 extra=$(comment "" "入力中に届いたコメントです。")
 sleep 4
