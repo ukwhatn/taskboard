@@ -61,7 +61,9 @@ API の一覧は [api.md](api.md)、MCP の tool は [mcp.md](mcp.md)、表と m
 - 次のときに外す
   - 書いた host の会話が終了したとき（`ConversationService.onClose`）
   - タスクを完了・見送りの列に移したとき
-- lead が文を書き換えずにツールを使ったターンの終わりに、Stop hook が、文がまだ正しいかを 1 回確認させる（`HookService.statusReminder`）
+- lead が文を書き換えずにツールを使ったターンの終わりに、Stop hook が確認を積み、次の発言の UserPromptSubmit の `additionalContext` で、文がまだ正しいかを確認させる（`HookService.noteStatusCheck`・`promptContext`）
+  - 同じ文（`statusSetAt`）については会話ごとに 1 回だけ。Stop の block で返すと、モデルは「変えていません」の返答を書かずにターンを終えられないため
+  - 端末の Claude Code には、印のファイル（`FeedbackMarkers`）を置いて `hook prompt` を呼ばせる
 
 ### 作業項目のまとまりと番号
 

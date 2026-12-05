@@ -1258,6 +1258,13 @@ public actor ConversationService {
                     return nil
                 }
             })
+        context.promptContext = { call in
+            guard let hooks, let sessionID = call.sessionID else { return nil }
+            do { return try await hooks.promptContext(agentSessionID: sessionID) } catch {
+                logger.warning("conversation prompt hook failed", metadata: ["session": .string(sessionID), "error": "\(error)"])
+                return nil
+            }
+        }
         let supportDirectory = environment.supportDirectory
         context.modelsListed = { Self.recordModels($0, version: $1, supportDirectory: supportDirectory, logger: logger) }
         context.models = { ClaudeModelRecord.models(supportDirectory: supportDirectory) }

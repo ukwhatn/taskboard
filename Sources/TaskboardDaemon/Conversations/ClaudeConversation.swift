@@ -80,6 +80,8 @@ actor ClaudeConversation {
 
         /// Stop の hook（PR の確かめと待ちの見直し、`HookService.stop`）。返した文があれば、モデルにそのターンを続けさせる
         var stopHook: @Sendable (_ conversationID: String, _ call: ClaudeHookCall) async -> String? = { _, _ in nil }
+        /// UserPromptSubmit で発言と一緒に入れる文（`HookService.promptContext`）
+        var promptContext: @Sendable (_ call: ClaudeHookCall) async -> String? = { _ in nil }
         /// initialize の答えでモデルの一覧を受けた（`ClaudeModelRecord` に書く）
         var modelsListed: @Sendable (_ models: [ClaudeMachineInfo.Model], _ version: String?) -> Void = { _, _ in }
         /// モデルを切り替えるときに引く一覧
@@ -2228,10 +2230,14 @@ actor ClaudeConversation {
             guard call.agentID == nil, let reminder = await context.stopHook(id, call) else { return [:] }
             return ["decision": "block", "reason": reminder]
         case "UserPromptSubmit":
-            guard guidePending else { return [:] }
-            guidePending = false
-            guard let task = currentTask, let text = await context.guide(task) else { return [:] }
-            return ["hookSpecificOutput": ["hookEventName": "UserPromptSubmit", "additionalContext": text]]
+            var texts: [String] = []
+            if guidePending {
+                guidePending = false
+                if let task = currentTask, let text = await context.guide(task) { texts.append(text) }
+            }
+            if call.agentID == nil, let text = await context.promptContext(call) { texts.append(text) }
+            guard !texts.isEmpty else { return [:] }
+            return ["hookSpecificOutput": ["hookEventName": "UserPromptSubmit", "additionalContext": texts.joined(separator: "\n\n")]]
         default:
             return [:]
         }

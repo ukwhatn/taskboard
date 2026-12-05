@@ -658,6 +658,7 @@ hook の入力の `transcript_path` の末尾から、終わったターンを�
   - タスクの題が変わって会話の題が古ければ、`sessionTitle` で付け直す
   - 会話の題を途中で変えられる hook は UserPromptSubmit だけ
 - `hooks/prompt` は、未受領の回答・レビューが無ければ印を削除する
+- `hooks/prompt` は、Stop hook が積んだ状態の文の確認（[board.md](board.md)「タスクの状態の文」）も `context` で返し、`hook prompt` は回答・レビューの文と並べて `additionalContext` に入れる
 
 ツールのたびに taskboard を起こさないよう、command はシェルで印のファイルの有無を見て、あるときだけ呼ぶ。
 

@@ -141,9 +141,13 @@ struct Hook: AsyncParsableCommand {
         func run() async throws {
             guard let payload = Payload.read(), let sessionID = payload.sessionID, payload.agentID == nil, let client = Hook.client(common, requestTimeout: 5)
             else { return }
-            let title = (try? await client.hookPrompt(HookPromptRequest(agentSessionID: sessionID, sessionTitle: payload.sessionTitle)))?.sessionTitle
+            let response = try? await client.hookPrompt(HookPromptRequest(agentSessionID: sessionID, sessionTitle: payload.sessionTitle))
             let pending = await Hook.claimPending(sessionID: sessionID, client: client)
-            guard let output = Hook.pendingOutput(event: "UserPromptSubmit", text: pending?.text, sessionTitle: title) else { return }
+            let texts = [pending?.text, response?.context].compactMap { $0 }
+            guard
+                let output = Hook.pendingOutput(
+                    event: "UserPromptSubmit", text: texts.isEmpty ? nil : texts.joined(separator: "\n\n"), sessionTitle: response?.sessionTitle)
+            else { return }
             print(output)
             fflush(stdout)
             await pending?.ack()

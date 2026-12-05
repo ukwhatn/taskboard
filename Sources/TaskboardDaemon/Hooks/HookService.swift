@@ -11,6 +11,8 @@ public struct HookService: Sendable {
     let home: String
     /// 見直しを頼んだ待ち。同じ待ちについて、ターンのたびにモデルを起こさないため
     let remindedWaits = RemindedWaits()
+    /// Stop で見つけた、次の発言の文脈で届ける状態の文の確かめ
+    let statusChecks = StatusChecks()
     /// 回答・レビューの印と、タスクの lead
     let feedback: FeedbackService?
     private let logger = Logger(label: "uk.whatn.taskboardd.hooks")
@@ -103,7 +105,17 @@ public struct HookService: Sendable {
         if let markers = feedback?.markers, try store.peekUndeliveredFeedback(task: task.number).bundle.isEmpty {
             markers.clear(sessions: [request.agentSessionID])
         }
-        return HookPromptResponse(sessionTitle: SessionGuidance.retitle(current: request.sessionTitle, task: task))
+        return HookPromptResponse(
+            sessionTitle: SessionGuidance.retitle(current: request.sessionTitle, task: task),
+            context: try await promptContext(agentSessionID: request.agentSessionID))
+    }
+
+    /// UserPromptSubmit で発言と一緒に入れる文（今は状態の文の確かめだけ）。Stop の後に状態の文を書き直していれば出さない
+    public func promptContext(agentSessionID: String) async throws -> String? {
+        guard let pending = await statusChecks.take(agentSessionID), let task = try store.task(number: pending.task),
+            let note = task.statusNote, note.setAt == pending.setAt
+        else { return nil }
+        return Copy.text("agent.hook.hookService.status", ["task": "\(task.number)", "text": note.text])
     }
 
     /// 結ばれたタスクの待ちの見直し。DB だけで決まる
@@ -112,20 +124,24 @@ public struct HookService: Sendable {
         // 概況の部品の古さはこのターン数で数える
         try store.notePanelTurn(task: task.number)
         let reminders = [
-            try await waitReminder(task: task.number, request), await askReminder(task: task.number, request), await statusReminder(task: task, request),
+            try await waitReminder(task: task.number, request), await askReminder(task: task.number, request),
         ].compactMap { $0 }
+        await noteStatusCheck(task: task, request)
         return reminders.isEmpty ? nil : reminders.joined(separator: "\n")
     }
 
     /// lead の会話が、文書も質問も出さずに人への問いの文でターンを終えたら、文書に移すよう 1 回だけ頼む。
     /// 文の問いは会話が進むと流れ、受信箱の依頼にもならない（`docs/ux-principles.md`「依頼の決まり」）。委譲先の問いは lead が読むので頼まない
-    /// 状態の文（`task_status`）を書いてから、このターンで書き直さずに作業した lead に、まだ正しいかを 1 回確かめさせる
-    func statusReminder(task: BoardTask, _ request: HookStopRequest) async -> String? {
+    /// 状態の文（`task_status`）を書いてから、書き直さずに作業した lead に、まだ正しいかを 1 つの文につき 1 回だけ確かめさせる。
+    /// Stop の block で返すとモデルは返答を 1 つ書かずに終われない（「変えていません」の返答が毎ターン残った）ので、次の発言の文脈で届ける
+    func noteStatusCheck(task: BoardTask, _ request: HookStopRequest) async {
         guard let note = task.statusNote, let started = request.turnStartedAt, request.turnUsedTools == true, note.setAt < started,
             await isLead(task: task.number, request),
-            await remindedWaits.claim(key: "status:\(request.agentSessionID)@\(started.timeIntervalSince1970)")
-        else { return nil }
-        return Copy.text("agent.hook.hookService.status", ["task": "\(task.number)", "text": note.text])
+            await remindedWaits.claim(key: "status:\(request.agentSessionID)@\(note.setAt.timeIntervalSince1970)")
+        else { return }
+        await statusChecks.put(request.agentSessionID, task: task.number, setAt: note.setAt)
+        // 端末の Claude Code の UserPromptSubmit の command は、印があるときだけ taskboard を呼ぶ。印は `prompt` が消す
+        feedback?.markers?.mark(sessions: [request.agentSessionID])
     }
 
     func askReminder(task number: Int, _ request: HookStopRequest) async -> String? {
@@ -255,4 +271,18 @@ actor RemindedWaits {
     func claim(_ items: [WorkItem]) -> [WorkItem] {
         items.filter { seen.insert("\($0.itemID)@\($0.updatedAt.timeIntervalSince1970)").inserted }
     }
+}
+
+/// 次の UserPromptSubmit で届ける状態の文の確かめ（会話 ID ごとに 1 件）。daemon を起こし直すと忘れる
+actor StatusChecks {
+    struct Pending: Sendable {
+        var task: Int
+        var setAt: Date
+    }
+
+    private var pending: [String: Pending] = [:]
+
+    func put(_ agentSessionID: String, task: Int, setAt: Date) { pending[agentSessionID] = Pending(task: task, setAt: setAt) }
+
+    func take(_ agentSessionID: String) -> Pending? { pending.removeValue(forKey: agentSessionID) }
 }

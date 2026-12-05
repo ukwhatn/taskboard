@@ -481,8 +481,11 @@ public struct HookPromptRequest: Codable, Hashable, Sendable {
 public struct HookPromptResponse: Codable, Hashable, Sendable {
     /// 付け直す会話の題。そのままでよければ nil
     public var sessionTitle: String?
+    /// 発言と一緒にモデルへ入れる文（`additionalContext`）。無ければ nil
+    public var context: String?
 
-    public init(sessionTitle: String?) {
+    public init(sessionTitle: String?, context: String? = nil) {
         self.sessionTitle = sessionTitle
+        self.context = context
     }
 }
