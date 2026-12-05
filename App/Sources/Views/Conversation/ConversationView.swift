@@ -107,7 +107,7 @@ struct ConversationView: View {
                     activity: ConversationActivity(conversation),
                     stopGenerating: interrupting || !model.canWrite(key.machine) ? nil : { interrupt() },
                     backgroundTasks: ChatBackgroundTasks(conversation: conversation), jump: jump,
-                    taskTitles: model.fleet.machineState(for: key.machine).map { ChatTaskTitles(machine: key.machine, tasks: $0.tasks.values) })
+                    linkMachine: key.machine)
                 .equatable()
                 #if os(iOS)
                 .phoneTaskDrawerEdge(enabled: AppModel.isPhone && phoneTask != nil && !model.phoneTaskDrawerOpen, pull: $drawerPull)

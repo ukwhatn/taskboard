@@ -1,6 +1,6 @@
 #!/bin/bash
 # Mac の会話の画面を確かめる: 会話の一覧（ChatList）が発言を置くか、開いたときと流し込んだ後に下端にいるか、上へ送ると［最新のメッセージへ］が出て押すと下端へ戻るか、
-# 文の #番号にタスクの題を添えたリンクを描き、押すとタスクが開き、写すと元の文になるか、
+# 会話が書いたタスクのリンクを押すと会話のマシンのタスクが開き、リンクでない #番号は文字のまま残るか、
 # 文をなぞって選ぶと選んだ文が取れ、右クリックのメニューの頭が［コピー］になるか、入力欄が窓の中に出てフォーカスを持つか。
 # fixtures の conversations の c-tools を全面で開き、/bench/conversation で発言を足して一覧を窓より長くする。
 # なぞりは /drag、押すのは /click（どちらもアプリの中でイベントを作る）。メニューは開かず項目だけを /chat/menu で読み、クリップボードには書かない。各段を $out/conversation-*.png に撮る。
@@ -36,21 +36,19 @@ check "入力欄が窓の中" "$(ui_get /fields | field "any(f['name'] == 'メ�
 check "入力欄にフォーカスがある" "$(ui_get /conversation/composer | field 'd["firstResponder"]')" True
 shot open
 
-# 会話の文の #番号は、会話のマシンにタスクがあれば題を添えたリンクになる（無い番号、行内のコードの中、直前の語が PR・issue の番号は文字のまま、題が書いてあれば重ねない）。
-# 押すとそのタスクが開き、なぞって写すと題を添えない元の文になる
-mention="差分の画面は #131 の続きで、#110 taskboard フェーズ 1: daemon と一覧 の一覧を使います。#999 と #131 と修正 PR #131 は番号のまま残します。"
+# 会話がマシンを書かずに書いたタスクのリンク（taskboard://task/131）は、押すと会話のマシンのタスクが開く。
+# リンクでない #番号（タスクのある #110、行内のコード、PR の番号）は文字のまま残し、題も添えない
+mention="差分の画面は #131 doorman PR #41 のレビュー対応 の続きです。#110 と #131 と修正 PR #131 は番号のまま残します。"
 links=$(ui_get /chat/links)
 link_count() { python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(sum(1 for l in d["links"] if l["text"] == sys.argv[2] and l["url"] == sys.argv[3]))' "$links" "$1" "$2"; }
-check "#131 に題を添えたリンク" "$(link_count "#131 doorman PR #41 のレビュー対応" taskboard://task/fixture-studio/131)" 1
-check "題が書いてある #110 は題を重ねずにリンク" "$(link_count "#110 taskboard フェーズ 1: daemon と一覧" taskboard://task/fixture-studio/110)" 1
-check "無い番号 #999 はリンクにしない" "$(python3 -c 'import json,sys; print(sum(1 for l in json.loads(sys.argv[1])["links"] if "#999" in l["text"]))' "$links")" 0
-check "行内のコードと「PR #131」の #131 はリンクにしない" "$(python3 -c 'import json,sys; print(sum(1 for l in json.loads(sys.argv[1])["links"] if l["url"].endswith("/fixture-studio/131")))' "$links")" 1
+check "会話が書いたタスクのリンク" "$(link_count "#131 doorman PR #41 のレビュー対応" taskboard://task/131)" 1
+check "リンクでない #番号はリンクにしない" "$(python3 -c 'import json,sys; print(sum(1 for l in json.loads(sys.argv[1])["links"] if "/task/" in l["url"]))' "$links")" 1
 read -r mx my mw mh < <(ui_get /chat/selection | field '" ".join(str(int(t[k])) for t in d["texts"] if t["text"].startswith("差分の画面は") for k in ("x", "y", "width", "height"))')
 if [ -n "${mh:-}" ]; then
     ui_post /drag "{\"from\": {\"x\": $((mx + 2)), \"y\": $((my + 8))}, \"to\": {\"x\": $((mx + mw - 1)), \"y\": $((my + mh - 4))}, \"steps\": 12}" >/dev/null
     sleep 0.5
 fi
-check "なぞって写す文は題を添えない元の文" "$(ui_get /chat/selection | field 'd["selections"][0]')" "$mention"
+check "なぞって写す文は描いた文のまま" "$(ui_get /chat/selection | field 'd["selections"][0]')" "$mention"
 shot mention
 read -r lx ly < <(python3 -c 'import json,sys; print(*next((int(l["x"] + l["width"] / 2), int(l["y"] + l["height"] / 2)) for l in json.loads(sys.argv[1])["links"] if l["url"].endswith("/131")))' "$links")
 # 後ろの窓の文には /click の押下が届かないので、押した位置の文に押して離すのを直に渡す

@@ -45,6 +45,17 @@ public enum TaskboardLink: Hashable, Sendable {
         }
     }
 
+    /// マシンを書かないタスクの URL（`taskboard://task/12`・`taskboard://task/12/doc/3`）を、`machine` のタスクとして読む。
+    /// 会話が自分のマシンの id を知らずに書くリンクの形。ほかの URL は `init(url:)` と同じ
+    public init?(url: URL, relativeTo machine: MachineID) {
+        let parts = [url.host()].compactMap { $0 } + url.pathComponents.filter { $0 != "/" }
+        if url.scheme == "taskboard", parts.first == "task", parts.count == 2 || (parts.count == 4 && parts[2] == "doc"), let number = Int(parts[1]) {
+            self = .task(TaskKey(machine: machine, number: number), doc: parts.count == 4 ? Int64(parts[3]) : nil)
+        } else {
+            self.init(url: url)
+        }
+    }
+
     public var url: URL {
         switch self {
         case .pullRequest(let url):

@@ -531,7 +531,7 @@ extension ChatListView {
                 let string = piece.string as NSString
                 guard let range = range(row: index, text: ordinal, length: string.length) else { continue }
                 if !row.isEmpty { row += piece.sameLine ? "\t" : "\n" }
-                row += piece.copied(range)
+                row += string.substring(with: range)
             }
             if !row.isEmpty { rows.append(row) }
         }

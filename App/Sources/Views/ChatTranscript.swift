@@ -43,8 +43,8 @@ struct ChatTranscript: View {
     /// 会話の裏のタスクの様子（ツールの行の印）
     var backgroundTasks = ChatBackgroundTasks(conversation: nil)
     var jump = ChatJumpRequest()
-    /// `#番号` に添える、会話のマシンのタスクの題
-    var taskTitles: ChatTaskTitles?
+    /// 会話のマシン。マシンを書かないタスクのリンク（`taskboard://task/12`）をこのマシンのタスクとして開く
+    var linkMachine: MachineID?
     @State private var pinned = true
     @State private var index = ChatTranscriptIndex()
     /// 一覧を下端へ送る回数（［最新のメッセージへ］と、履歴を読み込んだとき）
@@ -116,14 +116,14 @@ struct ChatTranscript: View {
                 revealed: messageActions?.revealed, forkCounts: messageActions?.forkCounts ?? [:], runsCode: codeRun != nil, showsImages: sentImages != nil,
                 // today は時計を止めたとき（snapshot）だけ渡す。環境に入れていない `today` は読むたびに今の時刻になり、
                 // 上の画面の環境が変わるたびに見た目が違うと見なされて、置いている行を全部組み直していた
-                retries: retry != nil, live: liveClock, today: liveClock ? .distantPast : today, tasks: taskTitles),
+                retries: retry != nil, live: liveClock, today: liveClock ? .distantPast : today),
             results: index.results, subagents: index.subagents, rewindRange: index.rewindRange, backgroundTasks: backgroundTasks, openFile: openFile,
             messageActions: messageActions, codeRun: codeRun,
             reveal: reveal, stopGenerating: stopGenerating, retry: retry, images: sentImages,
-            openLink: { url in
+            openLink: { [linkMachine] url in
                 switch LinkDestination(url) {
                 case .browser: ExternalLinks.open(url)
-                case .app: model?.open(url, from: .link)
+                case .app: model?.open(linkMachine.flatMap { TaskboardLink(url: url, relativeTo: $0)?.url } ?? url, from: .link)
                 case .ignore: break
                 }
             })

@@ -507,7 +507,7 @@ final class ChatCollectionCell: UICollectionViewCell, UIContextMenuInteractionDe
         current = hit
         while let view = current, view !== host {
             if let text = view as? ChatTextView, !text.string.isEmpty {
-                let string = text.copiedString
+                let string = text.string
                 return (text, [.item(String(localized: "コピー"), symbol: "doc.on.doc") { Pasteboard.copy(string) }])
             }
             if let grid = view as? ChatTableGridView {
