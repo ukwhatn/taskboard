@@ -39,6 +39,9 @@ struct ChatTaskTitles: Equatable {
 
     /// 前後が英数字の `#番号`（URL の断片・`&#12;`・`PR#12` など）は拾わない。日本語の字は前後に続いてよい
     nonisolated(unsafe) private static let pattern = try! NSRegularExpression(pattern: "(?<![A-Za-z0-9_&#/])#([0-9]+)(?![A-Za-z0-9_])")
+    /// 直前の語が PR・issue の `#番号`（「PR #12」）は PR・issue の番号なので拾わない。`#` の前の文の末尾に当てる
+    nonisolated(unsafe) private static let notTaskPrefix = try! NSRegularExpression(
+        pattern: "(?:^|[^A-Za-z])(?:PR|Pr|pr|PRs|[Pp]ull [Rr]equest|[Ii]ssue|ISSUE|プルリク(?:エスト)?|イシュー)\\s*$")
 
     /// `#番号` をタスクを開くリンクにし、後ろに題を添える。添えた題は写すときに外す（`ChatAttributed.copyOmitted`）。
     /// 番号のタスクが無ければ文字のまま。リンクと行内のコードの中は替えない。後ろに題がもう書いてあれば、添えずに題までをリンクにする
@@ -48,6 +51,8 @@ struct ChatTaskTitles: Equatable {
         // 後ろから替える（題を足しても前の位置がずれない）
         for match in Self.pattern.matches(in: text.string, range: NSRange(location: 0, length: string.length)).reversed() {
             guard let number = Int(string.substring(with: match.range(at: 1))), let title = titles[number] else { continue }
+            let before = NSRange(location: max(0, match.range.location - 24), length: min(24, match.range.location))
+            if Self.notTaskPrefix.firstMatch(in: text.string, range: before) != nil { continue }
             let url = TaskboardLink.task(TaskKey(machine: machine, number: number)).url
             let written = " " + title
             let end = NSMaxRange(match.range)

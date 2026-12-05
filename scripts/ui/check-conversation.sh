@@ -36,15 +36,15 @@ check "入力欄が窓の中" "$(ui_get /fields | field "any(f['name'] == 'メ�
 check "入力欄にフォーカスがある" "$(ui_get /conversation/composer | field 'd["firstResponder"]')" True
 shot open
 
-# 会話の文の #番号は、会話のマシンにタスクがあれば題を添えたリンクになる（無い番号と行内のコードの中は文字のまま、題が書いてあれば重ねない）。
+# 会話の文の #番号は、会話のマシンにタスクがあれば題を添えたリンクになる（無い番号、行内のコードの中、直前の語が PR・issue の番号は文字のまま、題が書いてあれば重ねない）。
 # 押すとそのタスクが開き、なぞって写すと題を添えない元の文になる
-mention="差分の画面は #131 の続きで、#110 taskboard フェーズ 1: daemon と一覧 の一覧を使います。#999 と #131 は番号のまま残します。"
+mention="差分の画面は #131 の続きで、#110 taskboard フェーズ 1: daemon と一覧 の一覧を使います。#999 と #131 と修正 PR #131 は番号のまま残します。"
 links=$(ui_get /chat/links)
 link_count() { python3 -c 'import json,sys; d=json.loads(sys.argv[1]); print(sum(1 for l in d["links"] if l["text"] == sys.argv[2] and l["url"] == sys.argv[3]))' "$links" "$1" "$2"; }
 check "#131 に題を添えたリンク" "$(link_count "#131 doorman PR #41 のレビュー対応" taskboard://task/fixture-studio/131)" 1
 check "題が書いてある #110 は題を重ねずにリンク" "$(link_count "#110 taskboard フェーズ 1: daemon と一覧" taskboard://task/fixture-studio/110)" 1
 check "無い番号 #999 はリンクにしない" "$(python3 -c 'import json,sys; print(sum(1 for l in json.loads(sys.argv[1])["links"] if "#999" in l["text"]))' "$links")" 0
-check "行内のコードの #131 はリンクにしない" "$(python3 -c 'import json,sys; print(sum(1 for l in json.loads(sys.argv[1])["links"] if l["url"].endswith("/fixture-studio/131")))' "$links")" 1
+check "行内のコードと「PR #131」の #131 はリンクにしない" "$(python3 -c 'import json,sys; print(sum(1 for l in json.loads(sys.argv[1])["links"] if l["url"].endswith("/fixture-studio/131")))' "$links")" 1
 read -r mx my mw mh < <(ui_get /chat/selection | field '" ".join(str(int(t[k])) for t in d["texts"] if t["text"].startswith("差分の画面は") for k in ("x", "y", "width", "height"))')
 if [ -n "${mh:-}" ]; then
     ui_post /drag "{\"from\": {\"x\": $((mx + 2)), \"y\": $((my + 8))}, \"to\": {\"x\": $((mx + mw - 1)), \"y\": $((my + mh - 4))}, \"steps\": 12}" >/dev/null
