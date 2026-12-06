@@ -10,7 +10,7 @@ kind ごとの欄:
 - plan（計画）: title、groups（表示するまとまり。省くと全部）。作業項目に紐づき、まとまり（work_add の group）ごとに「6 / 12」と表を描く。今のまとまりだけを開き、済んだまとまりは 1 行に折りたたむ。値は渡さない
 - diagram（図）: style（flow・timeline・compare・relation）、title、nodes（12 個まで。{"id", "label", "note", "tone", "at", "values", "recommended", "open"}）。flow は段の並び、timeline は at（「12/1」）つきの出来事、compare は columns（列の見出し）と各 node の values（列と同じ数）で比べ、推奨の選択肢に recommended、relation は edges（{"from", "to", "label"}。from と to は node の id）
 - chart（グラフ）: style（bar・line）、title、unit、series（4 系列まで。{"name", "points": [{"x": "11/18", "y": 12}]}。点は全部で 50 個まで）、target（基準の線の値）、target_label
-- draft（送る文面。composer に置く）: title、to（宛先と名義、200 字）、body（本文、4,000 字）、checks（検査の結果。{"label": "敬体", "ok": true, "note"}）。利用者は本文を編集してから［承認］し、承認と本文が「taskboard で送る文面を承認しました」で届く。送るのは会話で、taskboard は送らない。同じ文面を AskUserQuestion で重ねて問わない
+- draft（送る文面。composer に置く）: title、to（宛先と名義、200 字）、body（本文、4,000 字）、checks（検査の結果。{"label": "敬体", "ok": true, "note"}）。利用者は本文を編集してから［承認］し、承認と本文が「taskboard で送る文面を承認しました」で届く。送るのは会話で、taskboard は送らない。同じ文面を別の質問で重ねて問わない
 - html（自由。1 個 20,000 字まで）: title、html。上の部品で表せないときだけ使う。script・イベントの属性・外部の読み込み（画像・CSS・フォント・iframe）は誤りで返る。色と余白は直接書かず、次の変数とクラスで組む（直接書くと受け付けたうえで注意が返る）
   - 色: var(--tb-text)・--tb-secondary・--tb-muted・--tb-surface・--tb-raised・--tb-fill・--tb-border・--tb-accent・--tb-attention・--tb-failed
   - 余白: var(--tb-space-inline)・--tb-space-row・--tb-space-block・--tb-space-section。角丸: var(--tb-radius-box)・--tb-radius-card
