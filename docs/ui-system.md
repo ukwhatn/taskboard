@@ -423,9 +423,9 @@ Apple が示している作法。下の「使わない書き方」の多くは�
   - `scripts/ui/check-doc-forms.sh`: 一時の daemon に架空の計画書を載せ、本文の中の質問の欄（選択肢・自由記述・回答の送信・会話で説明を求める）と送る文面の欄（承認・理由を選んで閉じる・会話に伝えずに閉じる）、帯の［質問を閉じる］のメニューを通し、回答と承認と閉じた結果が daemon に届いたか、閉じた理由と説明の求めが会話への知らせになったか（伝えずに閉じたらならないか）を API で確かめて各段を撮る
   - `scripts/ui/check-conversation.sh`: fixtures の会話に発言を足し、Mac の会話の一覧が発言を置くか、下端に付いていくか、上へ送ると出る［最新のメッセージへ］で戻るか、会話が書いたマシンを書かないタスクのリンク（押すと会話のマシンのタスクが開く）と、リンクでない `#番号` は文字のまま、なぞった文の選択と右クリックのメニューの［コピー］、入力欄の位置とフォーカスを確かめて撮る
   - `scripts/ui/check-settings.sh`: 設定のウィンドウの区分を全部開いて撮り、設定の案件の画面で列の表の行の数、［折りたたむ］、起動プロンプトの欄の書き替え、保存の失敗（fixtures は書き込めない）、［キャンセル］を通す
-  - `scripts/ui/check-sidebar.sh`: 架空のデータで、サイドバーの案件が全体で 1 つだけ開くか（三角で開く・別のマシンの案件を選ぶ）と、タスクを開くとその案件が開くかを、画面の上の開閉（`/outline`）で確かめて撮る
+  - `scripts/ui/check-sidebar.sh`: 架空のデータで、サイドバーの案件が全体で 1 つだけ開くか（三角で開く・別のマシンの案件を選ぶ）と、タスクを開くとその案件が開くか、先頭の lead の組がピン留めの組より前に出て lead の行をピン留めの組に重ねないかを、画面の上の開閉（`/outline`）で確かめて撮る
   - `scripts/ui/check-history.sh`: 架空のデータで、3 か所を開いてから ⌃⌘← ⌃⌘→ と［移動］の［戻る］［進む］で行き来し、場所と戻る・進むの件数を `/state` の `history` で確かめ、ツールバーの左上のボタンを撮る
-  - `scripts/ui/check-ipad-sidebar.sh`: iPad シミュレータに架空のデータで、`check-sidebar.sh` と同じ項目（案件が全体で 1 つだけ開く・タスクを開くと木が追って行まで送る・行を選ぶと開く・ピン留めとマシンの並べ替え）と設定の行を、一覧の上の開閉（`/outline`）で確かめて撮る。開閉の印・行の押下・ドラッグは debug の `/sidebar/disclose`・`/sidebar/select`・`/sidebar/drag`（一覧の interactive movement で並べ替えの handler を通す）で代える（`SCHEME` で外観を変える）
+  - `scripts/ui/check-ipad-sidebar.sh`: iPad シミュレータに架空のデータで、`check-sidebar.sh` と同じ項目（案件が全体で 1 つだけ開く・タスクを開くと木が追って行まで送る・行を選ぶと開く・ピン留めとマシンの並べ替え・lead の組）と設定の行を、一覧の上の開閉（`/outline`）で確かめて撮る。開閉の印・行の押下・ドラッグは debug の `/sidebar/disclose`・`/sidebar/select`・`/sidebar/drag`（一覧の interactive movement で並べ替えの handler を通す）で代える（`SCHEME` で外観を変える）
   - `scripts/ui/check-phone-nav.sh`: iOS シミュレータに架空のデータで、iPhone の根の切り替え・案件の節・主の会話・右から引き出す欄・移動の欄・文書と起票のシートを通して撮る（`SCHEME`・`TEXT_SIZE` で外観と文字の大きさを変える。指の長押しとなぞりと上のバーのボタンは debug の `POST /phone` で代える）
   - `scripts/ui/capture.sh <名前> [taskboard://…] [幅…]`: 幅ごとに撮る（既定 1280、1728、2560）。`List` の画面（サイドバー、一覧、設定）はこちらで見る。`APPEARANCE=dark` でダーク
   - `scripts/ui/uiprobe.swift`: 窓の番号を取る道具（`screencapture -l` に渡す）。窓の一覧を読むだけで、アクセシビリティの許可は要らない

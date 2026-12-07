@@ -44,11 +44,11 @@
 | tool | 何をするか | 確認 |
 |---|---|---|
 | `board_create` | 案件を作る | 不要 |
-| `board_update` | 案件の名前・列・起動の既定を変える | 不要 |
+| `board_update` | 案件の名前・列・起動の既定・lead への追加の指示を変える | 不要 |
 | `board_delete` | 案件を削除する | 必要 |
 | `task_create` | タスクを作る（`board` で案件を選ぶ） | 不要 |
 | `task_status` | 状態の文を書く | 不要 |
-| `task_update` | タスクを変える・別の案件へ移す | 不要 |
+| `task_update` | タスクを変える・別の案件へ移す・lead の印を付け外しする | 不要 |
 | `task_delete` | タスクを削除する | 必要 |
 | `work_add` | 作業項目を追加する | 不要 |
 | `work_update` | 作業項目を変える | 不要 |
@@ -56,11 +56,13 @@
 
 - `board_update`
   - 列は `edit_columns`・`add_columns`・`remove_columns` を今の列に当て、`columns` の全体で送る
+  - `lead_instructions` で lead への追加の指示を記載する（空文字で外す）。応答の末尾に今の追加の指示を返す
   - 起動の既定は `launch_kind`・`launch_model`・`launch_effort`・`launch_agent_args`・`launch_cwd`・`launch_worktree` を今の既定（無ければ `LaunchChoice.standard`）に当てて全体で送る。`clear_launch_defaults` で外す
 - `task_update`
   - `board` で別の案件へ移す（[board.md](board.md) の「タスクを別の案件へ移す」）
   - `remove_links` でリンクを外す
   - `unlink_session` / `unlink_sessions` で紐づけを外す
+  - `lead` で lead の印を付け外しする（[board.md](board.md) の「lead の印」）。印は `task_get` の「- lead:」の行と、`board_overview` のタスクの行の「lead」に出る
 - `task_status` の文の扱いは [board.md](board.md) の「タスクの状態の文」
 
 ## 文書と質問

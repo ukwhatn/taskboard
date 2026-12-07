@@ -119,5 +119,6 @@ DB の backup は `backups/` に 3 世代残る。migration の前の backup は
 | v54 | `doc.hiddenAt` | 一覧で折りたたんだ文書 |
 | v55 | `docDraft.closedAt`・`panelPart.closedAt` | 答えずに閉じた送る文面 |
 | v56 | `judgmentNotice` | 利用者が理由を選んで閉じた判断待ちと、問いの説明の求め（会話への未受領の知らせ） |
+| v57 | `task.leadAt`・`board.leadInstructions` | lead の印と、案件ごとの lead への追加の指示 |
 
 各表を読み書きする仕組みは、[会話](conversations.md)・[ボード](board.md)・[連携](integrations.md)・[自動実行](automation.md) に書く。

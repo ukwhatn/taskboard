@@ -22,6 +22,7 @@ API の一覧は [api.md](api.md)、MCP の tool は [mcp.md](mcp.md)、表と m
   - 既定の列は完了扱いを変えられず、`done` は削除できない（409 `default_column_locked`。params の `change` が `kind` か `remove`）
   - タスクが残る列を削除するときは `reassign` で移動先を渡す。無ければ 409。移動したタスクは `task.updated` でも配る
 - `promptTemplate`・`columnTemplates`: 起動プロンプトのテンプレート（下の「起動プロンプトのテンプレート」）
+- `leadInstructions`: lead への指示のうち、この案件で既定の文の後ろに追加する文。前後の空白を落とし、空文字で外す（下の「lead の印」）
 
 ### 案件の削除と既定の起票先
 
@@ -49,8 +50,21 @@ API の一覧は [api.md](api.md)、MCP の tool は [mcp.md](mcp.md)、表と m
   - 文は `Sources/TaskboardKit/Resources/Prompts/ja/` の `board-start.md`・`review-request-start.md`（`docs/agent-copy.md`）
 - 既存の案件の値は `PATCH /v1/boards/{id}` の `promptTemplate`・`columnTemplates` で書き換える
 - `import taskherd` は `[session_start] prompt_template` と `[session_start.templates]` を取り込む
+- lead の印のあるタスクは、案件と列のテンプレートの代わりに lead の最初の指示（`Prompts/ja/lead-start.md`）を使う（`PromptTemplate.template(for:in:)`。MCP の `session_start`・wake・アプリの起動のシートの初期値が同じ関数を通る）
 
 ## タスクと作業項目
+
+### lead の印
+
+タスクに「lead」の印を付け、そのタスクの会話を lead として扱う。
+
+- `PATCH /v1/tasks/{n}` の `lead`（true で付ける、false で外す）。MCP は `task_update` の `lead`、アプリは行の右クリックの［lead にする］［lead を外す］
+- `task.leadAt`（migration v57）に付けた時刻を持つ。NULL は lead でない。付いているタスクに付け直しても時刻は変えない（サイドバーの lead の組は付けた順に並ぶ）
+- 案内（SessionStart と `session_guide`、host の会話の起動時の案内）は会話の役割で変える（`MachineState.leadRole`・`SessionGuidance.text`）
+  - lead: 印のあるタスクの、委譲先でない会話。端末の Claude Code は委譲元の記録が無いので、印のあるタスクに紐づけば lead として扱う。案内の末尾に、全案件で同じ既定の文（`Prompts/ja/lead-guidance.md`）と、案件の `leadInstructions`（空でなければ「案件「名前」の lead への追加の指示:」の後ろ）を続ける
+  - lead の委譲先: 委譲元の会話のタスクに印のある会話。「人への問い」の行を、問い・文案・手作業の依頼を `session_prompt` で委譲元の会話に送る案内に置き換える。問いは拒否しない
+  - 印の無いタスクの会話と、委譲元が lead でない委譲先は今までどおり
+- 定期起動・オーケストレーターの会話には lead への指示を案内しない
 
 ### タスクの状態の文
 
