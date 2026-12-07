@@ -258,7 +258,7 @@ extension DebugServer {
                 let item = outline.item(atRow: row)
                 let cell = outline.rowView(atRow: row, makeIfNecessary: false)
                 return [
-                    "row": row, "level": outline.level(forRow: row), "expandable": outline.isExpandable(item), "expanded": outline.isItemExpanded(item),
+                    "row": row, "id": (item as? SidebarOutlineView.Coordinator.Box)?.node.id ?? "", "level": outline.level(forRow: row), "expandable": outline.isExpandable(item), "expanded": outline.isItemExpanded(item),
                     "label": cell.map(Self.accessibilityText) ?? "", "frame": screen(outline.rect(ofRow: row)),
                     "triangle": screen(outline.frameOfOutlineCell(atRow: row)),
                 ]

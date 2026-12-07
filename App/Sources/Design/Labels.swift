@@ -54,6 +54,33 @@ struct RelativeTime: View {
     }
 }
 
+/// 「3分経過」（始まりからの時間）。30 秒ごとに描き直す
+struct ElapsedTime: View {
+    let since: Date
+    @Environment(\.today) private var today
+    @Environment(\.liveClock) private var live
+
+    var body: some View {
+        if live {
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                Text(Self.text(since, now: context.date))
+            }
+        } else {
+            Text(Self.text(since, now: today))
+        }
+    }
+
+    static func text(_ since: Date, now: Date) -> String {
+        let seconds = max(0, now.timeIntervalSince(since))
+        switch seconds {
+        case ..<60: return String(localized: "1分未満")
+        case ..<3600: return String(localized: "\(Int(seconds / 60))分経過")
+        case ..<86400: return String(localized: "\(Int(seconds / 3600))時間経過")
+        default: return String(localized: "\(Int(seconds / 86400))日経過")
+        }
+    }
+}
+
 // MARK: - マシンの名前
 
 /// マシンの名前。接続先に付けた名前を引く（同じ Mac は「このMac」）。daemon のコンピュータ名は出さない

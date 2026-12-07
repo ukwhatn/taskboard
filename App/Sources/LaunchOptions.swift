@@ -15,8 +15,10 @@ struct LaunchOptions: Sendable, Equatable {
     /// 通知の許可を、ダイアログを出さない仮の許可（provisional）で求める。シミュレータで APNs と通知の操作を確かめるため
     /// （シミュレータの許可のダイアログは simctl では押せない）
     var provisionalNotifications = false
-    /// debug の口で起こしたアプリの設定の保存先に、初めに入れる plist（`defaults export uk.whatn.taskboard <path>` で写したユーザーの設定など）
+    /// fixtures・debug の口で起こしたアプリの設定の保存先に、初めに入れる plist（`defaults export uk.whatn.taskboard <path>` で写したユーザーの設定、
+    /// 前の起動の保存先を写したもの（起動し直しても残るかの確かめ）など）
     var defaultsFile: String?
+    var defaultsSeed: [String: Any]? { defaultsFile.flatMap { NSDictionary(contentsOfFile: $0) as? [String: Any] } }
     /// Keychain に保存した接続先を読まない（同じ Mac の daemon だけに繋ぐ）。bundle ID を替えた複製で本物のデータを確かめるとき、
     /// Keychain の確認がユーザーの画面に出ないように付ける
     var localOnly = false

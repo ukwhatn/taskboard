@@ -22,9 +22,9 @@ struct TaskboardApp: App {
             NSApplication.shared.setActivationPolicy(.prohibited)
             #endif
         } else if options.scenario != nil {
-            AppDefaults.useScratch("fixtures-\(options.debugPort ?? 0)")
+            AppDefaults.useScratch("fixtures-\(options.debugPort ?? 0)", seed: options.defaultsSeed)
         } else if let port = options.debugPort {
-            AppDefaults.useScratch("debug-\(port)", seed: options.defaultsFile.flatMap { NSDictionary(contentsOfFile: $0) as? [String: Any] })
+            AppDefaults.useScratch("debug-\(port)", seed: options.defaultsSeed)
         }
         let model = AppModel(options: options)
         _model = State(initialValue: model)

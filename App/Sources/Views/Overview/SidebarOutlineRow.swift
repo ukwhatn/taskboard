@@ -48,6 +48,12 @@ private struct SidebarOutlineRowContent: View {
             }
         case .pinned:
             SidebarGroupLabel(label: String(localized: "ピン留め"), node: node)
+        case .conversations:
+            SidebarGroupLabel(label: String(localized: "会話"), node: node)
+        case .conversation(let key, let running):
+            if let conversation = model.fleet.conversation(for: key) {
+                SidebarConversationRow(conversation: conversation, running: running)
+            }
         case .machine(let fleetID):
             if let state = model.fleet.machines[fleetID] {
                 MachineHeaderLabel(fleetID: fleetID, state: state, waiting: model.waitingItemsByTask)
@@ -84,6 +90,43 @@ private struct SidebarOutlineRowContent: View {
         case .settings:
             Label("設定", systemImage: "gearshape")
         }
+    }
+}
+
+/// 「会話」の組の 1 行。1 行目は会話の題と時刻（実行中は始まってからの時間、最近終わったは終わってからの時間）、2 行目はタスクとマシン
+private struct SidebarConversationRow: View {
+    @Environment(AppModel.self) private var model
+    let conversation: Conversation
+    let running: Bool
+
+    var body: some View {
+        let ended = !running && conversation.hasNoProcess
+        Label {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: Space.inline) {
+                    Text(verbatim: conversation.displayTitle).lineLimit(1)
+                    if ended { Text("終了").foregroundStyle(.secondary).lineLimit(1) }
+                    Spacer(minLength: Space.row)
+                    Group {
+                        if running {
+                            ElapsedTime(since: conversation.turnStartedAt ?? conversation.createdAt)
+                        } else if let at = conversation.lastReply?.at {
+                            RelativeTime(date: at)
+                        }
+                    }
+                    .font(.subheadline).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+                }
+                Text(verbatim: model.conversationRowDetail(conversation))
+                    .lineLimit(1)
+                    .foregroundStyle(.secondary)
+            }
+        } icon: {
+            TaskRowGlyph(status: running ? .running : nil)
+                #if os(iOS)
+                .imageScale(.medium)
+                #endif
+        }
+        .contentShape(Rectangle())
     }
 }
 

@@ -2,7 +2,7 @@
 import SwiftUI
 import TaskboardKit
 
-/// iPhone の根の「すべての案件」の一覧。先頭に対応待ち、次にピン留め、続けてマシンごとにオーケストレーターとタスクなし、列（並べ方で分けた組）の節を並べる。
+/// iPhone の根の「すべての案件」の一覧。先頭に対応待ち、次にピン留めと全マシンの会話、続けてマシンごとにオーケストレーターとタスクなし、列（並べ方で分けた組）の節を並べる。
 /// 字下げの木にせず、列は節の見出しにする（Mac・iPad のサイドバーの木 `AppModel.sidebarOutline` と出すタスクは同じ）
 struct PhoneTaskList: View {
     @Environment(AppModel.self) private var model
@@ -18,6 +18,7 @@ struct PhoneTaskList: View {
             if !pinned.isEmpty {
                 PhoneTaskSection(label: String(localized: "ピン留め"), rows: pinned.map { ($0, model.rowStatus(of: $0, waiting: waiting[$0.id] ?? [])) })
             }
+            PhoneConversationsSection(conversations: model.fleet.sidebarConversations)
             ForEach(model.orderedMachines, id: \.id) { machine in
                 PhoneMachineSections(fleetID: machine.id, state: machine.state, waiting: waiting)
             }
@@ -130,6 +131,90 @@ struct PhoneProblemRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel([title, label, detail.isEmpty ? nil : detail].compactMap { $0 }.joined(separator: "、"))
+    }
+}
+
+/// 全マシン・全案件の会話の節（Mac・iPad のサイドバーの「会話」の組と同じ中身）。見出しを押して折りたたみ、開閉は Mac・iPad と同じ鍵でこの端末に覚える
+private struct PhoneConversationsSection: View {
+    @Environment(AppModel.self) private var model
+    let conversations: SidebarConversations
+
+    var body: some View {
+        if !conversations.isEmpty {
+            let expanded = model.isSidebarNodeExpanded(SidebarNode.conversations)
+            Section {
+                if expanded {
+                    PhoneConversationGroup(label: String(localized: "実行中"), rows: conversations.running, running: true)
+                    PhoneConversationGroup(label: String(localized: "最近終わった"), rows: conversations.recent, running: false)
+                }
+            } header: {
+                Button {
+                    model.setSidebarNode(SidebarNode.conversations, expanded: !expanded)
+                } label: {
+                    HStack(spacing: Space.inline) {
+                        Image(systemName: "chevron.right")
+                            .imageScale(.small)
+                            .rotationEffect(expanded ? .degrees(90) : .zero)
+                            .accessibilityHidden(true)
+                        Text("会話")
+                        Spacer()
+                        Text(verbatim: "\(conversations.running.count + conversations.recent.count)").monospacedDigit()
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(expanded ? "開いています" : "閉じています")
+            }
+        }
+    }
+}
+
+/// 会話の節の中の組（実行中・最近終わった）。組の名前の行に続けて会話の行
+private struct PhoneConversationGroup: View {
+    let label: String
+    let rows: [Conversation]
+    let running: Bool
+
+    var body: some View {
+        if !rows.isEmpty {
+            Text(verbatim: label)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(rows, id: \.key) { conversation in
+                PhoneConversationRow(conversation: conversation, running: running)
+            }
+        }
+    }
+}
+
+/// 会話の 1 行。題は会話の題、下に時刻（実行中は始まってからの時間、最近終わったは終わってからの時間）とタスク・マシン。押すと会話
+private struct PhoneConversationRow: View {
+    @Environment(AppModel.self) private var model
+    let conversation: Conversation
+    let running: Bool
+
+    var body: some View {
+        let ended = !running && conversation.hasNoProcess
+        let detail = model.conversationRowDetail(conversation)
+        Button {
+            model.navigate(to: .conversation(conversation.key), from: .sidebar)
+        } label: {
+            PhoneListRow(title: conversation.displayTitle, glyph: TaskRowGlyph(status: running ? .running : nil)) {
+                if ended { Text("終了").foregroundStyle(.secondary) }
+                Group {
+                    if running {
+                        ElapsedTime(since: conversation.turnStartedAt ?? conversation.createdAt)
+                    } else if let at = conversation.lastReply?.at {
+                        RelativeTime(date: at)
+                    }
+                }
+                .foregroundStyle(.secondary)
+                Text(verbatim: detail).foregroundStyle(.secondary).layoutPriority(-1)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(model.sidebarOutlineLabel(SidebarOutlineNode(id: "", kind: .conversation(conversation.key, running: running))))
     }
 }
 

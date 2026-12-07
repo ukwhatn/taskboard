@@ -11,12 +11,12 @@ fails=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: $2（期待: $3）"; fails=$((fails + 1)); fi; }
 # 開いている案件（AppModel）と、画面の上で開いている段 1（案件）の行の数
 expanded_board() { ui_get /outline | python3 -c 'import json,sys; print(json.load(sys.stdin).get("expandedBoard"))'; }
-open_boards() { ui_get /outline | python3 -c 'import json,sys; print(sum(1 for r in json.load(sys.stdin)["rows"] if r["level"] == 1 and r["expanded"]))'; }
+open_boards() { ui_get /outline | python3 -c 'import json,sys; print(sum(1 for r in json.load(sys.stdin)["rows"] if r["id"].startswith("board/") and r["expanded"]))'; }
 # 段 1 の n 番目（0 から）の開閉の三角を押す
 click_board() {
     ui_get /outline | python3 -c "
 import json,sys
-rows = [r for r in json.load(sys.stdin)['rows'] if r['level'] == 1 and r['expandable']]
+rows = [r for r in json.load(sys.stdin)['rows'] if r['id'].startswith('board/')]
 t = rows[$1]['triangle']; print(t['x'] + t['w'] // 2, t['y'] + t['h'] // 2)" | {
         read -r x y; ui_post /click "{\"x\": $x, \"y\": $y}" >/dev/null; }
     sleep 1
@@ -83,7 +83,7 @@ rows=$(ui_get /outline | python3 -c 'import json,sys; r=json.load(sys.stdin)["ro
 check "画面の上のピン留めの行も並べ替わる" "$rows" "#222 #216"
 ui_capture "$out/sidebar-pinned.png"
 # マシンの並べ替え（後ろのマシンを先頭へ）
-machines() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(r["label"].split()[0] for r in json.load(sys.stdin)["rows"] if r["level"] == 0 and r["expandable"] and not r["label"].startswith("ピン留め")))'; }
+machines() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(r["label"].split()[0] for r in json.load(sys.stdin)["rows"] if r["id"].startswith("machine/")))'; }
 before=$(machines)
 ui_post /sidebar/move '{"id": "machine/fixture:demo-laptop", "to": 0}' >/dev/null
 sleep 1
@@ -93,5 +93,44 @@ ui_post /sidebar/move '{"id": "machine/fixture:demo-laptop", "to": 2}' >/dev/nul
 sleep 1
 check "マシンを元の順に戻す" "$(machines)" "$before"
 for n in 216 222; do ui_post /sidebar/pin "{\"number\": $n, \"machine\": \"demo-studio\", \"pinned\": false}" >/dev/null; done
+
+# 「会話」の組（docs/app/home.md「会話の組」）。今から数えた時刻の会話に替えてから、ピン留めの次に組が出て、実行中と最近終わったが決まった並びと件数で出るかを見る
+source "$(dirname "$0")/lib-conversations.sh"
+seed_conversations "$port"
+outline_ids() { ui_get /outline | python3 -c "
+import json,sys
+rows = json.load(sys.stdin)['rows']
+print(' '.join(r['id'].split('/')[-1] for r in rows if r['id'].startswith('conversations/$1/')))"; }
+roots() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(r["id"] for r in json.load(sys.stdin)["rows"] if r["level"] == 0))'; }
+ui_frame 1200 1400
+check "会話の組はピン留めの次・マシンの前" "$(roots | cut -d' ' -f1-2)" "overview conversations"
+check "実行中は始まった時刻の新しい順" "$(outline_ids running)" "$CONVERSATIONS_RUNNING"
+check "最近終わったは終わった時刻の新しい順に 10 件" "$(outline_ids recent)" "$CONVERSATIONS_RECENT"
+label_of() { ui_get /outline | python3 -c "import json,sys; print([r['label'] for r in json.load(sys.stdin)['rows'] if r['id'] == '$1'][0])"; }
+check "終了した会話の行に「終了」" "$(label_of conversations/recent/demo-studio/d-coupon | grep -c '終了')" 1
+check "行の 2 行目にタスクとマシン" "$(label_of conversations/running/demo-studio/d-e2e | grep -c '#214 決済画面を新しい決済 API に移す · ')" 1
+ui_capture "$out/sidebar-conversations.png"
+# 行を選ぶと、その会話を開く
+ui_post /sidebar/select '{"id": "conversations/recent/demo-studio/d-review"}' >/dev/null
+sleep 1.5
+check "会話の行を選ぶと会話が開く" "$(ui_get /state | python3 -c 'import json,sys; print((json.load(sys.stdin).get("activeConversation") or {}).get("key"))')" demo-studio/d-review
+ui_capture "$out/sidebar-conversation-open.png"
+ui_post /task/close >/dev/null; sleep 0.5
+# 見出しの三角で折りたたむと、起動し直しても畳んだまま
+triangle() { ui_get /outline | python3 -c "
+import json,sys
+t = [r for r in json.load(sys.stdin)['rows'] if r['id'] == '$1'][0]['triangle']; print(t['x'] + t['w'] // 2, t['y'] + t['h'] // 2)"; }
+triangle conversations | { read -r x y; ui_post /click "{\"x\": $x, \"y\": $y}" >/dev/null; }
+sleep 1
+expanded_of() { ui_get /outline | python3 -c "import json,sys; print([r['expanded'] for r in json.load(sys.stdin)['rows'] if r['id'] == '$1'][0])"; }
+check "見出しで折りたたむ" "$(expanded_of conversations)" False
+ui_capture "$out/sidebar-conversations-folded.png"
+saved="$out/sidebar-defaults.plist"
+defaults export "uk.whatn.taskboard.scratch.fixtures-$port" "$saved"
+kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+EXTRA_ARGS="--defaults-file=$saved" ui_launch
+ui_frame 1200 1400
+check "起動し直しても畳んだまま" "$(expanded_of conversations)" False
+rm -f "$saved"
 
 [ "$fails" -eq 0 ] && echo "すべて通った" || { echo "$fails 件が通らなかった"; exit 1; }

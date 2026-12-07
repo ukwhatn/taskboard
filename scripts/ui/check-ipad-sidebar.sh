@@ -33,7 +33,7 @@ state() { curl -sf "http://127.0.0.1:$port/state" | python3 -c "import json,sys;
 shot() { sleep 1; xcrun simctl io "$sim" screenshot "$out/ipad-sidebar-$1-${SCHEME:-light}.png" >/dev/null 2>&1; }
 expanded_board() { outline 'print(d.get("expandedBoard"))'; }
 # 一覧の上で開いている段 1（案件）の行の数
-open_boards() { outline 'print(sum(1 for r in d["rows"] if r["level"] == 1 and r["expandable"] and r["expanded"]))'; }
+open_boards() { outline 'print(sum(1 for r in d["rows"] if r["id"].startswith("board/") and r["expanded"]))'; }
 row() { outline "r=[r for r in d['rows'] if r['id'] == '$1']; print(r[0]['$2'] if r else None)"; }
 selected_id() { outline 'print(d["rows"][d["selectedRow"]]["id"] if d["selectedRow"] >= 0 else None)'; }
 pinned() { outline 'print(" ".join(d["pinned"]))'; }
@@ -96,6 +96,25 @@ shot machines
 post /sidebar/drag '{"id": "machine/fixture:demo", "onto": "machine/fixture:demo-laptop"}'
 check "マシンを元の順に戻す" "$(machines)" "$before"
 for n in 216 222; do post /sidebar/pin "{\"number\": $n, \"machine\": \"demo-studio\", \"pinned\": false}" 0; done
+
+# 「会話」の組（docs/app/home.md「会話の組」）。今から数えた時刻の会話に替え、ピン留めの次に組が出て、決まった並びと件数で出るかを見る
+source "$(dirname "$0")/lib-conversations.sh"
+seed_conversations "$port"
+ids_in() { outline "print(' '.join(r['id'].split('/')[-1] for r in d['rows'] if r['id'].startswith('conversations/$1/')))"; }
+check "会話の組はマシンの前" "$(outline 'print(" ".join(r["id"] for r in d["rows"] if r["level"] == 0)[:31])')" "overview conversations machine/"
+check "実行中は始まった時刻の新しい順" "$(ids_in running)" "$CONVERSATIONS_RUNNING"
+check "最近終わったは終わった時刻の新しい順に 10 件" "$(ids_in recent)" "$CONVERSATIONS_RECENT"
+check "終了した会話の行に「終了」" "$(row conversations/recent/demo-studio/d-coupon label | grep -c '終了')" 1
+shot conversations
+post /sidebar/select '{"id": "conversations/running/demo-studio/d-e2e"}' 1.5
+check "会話の行を選ぶと会話が開く" "$(state 'print((d.get("activeConversation") or {}).get("key"))')" demo-studio/d-e2e
+shot conversation-open
+post /task/close ''
+post /sidebar/disclose '{"id": "conversations"}'
+check "見出しで折りたたむ" "$(row conversations expanded)" False
+check "折りたたみを端末に覚える" "$(outline 'print("conversations" in d["toggled"])')" True
+shot conversations-folded
+post /sidebar/disclose '{"id": "conversations"}'
 
 # 木の下の設定の行
 post /sidebar/select '{"id": "settings"}'

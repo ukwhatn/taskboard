@@ -110,6 +110,34 @@ extension DebugServer {
             item.updatedAt = Date()
             FixtureInjection.shared.yield(.workUpdated(item), to: item.machine)
             return .json(200, ["ok": true])
+        case ("POST", "/fixture/conversation"):
+            // {"id": "d-review", "as"?: "新しい id", "title"?, "phase"?, "runner"?, "purpose"?: "schedule"|null, "startedAgo"?: 秒, "endedAgo"?: 秒}。
+            // fixtures の会話を今の時刻から数えた値に替えた知らせを流す（fixtures の時刻は固定なので、サイドバーの「会話」の組の 24 時間の窓を確かめる。scripts/ui/check-sidebar.sh）。
+            // as を渡すと、その id の会話として足す
+            let body = request.jsonBody ?? [:]
+            guard let id = body["id"] as? String,
+                  var conversation = model.fleet.allMachines.values.flatMap(\.conversations.values).first(where: { $0.id == id })
+            else { return .json(400, ["error": "fixtures にある会話の id"]) }
+            let now = Date()
+            if let copy = body["as"] as? String { conversation.id = copy }
+            if let title = body["title"] as? String { conversation.title = title; conversation.customTitle = title }
+            if let raw = body["phase"] as? String {
+                guard let phase = Conversation.Phase(rawValue: raw) else { return .json(400, ["error": "phase が違う"]) }
+                conversation.phase = phase
+            }
+            if let raw = body["runner"] as? String {
+                guard let runner = Conversation.Runner(rawValue: raw) else { return .json(400, ["error": "runner が違う"]) }
+                conversation.runner = runner
+            }
+            if body.keys.contains("purpose") { conversation.purpose = (body["purpose"] as? String).flatMap(Conversation.Purpose.init(rawValue:)) }
+            if let ago = body["startedAgo"] as? Double { conversation.turnStartedAt = now.addingTimeInterval(-ago) }
+            if let ago = body["endedAgo"] as? Double {
+                conversation.lastReply = ConversationReply(text: conversation.lastReply?.text ?? "", at: now.addingTimeInterval(-ago))
+            }
+            conversation.pending = []
+            conversation.updatedAt = now
+            FixtureInjection.shared.yield(.conversationUpdated(conversation), to: conversation.machine)
+            return .json(200, ["ok": true, "id": conversation.id])
         case ("POST", "/fixture/flow"):
             // {"seconds": 10, "perSecond": 2}。動いている daemon が送り続けるのと同じ種類の知らせを、fixtures の各マシンに順に流す。
             // 会話の様子（新しい順に 8 つを、動いている・空いているに交互に回す）を 4 回に 3 回、残りは終わっていないタスクの作業項目を更新した知らせ。

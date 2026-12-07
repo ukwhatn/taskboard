@@ -47,7 +47,8 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
   - 「settings+settings-second」のように + でつなぐと、別のマシンとして並ぶ（設定の撮影用）
   - fixtures は書き込めないので、保存すると「表示用のデータです」の失敗が出る
 - debug の口で起こしたアプリは、fixtures でなくても、この端末の設定（`AppDefaults`）を、ユーザーのアプリと別の空の保存先に置き、イベントのログも書かない
-- `--defaults-file <plist>` を付けると、その保存先に plist の中身を入れてから起動する
+- `--defaults-file <plist>` を付けると、その保存先に plist の中身を入れてから起動する（fixtures でも効く）
+  - 前の起動の保存先（`defaults export uk.whatn.taskboard.scratch.fixtures-<port> <plist>`）を渡すと、起動し直しても残るものを確かめられる（`check-sidebar.sh` の「会話」の組の折りたたみ）
   - `defaults export uk.whatn.taskboard <plist>` で写したユーザーの設定で、ユーザーのアプリと同じ並びと開き方を再現する
   - 写しには会話の下書きも入るので、確かめ終えたら消す
 
@@ -254,7 +255,9 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
   - `"numbers"` でタスクを指定する（省くと案件の終わっていないタスク。案件は `"board"` に id で指定し、省くと最初の案件）
 - `POST /fixture/flow {"seconds":10,"perSecond":2}`: fixtures だけ。動いている daemon が送り続けるのと同じ種類の知らせ（会話の様子が 4 回に 3 回、残りは終わっていないタスクの作業項目の更新）を、各マシンに順に流す
   - 測る口に触らないので、/hitch と並べて送れる
-  - fixtures に差し込む知らせ（これと /fixture/work・/bench の session）は、その知らせのマシンの fixtures にだけ届く
+  - fixtures に差し込む知らせ（これと /fixture/work・/fixture/conversation・/bench の session）は、その知らせのマシンの fixtures にだけ届く
+- `POST /fixture/conversation {"id":"d-review","endedAgo":300}`: fixtures だけ。会話の phase・runner・purpose・題と、ターンの始まり（`startedAgo`）・終わり（`endedAgo`）を今から数えた秒で替えた知らせを流す。`"as"` に新しい id を渡すと、写しの会話として足す
+  - fixtures の時刻は固定なので、今からの時間で決まる表示（サイドバーの「会話」の組の 24 時間の窓）はこれで確かめる
 - `POST /bench/conversation {"messages":1500,"chunk":10,"streamSeconds":5,"deltaMs":50}`: 開いている会話に、新しい控えとして発言を chunk 件ずつ流す
   - 流し終えるまでの ms と、続けて生成中の差分を流した間の画面の更新間隔・主スレッドの使用時間・body の回数・流した字数を返す
   - `"thinking":true` で段落の発言の半分を畳んだ思考の行にする
