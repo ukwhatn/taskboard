@@ -348,7 +348,7 @@ private struct TaskRowActionSlot: PreferenceKey {
 }
 #endif
 
-/// タスクの行の右クリック（長押し）のメニュー。開く・既読にする・対応待ちを非表示・判断待ちをすべて閉じる・lead の印・ピン留めと、動いている会話ごとの停止（タスク画面の札と同じ項目）と［すべて終了］。
+/// タスクの行の右クリック（長押し）のメニュー。開く・既読にする・対応待ちを非表示・判断待ちをすべて閉じる・lead の印と並べ替え・ピン留めと並べ替えと、動いている会話ごとの停止（タスク画面の札と同じ項目）と［すべて終了］。
 /// 会話が 2 つ以上あれば、名前ごとのサブメニューにする
 struct TaskRowMenuItems: View {
     @Environment(AppModel.self) private var model
@@ -369,16 +369,13 @@ struct TaskRowMenuItems: View {
         }
         if task.isLead {
             Button("lead を外す") { model.setLead(task, false) }
+            moveItems(in: .lead)
         } else {
             Button("lead にする") { model.setLead(task, true) }
         }
         if model.pinnedTasks.contains(task.id) {
             Button("ピン留めを外す") { model.setPinned(task, false) }
-            let pinned = model.pinnedSidebarTasks().map(\.id)
-            if pinned.count > 1, let index = pinned.firstIndex(of: task.id) {
-                Button("上へ移動", systemImage: "arrow.up") { model.movePinned(task, by: -1) }.disabled(index == 0)
-                Button("下へ移動", systemImage: "arrow.down") { model.movePinned(task, by: 1) }.disabled(index == pinned.count - 1)
-            }
+            moveItems(in: .pinned)
         } else {
             Button("ピン留め") { model.setPinned(task, true) }
         }
@@ -394,6 +391,16 @@ struct TaskRowMenuItems: View {
         // 1 つだけなら、その行の［終了］と同じになる
         if model.canWrite(task.machine), model.endTargets(of: task).count > 1 {
             Button("すべて終了") { model.requestEndAll(task) }
+        }
+    }
+
+    /// 組の中での［上へ移動］［下へ移動］。組に出ていない行（終端の列の lead など）と、組が 1 行だけのときは出さない
+    @ViewBuilder
+    private func moveItems(in group: AppModel.SidebarTaskGroup) -> some View {
+        let shown = model.sidebarTasks(in: group).map(\.id)
+        if shown.count > 1, let index = shown.firstIndex(of: task.id) {
+            Button("上へ移動", systemImage: "arrow.up") { model.moveSidebarTask(task, in: group, by: -1) }.disabled(index == 0)
+            Button("下へ移動", systemImage: "arrow.down") { model.moveSidebarTask(task, in: group, by: 1) }.disabled(index == shown.count - 1)
         }
     }
 }

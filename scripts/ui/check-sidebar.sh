@@ -95,16 +95,48 @@ check "ピン留めを並べ替える" "$(pinned)" "demo-studio/222 demo-studio/
 check "画面の上のピン留めの行も並べ替わる" "$(group_rows ピン留め)" "#222 #216"
 ui_capture "$out/sidebar-pinned.png"
 
-# lead の組（印は fixtures の #200）。先頭のピン留めの組より前に出て、lead の行はピン留めしてもピン留めの組に重ねない
+# lead の組（印は fixtures の #200・#214・#215。印を付けた順）。先頭のピン留めの組より前に出て、lead の行はピン留めしてもピン留めの組に重ねない
 leads() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin)["lead"]))'; }
-check "lead の組のタスク" "$(leads)" "demo-studio/200"
-check "lead の組の行" "$(group_rows lead)" "#200"
+lead_order() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin)["leadOrder"]))'; }
+check "lead の組のタスク（印を付けた順）" "$(leads)" "demo-studio/200 demo-studio/214 demo-studio/215"
+check "lead の組の行" "$(group_rows lead)" "#200 #214 #215"
 check "lead の組はピン留めの組より前" "$(top_groups)" "すべての案件 lead ピン留め"
 ui_post /sidebar/pin '{"number": 200, "machine": "demo-studio", "pinned": true}' >/dev/null
 sleep 1
 check "ピン留めした lead はピン留めの組に出さない" "$(group_rows ピン留め)" "#222 #216"
 ui_capture "$out/sidebar-lead.png"
 ui_post /sidebar/pin '{"number": 200, "machine": "demo-studio", "pinned": false}' >/dev/null
+# lead の並べ替え（ドラッグと同じ処理を /sidebar/move で、行のメニューと同じ処理を /sidebar/task-move で通し、覚えた並びまで見る）
+check "並べ替える前は覚えた並びが無い" "$(lead_order)" ""
+ui_post /sidebar/move '{"id": "lead/demo-studio/215", "to": 0}' >/dev/null
+sleep 1
+check "lead をドラッグで先頭へ動かす" "$(leads)" "demo-studio/215 demo-studio/200 demo-studio/214"
+check "画面の上の lead の行も並べ替わる" "$(group_rows lead)" "#215 #200 #214"
+check "動かすと組の全体の並びを覚える" "$(lead_order)" "demo-studio/215 demo-studio/200 demo-studio/214"
+ui_capture "$out/sidebar-lead-moved.png"
+ui_post /sidebar/task-move '{"number": 215, "machine": "demo-studio", "group": "lead", "by": 1}' >/dev/null
+sleep 1
+check "［下へ移動］" "$(group_rows lead)" "#200 #215 #214"
+ui_post /sidebar/task-move '{"number": 214, "machine": "demo-studio", "group": "lead", "by": -1}' >/dev/null
+sleep 1
+check "［上へ移動］" "$(group_rows lead)" "#200 #214 #215"
+ui_post /sidebar/task-move '{"number": 200, "machine": "demo-studio", "group": "lead", "by": -1}' >/dev/null
+sleep 1
+check "先頭の［上へ移動］は何もしない" "$(group_rows lead)" "#200 #214 #215"
+check "lead の並べ替えはピン留めの並びを動かさない" "$(pinned)" "demo-studio/222 demo-studio/216"
+# 並びに無い lead は末尾（印を付けた順）。lead でないタスク（#216）と消えたタスク（#999）の記録は出さない
+ui_post /sidebar/lead-order '{"order": ["demo-studio/214"]}' >/dev/null
+sleep 1
+check "並びに無い lead は末尾に印を付けた順で出る" "$(group_rows lead)" "#214 #200 #215"
+ui_post /sidebar/lead-order '{"order": ["demo-studio/216", "demo-studio/999", "demo-studio/215"]}' >/dev/null
+sleep 1
+check "印の無いタスクと消えたタスクの記録は組に出さない" "$(group_rows lead)" "#215 #200 #214"
+# 覚えた並びは AppDefaults の保存先（fixtures は起動ごとに空から）に書く。書いた中身を見る
+saved() { defaults export "uk.whatn.taskboard.scratch.fixtures-$port" - | plutil -convert json -o - - | python3 -c 'import json,sys; print(" ".join(v.replace("\n", "/") for v in json.load(sys.stdin)["sidebar.leadOrder"]))'; }
+check "覚えた並びを保存先に書く" "$(saved)" "demo-studio/216 demo-studio/999 demo-studio/215"
+ui_post /sidebar/lead-order '{"order": []}' >/dev/null
+sleep 1
+check "並びを空にすると印を付けた順に戻る" "$(group_rows lead)" "#200 #214 #215"
 # マシンの並べ替え（後ろのマシンを先頭へ）
 machines() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(r["label"].split()[0] for r in json.load(sys.stdin)["rows"] if r["level"] == 0 and r["expandable"] and r["label"].split()[0] not in ("ピン留め", "lead")))'; }
 before=$(machines)

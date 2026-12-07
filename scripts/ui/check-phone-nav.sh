@@ -82,7 +82,23 @@ check "移動の欄が開く" "$(nav open)" True
 check "空の語は対応待ち・lead・ピン留め・最近見た会話" "$(nav sections)" "attention lead pinned recent"
 # lead の節（印は fixtures の #200）。ピン留めしても、ピン留めの節には重ねない
 post /sidebar/pin '{"number": 200, "machine": "demo-studio", "pinned": true}' >/dev/null
-check "lead の節の行" "$(nav rows | grep '^lead/')" "lead/demo-studio/200"
+check "lead の節の行（印を付けた順）" "$(nav rows | grep '^lead/' | tr '\n' ' ' | sed 's/ $//')" "lead/demo-studio/200 lead/demo-studio/214 lead/demo-studio/215"
+# lead の並べ替えは行の長押しのメニューの［上へ移動］［下へ移動］（/sidebar/task-move で同じ処理を通す）。根の一覧の組（sidebarTree の lead）と移動の欄の節が同じ並びになる
+tree_lead() { curl -sf "http://127.0.0.1:$port/state" | python3 -c "import json,sys; d=json.load(sys.stdin); print(' '.join(map(str, next(m for m in d['sidebarTree'] if m['lead'])['lead'])))" 2>/dev/null; }
+post /sidebar/task-move '{"number": 215, "machine": "demo-studio", "group": "lead", "by": -1}' >/dev/null
+check "lead を［上へ移動］（移動の欄）" "$(nav rows | grep '^lead/' | tr '\n' ' ' | sed 's/ $//')" "lead/demo-studio/200 lead/demo-studio/215 lead/demo-studio/214"
+check "lead を［上へ移動］（根の一覧の組）" "$(tree_lead)" "200 215 214"
+post /sidebar/task-move '{"number": 200, "machine": "demo-studio", "group": "lead", "by": 1}' >/dev/null
+check "lead を［下へ移動］" "$(nav rows | grep '^lead/' | tr '\n' ' ' | sed 's/ $//')" "lead/demo-studio/215 lead/demo-studio/200 lead/demo-studio/214"
+post /sidebar/lead-order '{"order": ["demo-studio/214"]}' >/dev/null
+check "並びに無い lead は末尾に印を付けた順で出る" "$(nav rows | grep '^lead/' | tr '\n' ' ' | sed 's/ $//')" "lead/demo-studio/214 lead/demo-studio/200 lead/demo-studio/215"
+post /sidebar/lead-order '{"order": ["demo-studio/215", "demo-studio/216", "demo-studio/999"]}' >/dev/null
+check "印の無いタスクと消えたタスクの記録は組に出さない" "$(nav rows | grep '^lead/' | tr '\n' ' ' | sed 's/ $//')" "lead/demo-studio/215 lead/demo-studio/200 lead/demo-studio/214"
+shot navigator-lead 0
+post /phone '{"navigator": false}' >/dev/null
+shot overview-lead 1
+post /phone '{"navigator": true}' >/dev/null
+post /sidebar/lead-order '{"order": []}' >/dev/null
 check "ピン留めした lead はピン留めの節に出さない" "$(nav rows | grep -c '^pinned/demo-studio/200$')" 0
 post /sidebar/pin '{"number": 200, "machine": "demo-studio", "pinned": false}' >/dev/null
 # 3 つの節の見出しが開いた直後に見えるよう、行は 3 件まで。見出しの数は節の全体（fixtures の対応待ちは 9 件）

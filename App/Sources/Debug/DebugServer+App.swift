@@ -187,6 +187,23 @@ extension DebugServer {
             }
             model.setLead(task, lead)
             return .json(200, ["ok": true])
+        case ("POST", "/sidebar/task-move"):
+            // {"number": 131, "machine"?, "group": "lead"|"pinned", "by": -1}。タスクの行の右クリックの［上へ移動］（-1）［下へ移動］（1）と同じ
+            guard let task = taskFor(request.jsonBody ?? [:], model), let by = request.jsonBody?["by"] as? Int,
+                  let group = (request.jsonBody?["group"] as? String).flatMap({ ["lead": AppModel.SidebarTaskGroup.lead, "pinned": .pinned][$0] }) else {
+                return .json(400, ["error": "number・group（lead か pinned）・by が要る"])
+            }
+            model.moveSidebarTask(task, in: group, by: by)
+            return .json(200, ["ok": true])
+        case ("POST", "/sidebar/lead-order"):
+            // {"order": ["demo-studio/214", ...]}。「lead」の組の覚えた並びを直接置く（並びに無い lead と、印の無い・消えたタスクの記録の確認用）
+            guard let order = request.jsonBody?["order"] as? [String] else { return .json(400, ["error": "order が要る"]) }
+            model.leadOrder = order.compactMap { raw in
+                let parts = raw.split(separator: "/", maxSplits: 1).map(String.init)
+                guard parts.count == 2, let number = Int(parts[1]) else { return nil }
+                return TaskKey(machine: MachineID(rawValue: parts[0]), number: number)
+            }
+            return .json(200, ["ok": true])
         case ("POST", "/task/end-all"):
             // {"number": 128, "machine"?}。タスクの行の右クリックの［すべて終了］と同じ。終えるものの数と、確認を出したならその本文を返す
             guard let task = taskFor(request.jsonBody ?? [:], model) else { return .json(400, ["error": "タスクが無い"]) }

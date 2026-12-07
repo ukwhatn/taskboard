@@ -428,7 +428,8 @@
    "sessions": [],
    "importedID": null,
    "createdAt": "2026-11-23T15:30:55+09:00",
-   "updatedAt": "2026-12-03T17:10:55+09:00"
+   "updatedAt": "2026-12-03T17:10:55+09:00",
+   "leadAt": "2026-11-24T15:30:55+09:00"
   },
   {
    "machine": "demo-studio",
@@ -450,7 +451,8 @@
    "sessions": [],
    "importedID": null,
    "createdAt": "2026-11-23T15:30:55+09:00",
-   "updatedAt": "2026-12-03T17:05:55+09:00"
+   "updatedAt": "2026-12-03T17:05:55+09:00",
+   "leadAt": "2026-11-24T16:30:55+09:00"
   },
   {
    "machine": "demo-studio",

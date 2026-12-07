@@ -135,15 +135,26 @@ extension AppModel {
             lastActivity: { self.lastActivity(of: $0, in: state) })
     }
 
-    /// サイドバーの先頭の「lead」の組（印を付けた順）。全部のマシンの lead の印のあるタスクを、動いていなくても、どの案件のものでも出す。元の組にも出す。
+    /// サイドバーの先頭の「lead」の組。全部のマシンの lead の印のあるタスクを、動いていなくても、どの案件のものでも出す。元の組にも出す。
+    /// 並べ替えた順（`leadOrder`）に出し、並びに無いもの（新しく印を付けたもの・別の端末で付けたもの）は印を付けた順で末尾に出す。
     /// 終端の列（完了・見送り）にあるタスクは、印を残したまま出さない（列を戻すとまた出る）
     func leadSidebarTasks() -> [BoardTask] {
-        orderedMachines.flatMap { machine in
+        let marked = orderedMachines.flatMap { machine in
             machine.state.tasks.values.filter { task in
                 task.isLead && machine.state.boards[task.boardID]?.columns.first { $0.id == task.columnID }?.kind != .terminal
             }
         }
             .sorted { ($0.leadAt!, $0.machine.rawValue, $0.number) < ($1.leadAt!, $1.machine.rawValue, $1.number) }
+        let position = Dictionary(uniqueKeysWithValues: leadOrder.enumerated().map { ($1, $0) })
+        // sorted は安定でないので、並びに無いものどうしは印を付けた順（marked の添字）で比べる
+        return marked.enumerated().sorted { a, b in
+            switch (position[a.element.id], position[b.element.id]) {
+            case let (x?, y?): x < y
+            case (_?, nil): true
+            case (nil, _?): false
+            case (nil, nil): a.offset < b.offset
+            }
+        }.map(\.element)
     }
 
     /// 行のメニューの［lead にする］［lead を外す］。印は daemon に持つので、どの端末にも同じ組が出る
@@ -175,19 +186,35 @@ extension AppModel {
         if pinned { pinnedTasks.append(task.id) }
     }
 
-    /// ピン留めの組の List の `onMove`。組に出ていないもの（接続していないマシンなど）は後ろに残す
-    func movePinned(from source: IndexSet, to destination: Int) {
-        var shown = pinnedSidebarTasks().map(\.id)
+    /// 並べ替えられる組（サイドバーの先頭の「lead」と「ピン留め」）。並びはどちらもこの端末に覚える
+    enum SidebarTaskGroup {
+        case lead, pinned
+    }
+
+    func sidebarTasks(in group: SidebarTaskGroup) -> [BoardTask] {
+        switch group {
+        case .lead: leadSidebarTasks()
+        case .pinned: pinnedSidebarTasks()
+        }
+    }
+
+    /// 組の行を動かす（ドラッグと List の `onMove` と同じ。`destination` は動かす前の並びで数える）。
+    /// 組に出ていないもの（接続していないマシンのピン留め、印を外した lead など）は並びの後ろに残す。出さないだけで、記録は消さない
+    func moveSidebarTasks(in group: SidebarTaskGroup, from source: IndexSet, to destination: Int) {
+        var shown = sidebarTasks(in: group).map(\.id)
         shown.move(fromOffsets: source, toOffset: destination)
-        let hidden = pinnedTasks.filter { !shown.contains($0) }
-        pinnedTasks = shown + hidden
+        func merged(_ stored: [TaskKey]) -> [TaskKey] { shown + stored.filter { !shown.contains($0) } }
+        switch group {
+        case .lead: leadOrder = merged(leadOrder)
+        case .pinned: pinnedTasks = merged(pinnedTasks)
+        }
     }
 
     /// 行のメニューの［上へ移動］［下へ移動］
-    func movePinned(_ task: BoardTask, by offset: Int) {
-        let shown = pinnedSidebarTasks().map(\.id)
+    func moveSidebarTask(_ task: BoardTask, in group: SidebarTaskGroup, by offset: Int) {
+        let shown = sidebarTasks(in: group).map(\.id)
         guard let index = shown.firstIndex(of: task.id), shown.indices.contains(index + offset) else { return }
-        movePinned(from: [index], to: offset > 0 ? index + offset + 1 : index + offset)
+        moveSidebarTasks(in: group, from: [index], to: offset > 0 ? index + offset + 1 : index + offset)
     }
 
     /// 状態で分けたときの組（中身のある組だけ、`SidebarStateGroup` の順）。行の札も一緒に返す（行で引き直さない）

@@ -22,6 +22,7 @@ struct SidebarOutlineNode: Identifiable, Equatable {
 
     /// ドラッグで並べ替えられる組。同じ組の兄弟の間でだけ動かす
     enum Reorder: Equatable {
+        case lead
         case pinned
         case machines
         case boards(fleetID: String)
@@ -63,7 +64,7 @@ extension AppModel {
             roots.append(SidebarOutlineNode(
                 id: id, kind: .lead(count: leads.count),
                 children: leads.map {
-                    SidebarOutlineNode(id: "\(id)/\($0.machine.rawValue)/\($0.number)", kind: .task($0.id, status: rowStatus(of: $0, waiting: waiting[$0.id] ?? [])))
+                    SidebarOutlineNode(id: "\(id)/\($0.machine.rawValue)/\($0.number)", kind: .task($0.id, status: rowStatus(of: $0, waiting: waiting[$0.id] ?? [])), reorder: .lead)
                 },
                 expanded: isSidebarNodeExpanded(id)))
         }
@@ -167,8 +168,10 @@ extension AppModel {
         let group = siblings.filter { $0.reorder == reorder }
         guard let from = group.firstIndex(where: { $0.id == id }), (0...group.count).contains(index) else { return false }
         switch reorder {
+        case .lead:
+            moveSidebarTasks(in: .lead, from: [from], to: index)
         case .pinned:
-            movePinned(from: [from], to: index)
+            moveSidebarTasks(in: .pinned, from: [from], to: index)
         case .machines:
             moveMachines(from: [from], to: index)
         case .boards(let fleetID):

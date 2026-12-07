@@ -36,6 +36,8 @@ enum AppPreferences {
     static let sidebarTaskOrderKey = "sidebar.taskOrder"
     /// サイドバーの先頭に出すタスク（［ピン留め］）
     static let pinnedTasksKey = "sidebar.pinnedTasks"
+    /// 「lead」の組の並び（［上へ移動］・ドラッグ）。lead の印は daemon にあるので、並びだけをこの端末に覚える
+    static let leadOrderKey = "sidebar.leadOrder"
     static let onlyMachineEnabledKey = ClientPref.onlyMachineEnabled.rawValue
     static let onlyMachineIDKey = "onlyMachine.id"
     static let taskPresentationKey = ClientPref.taskPresentation.rawValue

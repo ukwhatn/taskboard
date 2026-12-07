@@ -84,14 +84,25 @@ post /sidebar/drag '{"id": "pinned/demo-studio/222", "onto": "pinned/demo-studio
 check "ピン留めを並べ替える" "$(pinned)" "demo-studio/222 demo-studio/216"
 check "一覧の上のピン留めの行も並べ替わる" "$(outline 'print(" ".join(r["id"] for r in d["rows"] if r["id"].startswith("pinned/")))')" "pinned/demo-studio/222 pinned/demo-studio/216"
 shot pinned
-# lead の組（印は fixtures の #200）。先頭のピン留めの組より前に出て、lead の行はピン留めしてもピン留めの組に重ねない
-check "lead の組のタスク" "$(outline 'print(" ".join(d["lead"]))')" "demo-studio/200"
+# lead の組（印は fixtures の #200・#214・#215。印を付けた順）。先頭のピン留めの組より前に出て、lead の行はピン留めしてもピン留めの組に重ねない
+lead_rows() { outline 'print(" ".join(r["id"] for r in d["rows"] if r["id"].startswith("lead/")))'; }
+check "lead の組のタスク（印を付けた順）" "$(outline 'print(" ".join(d["lead"]))')" "demo-studio/200 demo-studio/214 demo-studio/215"
 check "lead の組はピン留めの組より前" "$(outline 'print(" ".join(r["id"] for r in d["rows"] if r["level"] == 0 and r["id"] in ("overview", "lead", "pinned")))')" "overview lead pinned"
 post /sidebar/pin '{"number": 200, "machine": "demo-studio", "pinned": true}'
-check "lead の組の行" "$(outline 'print(" ".join(r["id"] for r in d["rows"] if r["id"].startswith("lead/")))')" "lead/demo-studio/200"
+check "lead の組の行" "$(lead_rows)" "lead/demo-studio/200 lead/demo-studio/214 lead/demo-studio/215"
 check "ピン留めした lead はピン留めの組に出さない" "$(outline 'print(" ".join(r["id"] for r in d["rows"] if r["id"].startswith("pinned/")))')" "pinned/demo-studio/222 pinned/demo-studio/216"
-shot lead
 post /sidebar/pin '{"number": 200, "machine": "demo-studio", "pinned": false}'
+# lead の並べ替え（ドラッグは一覧の interactive movement で並べ替えの handler を通し、行のメニューの［上へ移動］［下へ移動］は /sidebar/task-move で通す）
+post /sidebar/drag '{"id": "lead/demo-studio/215", "onto": "lead/demo-studio/200"}'
+check "lead をドラッグで先頭へ動かす" "$(outline 'print(" ".join(d["lead"]))')" "demo-studio/215 demo-studio/200 demo-studio/214"
+check "一覧の上の lead の行も並べ替わる" "$(lead_rows)" "lead/demo-studio/215 lead/demo-studio/200 lead/demo-studio/214"
+shot lead
+post /sidebar/task-move '{"number": 214, "machine": "demo-studio", "group": "lead", "by": -1}'
+check "［上へ移動］" "$(lead_rows)" "lead/demo-studio/215 lead/demo-studio/214 lead/demo-studio/200"
+post /sidebar/lead-order '{"order": ["demo-studio/216", "demo-studio/999", "demo-studio/214"]}'
+check "並びに無い lead は末尾・印の無いタスクと消えたタスクの記録は出さない" "$(lead_rows)" "lead/demo-studio/214 lead/demo-studio/200 lead/demo-studio/215"
+post /sidebar/lead-order '{"order": []}'
+check "並びを空にすると印を付けた順に戻る" "$(lead_rows)" "lead/demo-studio/200 lead/demo-studio/214 lead/demo-studio/215"
 # マシンの並べ替え（後ろのマシンを先頭へ動かして戻す）。開いている案件を畳み、2 台の行を一覧に入れる
 post /sidebar/disclose "{\"id\": \"$(expanded_board)\"}"
 machines() { outline 'print(" ".join(r["id"] for r in d["rows"] if r["level"] == 0 and r["id"].startswith("machine/")))'; }

@@ -22,7 +22,7 @@ import UserNotifications
 /// - `POST /side-pane {"tab", "close"?}`（タスク画面の右の欄の切り替え。terminal は開いている会話のシェルの欄を開け閉めする）/ `POST /sidebar/node {"id", "expanded"}`（サイドバーの案件と列の節）
 /// - `POST /sidebar/arrangement {"grouping"?, "order"?}`（サイドバーの並べ方）/ `POST /attention/next`（［次の入力待ちへ移動］）
 /// - `POST /home/layout {"layout": "conversations"|"columns"}`（ホームの形。⌘B と同じ）
-/// - `POST /sidebar/pin {"number", "machine"?, "pinned"}`（［ピン留め］） / `POST /sidebar/lead {"number", "machine"?, "lead"}`（［lead にする］［lead を外す］）/ `POST /sidebar/move {"id", "to"}`（サイドバーの並べ替え。ドラッグと同じ処理）/ `POST /sidebar/select {"id"}`（サイドバーの行を選ぶ） / `POST /sidebar/disclose {"id"}`・`POST /sidebar/drag {"id", "onto"}`（iPad のサイドバーの開閉の印と、一覧の並べ替え）/ `POST /task/end-all {"number", "machine"?}`（［すべて終了］。確認を出したら本文を返す）
+/// - `POST /sidebar/pin {"number", "machine"?, "pinned"}`（［ピン留め］） / `POST /sidebar/lead {"number", "machine"?, "lead"}`（［lead にする］［lead を外す］）/ `POST /sidebar/move {"id", "to"}`（サイドバーの並べ替え。ドラッグと同じ処理）/ `POST /sidebar/task-move {"number", "machine"?, "group", "by"}`（行のメニューの［上へ移動］［下へ移動］）/ `POST /sidebar/lead-order {"order"}`（lead の組の覚えた並びを直接置く）/ `POST /sidebar/select {"id"}`（サイドバーの行を選ぶ） / `POST /sidebar/disclose {"id"}`・`POST /sidebar/drag {"id", "onto"}`（iPad のサイドバーの開閉の印と、一覧の並べ替え）/ `POST /task/end-all {"number", "machine"?}`（［すべて終了］。確認を出したら本文を返す）
 /// - `POST /task/split {"conversation", "number"?, "machine"?}`（札を ⌘ を押しながら押して右に並べる。窓の会話の一覧の数を返す）
 /// - `GET  /push`（APNs のトークンの有無と先頭 8 字・環境・許可・接続先ごとの登録）/ `GET /push/delivered`（通知センターの通知と userInfo）/ `POST /push/respond {"action": "allow"|"deny", "userInfo": {…}}`（通知の「許可」「拒否」を押すのと同じ）
 /// - `POST /doc/open {"number", "id"}` / `POST /doc/close` / `POST /doc/select {"text"}`（本文の最初の一致を選ぶ）

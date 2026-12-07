@@ -93,6 +93,10 @@ final class AppModel {
     var pinnedTasks: [TaskKey] = DevicePrefs().pinnedTasks {
         didSet { prefs.pinnedTasks = pinnedTasks }
     }
+    /// 「lead」の組の並び（この端末だけ）。印は daemon にあり、並びに無い lead は印を付けた順で末尾に出す
+    var leadOrder: [TaskKey] = DevicePrefs().leadOrder {
+        didSet { prefs.leadOrder = leadOrder }
+    }
     /// ［次の入力待ちへ移動］で最後に開いた受信箱の項目（`AppModel.openNextAttention`）
     @ObservationIgnored var lastAttentionItem: String?
     /// 1 台だけ表示（⌃⌘1）。他のマシンを画面・通知・Dock のバッジから消す。接続は切らない

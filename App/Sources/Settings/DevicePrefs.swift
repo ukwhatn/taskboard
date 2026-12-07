@@ -87,16 +87,28 @@ struct DevicePrefs {
 
     /// 並べた順。読めない値と重なりは捨てる
     var pinnedTasks: [TaskKey] {
-        get {
-            var seen = Set<TaskKey>()
-            return (defaults.stringArray(forKey: AppPreferences.pinnedTasksKey) ?? []).compactMap { stored in
-                let parts = stored.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
-                guard parts.count == 2, let number = Int(parts[1]) else { return nil }
-                let key = TaskKey(machine: MachineID(rawValue: String(parts[0])), number: number)
-                return seen.insert(key).inserted ? key : nil
-            }
+        get { taskKeys(AppPreferences.pinnedTasksKey) }
+        nonmutating set { setTaskKeys(newValue, AppPreferences.pinnedTasksKey) }
+    }
+
+    /// 「lead」の組の並べた順（並びに無い lead は組の末尾に出す。`AppModel.leadSidebarTasks`）
+    var leadOrder: [TaskKey] {
+        get { taskKeys(AppPreferences.leadOrderKey) }
+        nonmutating set { setTaskKeys(newValue, AppPreferences.leadOrderKey) }
+    }
+
+    private func taskKeys(_ key: String) -> [TaskKey] {
+        var seen = Set<TaskKey>()
+        return (defaults.stringArray(forKey: key) ?? []).compactMap { stored in
+            let parts = stored.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2, let number = Int(parts[1]) else { return nil }
+            let task = TaskKey(machine: MachineID(rawValue: String(parts[0])), number: number)
+            return seen.insert(task).inserted ? task : nil
         }
-        nonmutating set { defaults.set(newValue.map { "\($0.machine.rawValue)\n\($0.number)" }, forKey: AppPreferences.pinnedTasksKey) }
+    }
+
+    private func setTaskKeys(_ keys: [TaskKey], _ key: String) {
+        defaults.set(keys.map { "\($0.machine.rawValue)\n\($0.number)" }, forKey: key)
     }
 
     var hiddenMachines: Set<String> {
