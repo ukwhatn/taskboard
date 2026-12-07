@@ -82,6 +82,8 @@ enum NavigationSource: String {
     case app
     /// 外から開いた `taskboard://` の URL
     case url
+    /// 戻る・進む
+    case history
     case debug
 }
 
@@ -353,5 +355,77 @@ extension AppModel {
         phoneScope = item
         closeTask()
         phoneTaskPath = []
+    }
+}
+
+/// 戻る・進む（Mac・iPad のツールバーと［移動］のメニュー）。履歴は経路ごとに書かず、`RootView` が今の場所の変化を渡す
+extension AppModel {
+    /// 今の画面の場所。会話は今の画面に属するもの（開いているタスクの会話、タスクを開いていなければそのマシンのオーケストレーター・タスクなしの会話）だけを数える
+    var currentPlace: NavigationPlace {
+        NavigationPlace(sidebar: sidebar, task: selectedTask, doc: openDoc, conversation: shownConversation.flatMap { key in
+            if let selectedTask {
+                return fleet.conversation(for: key).flatMap(taskKey(of:)) == selectedTask ? key : nil
+            }
+            switch sidebar {
+            case .orchestrator(let machine), .unassigned(let machine): return key.machine == machine ? key : nil
+            case .overview, .board, .settings: return nil
+            }
+        })
+    }
+
+    func placeChanged() {
+        guard !Self.isPhone else { return }
+        historyRecording?.cancel()
+        historyRecording = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard let self, !Task.isCancelled else { return }
+            let place = currentPlace
+            if let restored = historyRestoredAt, Date().timeIntervalSince(restored) < 1.5 {
+                history.settle(place)
+            } else {
+                history.record(place)
+            }
+        }
+    }
+
+    /// 項目は常に有効なので、行き先が無ければ何もしない（`BoardCommands`）
+    func goBack(from source: NavigationSource) {
+        guard let place = history.goBack(where: isReachable) else { return }
+        restore(place, from: source)
+    }
+
+    func goForward(from source: NavigationSource) {
+        guard let place = history.goForward(where: isReachable) else { return }
+        restore(place, from: source)
+    }
+
+    private func isReachable(_ place: NavigationPlace) -> Bool {
+        if let task = place.task, fleet.task(for: task) == nil { return false }
+        if case .board(let machine, let id) = place.sidebar, fleet.board(id: id, on: machine) == nil { return false }
+        return true
+    }
+
+    private func restore(_ place: NavigationPlace, from source: NavigationSource) {
+        historyRecording?.cancel()
+        historyRestoredAt = Date()
+        shownConversation = place.conversation
+        if let task = place.task {
+            // 「すべての案件」から開いたタスクは、サイドバーを案件に替えずに開く（`openTask`）
+            sidebar = place.sidebar
+            let destination = Destination.task(task, doc: place.doc, focus: place.conversation)
+            logNavigation(destination, from: source)
+            route(to: destination)
+            if place.doc == nil { openDoc = nil }
+            return
+        }
+        let destination: Destination = switch place.sidebar {
+        case .overview: .overview
+        case .board(let machine, let id): .board(machine: machine, id: id)
+        case .orchestrator(let machine): .orchestrator(machine, focus: place.conversation)
+        case .unassigned(let machine): .unassigned(machine, focus: place.conversation)
+        case .settings: .settings(settingsSection)
+        }
+        logNavigation(destination, from: source)
+        route(to: destination)
     }
 }

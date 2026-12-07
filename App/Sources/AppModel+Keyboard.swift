@@ -138,6 +138,10 @@ extension AppModel {
         if previousConversation != nil {
             add("previousConversation", String(localized: "直前の会話へ移動"), "⌘[", keywords: ["back", "previous", "recent", "戻る", "履歴", "セッション"])
         }
+        if !phone {
+            if history.canGoBack { add("goBack", String(localized: "戻る"), "⌃⌘←", keywords: ["back", "history", "履歴"]) }
+            if history.canGoForward { add("goForward", String(localized: "進む"), "⌃⌘→", keywords: ["forward", "history", "履歴"]) }
+        }
         if newBoardMachine != nil { add("newBoard", String(localized: "案件を追加"), keywords: ["new board", "board", "ボード"]) }
         if keyboardTarget != nil {
             add("launch", String(localized: "セッションを起動"), keywords: ["launch", "start", "claude", "codex"])
@@ -273,6 +277,8 @@ extension AppModel {
         case "newBoard": startNewBoard()
         case "nextAttention": openNextAttention()
         case "previousConversation": openPreviousConversation(from: .palette)
+        case "goBack": goBack(from: .palette)
+        case "goForward": goForward(from: .palette)
         case "launch": launchForTarget()
         case "moveLeft": moveSelectedTask(by: -1)
         case "moveRight": moveSelectedTask(by: 1)

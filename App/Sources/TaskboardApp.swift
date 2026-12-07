@@ -124,6 +124,11 @@ struct BoardCommands: Commands {
             Button("最近見た会話…") { model.paletteOpen = true }
             Button("直前の会話へ移動") { model.openPreviousConversation(from: .key) }
                 .keyboardShortcut("[", modifiers: .command)
+            // ⌘[ は［直前の会話へ移動］が使うので、Xcode と同じキーにする
+            Button("戻る") { model.goBack(from: .key) }
+                .keyboardShortcut(.leftArrow, modifiers: [.control, .command])
+            Button("進む") { model.goForward(from: .key) }
+                .keyboardShortcut(.rightArrow, modifiers: [.control, .command])
             Divider()
             // 案件はサイドバーの順に 1〜9。メニューは描き直されないので、名前は番号で固定する
             ForEach(1...9, id: \.self) { slot in

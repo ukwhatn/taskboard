@@ -160,6 +160,7 @@ struct ConversationView: View {
             feed.start()
             model.recentConversations.note(key)
             model.activeConversation = feed
+            model.shownConversation = key
             #if os(macOS)
             focusesComposer = true
             #endif
@@ -170,7 +171,10 @@ struct ConversationView: View {
         }
         // 2 つ並べているときは、打っている側を今の会話にする
         .onChange(of: composerFocused) { _, focused in
-            if focused { model.activeConversation = feed }
+            if focused {
+                model.activeConversation = feed
+                model.shownConversation = key
+            }
         }
         .onChange(of: model.chatSearchRequest, initial: true) { _, request in
             guard let request, request.key == key else { return }

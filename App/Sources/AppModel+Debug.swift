@@ -73,6 +73,12 @@ extension AppModel {
             "taskPresentation": taskPresentation.rawValue,
             "sessionFocus": sessionFocus.map { "\($0.scope)/\($0.item)" } as Any,
             "selectedTask": selectedTask.map { "\($0.machine.rawValue)/\($0.number)" } as Any,
+            "history": [
+                "back": history.back.count, "forward": history.forward.count,
+                "current": history.current.map { place in
+                    ["sidebar": place.sidebar.id, "task": place.task.map { "\($0.machine.rawValue)/\($0.number)" } as Any, "doc": place.doc?.id as Any, "conversation": place.conversation?.id as Any]
+                } as Any,
+            ],
             "phoneTaskConversation": phoneTaskItem?.description as Any,
             "phone": [
                 "scope": phoneScope.id, "title": phoneScopeDebugTitle, "path": phoneTaskPath.map(\.id), "routes": phoneTaskRoutes.map(String.init(describing:)),

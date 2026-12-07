@@ -713,4 +713,12 @@ final class AppModel {
     var recentConversations = RecentConversations(store: AppDefaults.store)
     /// 文書の欄に書きかけた答え・文面・コメント。文書の画面が作り直されても（ほかの会話を開いて戻っても）戻す。打つたびに書くので描き直しの対象にしない
     @ObservationIgnored var documentInputs: [DocKey: DocumentInputs] = [:]
+    /// 戻る・進むの履歴（Mac・iPad。iPhone は画面を積むので持たない）
+    var history = NavigationHistory()
+    /// 最後にチャットの画面に出した会話（2 つ並べているときは打っている側）。履歴の場所の会話にする
+    var shownConversation: ConversationKey?
+    /// 場所の変化をまとめてから履歴に書く待ち。1 回の移動はサイドバー・タスク・会話を順に替えるので、途中の場所を積まない
+    @ObservationIgnored var historyRecording: Task<Void, Never>?
+    /// 戻る・進むで移った時刻。直後の場所の変化は、画面が細部を決めたものとして積まずに今の場所にする
+    @ObservationIgnored var historyRestoredAt: Date?
 }

@@ -61,6 +61,7 @@ enum ShortcutCatalog {
                 Item(keys: "⌘1〜⌘9", label: String(localized: "案件を選ぶ（サイドバーの順）")),
                 Item(keys: "⌥⌘A", label: String(localized: "次の入力待ちへ移動")),
                 Item(keys: "⌘[", label: String(localized: "直前の会話へ移動")),
+                Item(keys: "⌃⌘← / ⌃⌘→", label: String(localized: "戻る・進む")),
                 Item(keys: "⌥⌘1 / 2 / 3", label: String(localized: "タスクの開き方を切り替える")),
                 Item(keys: "⌃⌘1", label: String(localized: "1台だけ表示")),
                 Item(keys: "⌘,", label: String(localized: "設定を開く")),

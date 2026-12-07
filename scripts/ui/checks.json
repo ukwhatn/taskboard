@@ -12,7 +12,9 @@
     {"paths": ["App/Sources/Views/ChatComposer.swift", "App/Sources/Views/ComposerInput.swift", "App/Sources/Views/MentionSuggestions.swift", "App/Sources/Views/Conversation/ConversationComposerArea.swift"], "checks": ["check-composer"], "sections": ["入力欄"]},
     {"paths": ["App/Sources/Views/Chat*", "App/Sources/Views/ChatPlatform/*", "App/Sources/Views/Conversation/*"], "checks": ["check-conversation", "check-panel"], "sections": ["チャット", "Mac の会話の一覧と AppKit の描画"]},
     {"paths": ["App/Sources/Settings/*", "App/Sources/Connections/ConnectionSettings.swift", "App/Sources/AppModel+Settings.swift"], "checks": ["check-settings"], "sections": ["入力", "配置と大きさ"]},
-    {"paths": ["App/Sources/Views/Phone/*", "App/Sources/Views/Phone*"], "checks": ["check-phone-nav"], "platform": "ios", "sections": ["端末ごとの作法", "ナビゲーションとキー"]}
+    {"paths": ["App/Sources/Views/Phone/*", "App/Sources/Views/Phone*"], "checks": ["check-phone-nav"], "platform": "ios", "sections": ["端末ごとの作法", "ナビゲーションとキー"]},
+    {"paths": ["App/Sources/Models/NavigationHistory.swift", "App/Sources/Views/NavigationHistoryButtons.swift", "App/Sources/AppModel+Navigation.swift", "App/Sources/Views/RootView.swift"], "checks": ["check-history"], "sections": ["ナビゲーションとキー"]},
+    {"paths": ["App/Sources/Models/NavigationHistory.swift", "App/Sources/Views/NavigationHistoryButtons.swift", "App/Sources/AppModel+Navigation.swift", "App/Sources/Views/RootView.swift"], "checks": ["check-ipad-sidebar"], "platform": "ios", "sections": ["端末ごとの作法", "ナビゲーションとキー"]}
   ],
   "fallback": {"checks": ["check-board", "check-panel"], "sections": []}
 }

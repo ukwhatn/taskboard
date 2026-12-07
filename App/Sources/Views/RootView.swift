@@ -59,6 +59,7 @@ struct RootView: View {
         } detail: {
             MinimumFrame(minimum: WindowMetrics.detailColumn) { TaskPresentationHost { detailContent } }
                 .toolbar {
+                    ToolbarItemGroup(placement: .navigation) { NavigationHistoryButtons() }
                     if let label = model.onlyMachineLabel {
                         ToolbarItem(placement: Self.onlyMachinePlacement) { OnlyMachineBadge(label: label) }
                     }
