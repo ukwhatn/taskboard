@@ -317,6 +317,11 @@ struct DocumentScreen: View {
             controller.onThreadAction = { action in handleThread(action, doc: doc) }
             web = controller
         }
+        // 書きかけは文書ごと。開いている文書が替われば、その文書の書きかけに差し替える
+        .onChange(of: "\(key)/\(web != nil)", initial: true) {
+            web?.inputs = model.documentInputs[key] ?? DocumentInputs()
+            web?.onInputsChange = { [model, key] inputs in model.documentInputs[key] = inputs }
+        }
         .onChange(of: runner.payloadJSON) { _, json in web?.setRuns(json) }
         .onChange(of: "\(key)/\(model.writeBlock(key.machine, "実行できません")?.text ?? "")/\(web != nil)", initial: true) {
             runner.setBlocked(model.writeBlock(key.machine, "実行できません")?.text)

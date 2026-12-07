@@ -1,5 +1,5 @@
 #!/bin/bash
-# 文書の本文の中の質問の欄（選択肢・自由記述・回答の送信・会話で説明を求める）と、送る文面の欄（承認・理由を選んで閉じる・伝えずに閉じる）を、
+# 文書の本文の中の質問の欄（選択肢・自由記述・回答の送信・会話で説明を求める・別の画面から戻っても書きかけが残る）と、送る文面の欄（承認・理由を選んで閉じる・伝えずに閉じる）を、
 # 一時の daemon に載せた架空の文書で確かめる。
 # demo-docs.py で計画書（質問 2 問と送る文面 1 本を本文の印に置いたもの）を載せ、欄のボタンと入力欄を本文の JS から押して（MessageProxy を通る本物の経路）、
 # 送った回答と承認が daemon に届いたかを API で確かめる。閉じる文面と閉じる質問は、文書をもう 1 つずつ API で載せて通す。
@@ -94,6 +94,21 @@ check "承認の印" "$(wait_for "document.querySelector('[data-tb-card=\"draft:
 check "承認のボタンが［承認を外す］になる" "$(js "document.querySelector('[data-tb-card=\"draft:announce\"] .tb-approve').textContent")" "承認を外す"
 check "回答と承認を一緒に送る" "$(js "$send_button.textContent")" "回答と承認を送信"
 shot filled
+
+# 書きかけのまま別のタスクへ移って戻っても、選んだ選択肢・書いた文・承認の印・コメントの書きかけが残る（文書の画面が作り直されても AppModel.documentInputs から戻す）
+js "(() => { __tbThreads.compose(null); const a = document.querySelector('[data-tb-composer-text]'); a.value = '期間の根拠を追記してください。'; a.dispatchEvent(new Event('input')); return 'ok'; })()" >/dev/null
+sleep 1
+ui_post /navigate "{\"url\": \"taskboard://task/$machine/2\"}" >/dev/null
+sleep 2
+ui_post /navigate "{\"url\": \"taskboard://task/$machine/1/doc/1\"}" >/dev/null
+sleep 3
+check "戻ると選んだ選択肢が残る" "$(wait_for "[...document.querySelectorAll('[data-tb-card=\"ask:q1\"] .tb-option')].map(b => b.getAttribute('aria-checked')).join(',')" "true,false")" "true,false"
+check "戻ると書いた文が残る" "$(js "document.querySelector('[data-tb-card=\"ask:q2\"] textarea')?.value")" "送料は別の施策で扱います。"
+check "戻ると承認の印が残る" "$(js "document.querySelector('[data-tb-card=\"draft:announce\"] .tb-approve')?.textContent")" "承認を外す"
+check "戻るとコメントの書きかけが残る" "$(js "document.querySelector('[data-tb-composer-text]')?.value")" "期間の根拠を追記してください。"
+js "__tbThreads.closeComposer(); 'ok'" >/dev/null
+check "戻った後も回答と承認を一緒に送る" "$(js "$send_button.textContent")" "回答と承認を送信"
+shot restored
 
 js "$send_button.click(); 'ok'" >/dev/null
 check "daemon の質問が回答済みになる" "$(wait_api /v1/state '[a["status"] for a in d["asks"] if a["askID"] == 1][0]' answered)" answered

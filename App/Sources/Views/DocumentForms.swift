@@ -303,7 +303,7 @@ enum DocumentForms {
           const ask = openAsk();
           if (ask) has = ask.questions.some(q => picks(ask.askID, q.id).length > 0 || (F.texts[key(ask.askID, q.id)] || '').trim());
           for (const d of openDrafts()) { const s = F.drafts[d.id]; if (F.marked[d.id] || (s && s.text !== d.body)) has = true; }
-          post({ type: 'formsPending', value: has });
+          post({ type: 'formsPending', value: has, state: JSON.stringify({ picks: F.picks, texts: F.texts, drafts: F.drafts, marked: F.marked }) });
         }
         function previewOption(ask, q){
           const withPreview = q.options.filter(o => o.preview);
@@ -515,6 +515,12 @@ enum DocumentForms {
           __tbLive.apply(refresh);
         };
         function refresh(){ render(); pending(); }
+        // 頁を読み込み直したとき、前の頁で書きかけた選択・文・文面・承認の印を戻す（set の前に 1 回だけ）
+        F.restore = function(state){
+          F.restored = true;
+          if (!state) return;
+          for (const name of ['picks', 'texts', 'drafts', 'marked']) Object.assign(F[name], state[name] || {});
+        };
         F.result = function(kind, id, error){
           if (kind === 'explain') { F.explained[id] = error ? null : 'sent'; F.errors['explain:' + id] = error; render(); return; }
           F.busy['forms'] = false; F.errors['forms'] = error; render();

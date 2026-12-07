@@ -711,4 +711,6 @@ final class AppModel {
     }
     /// この端末で最近画面に出した会話。⌘K の空欄の先頭と［直前の会話へ移動］が使う
     var recentConversations = RecentConversations(store: AppDefaults.store)
+    /// 文書の欄に書きかけた答え・文面・コメント。文書の画面が作り直されても（ほかの会話を開いて戻っても）戻す。打つたびに書くので描き直しの対象にしない
+    @ObservationIgnored var documentInputs: [DocKey: DocumentInputs] = [:]
 }

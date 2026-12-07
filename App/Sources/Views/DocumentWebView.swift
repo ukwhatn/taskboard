@@ -44,6 +44,10 @@ final class DocumentWebController: NSObject {
     private var pendingFormScroll: String?
     /// 欄に選んだ選択肢か書いた文がある（Esc で文書を閉じて消さない）
     private(set) var formsPendingInput = false
+    /// 欄とコメントの書きかけ。頁を読み込み直すたびに、描く前に頁へ戻す
+    var inputs = DocumentInputs()
+    /// 書きかけが変わった（`DocumentScreen` が文書ごとに `AppModel.documentInputs` へ残す）
+    var onInputsChange: (@MainActor (DocumentInputs) -> Void)?
     /// 欄で答えた・承認した・閉じた（`DocumentScreen` が daemon に送る）
     var onFormAction: (@MainActor (DocumentFormAction) -> Void)?
     /// コードブロックの［実行］［停止］（`DocumentRunner` が daemon に送る）
@@ -159,6 +163,13 @@ final class DocumentWebController: NSObject {
         webView.evaluateJavaScript("window.__tb && __tb.highlight(\(json), \(activeID.map(String.init) ?? "null"))") { _, _ in }
     }
 
+    /// 頁から届いた書きかけを残す。片方だけ届くので、届かなかった方は前の値のまま
+    func storeInputs(forms: String? = nil, threads: String? = nil) {
+        if let forms { inputs.forms = forms }
+        if let threads { inputs.threads = threads }
+        onInputsChange?(inputs)
+    }
+
     /// 欄を描き直す。書きかけの選択と文は残る
     func setForms(_ payload: DocumentForms.Payload) {
         guard let data = try? JSONEncoder().encode(payload), let json = String(data: data, encoding: .utf8) else { return }
@@ -176,7 +187,8 @@ final class DocumentWebController: NSObject {
     /// 引用の検索（`__tb.rangeFor`）で置き場を決めるので、ハイライトの橋渡しの後に呼ぶ
     private func applyThreads() {
         guard let threadsJSON else { return }
-        webView.evaluateJavaScript("window.__tbThreads && __tbThreads.set(\(threadsJSON))") { _, _ in }
+        let restore = "if (!__tbThreads.restored) __tbThreads.restore(\(inputs.threads ?? "null"));"
+        webView.evaluateJavaScript("if (window.__tbThreads) { \(restore) __tbThreads.set(\(threadsJSON)); }") { _, _ in }
     }
 
     /// 選んだ所の下（anchor が無ければ末尾）にコメントの入力欄を開く
@@ -212,7 +224,8 @@ final class DocumentWebController: NSObject {
 
     private func applyForms() {
         guard let formsJSON else { return }
-        webView.evaluateJavaScript("window.__tbForms && __tbForms.set(\(formsJSON))") { [weak self] _, _ in
+        let restore = "if (!__tbForms.restored) __tbForms.restore(\(inputs.forms ?? "null"));"
+        webView.evaluateJavaScript("if (window.__tbForms) { \(restore) __tbForms.set(\(formsJSON)); }") { [weak self] _, _ in
             MainActor.assumeIsolated { self?.flushFormScroll() }
         }
     }
@@ -431,9 +444,11 @@ final class DocumentWebController: NSObject {
             if body["type"] as? String == "threadsPending" {
                 let text = body["composer"] as? String
                 let replies = body["replies"] as? Bool ?? false
+                let state = body["state"] as? String
                 Task { @MainActor in
                     self.owner?.composerText = text
                     self.owner?.repliesPendingInput = replies
+                    self.owner?.storeInputs(threads: state)
                 }
                 return
             }
@@ -443,7 +458,11 @@ final class DocumentWebController: NSObject {
             }
             if body["type"] as? String == "formsPending" {
                 let value = body["value"] as? Bool ?? false
-                Task { @MainActor in self.owner?.formsPendingInput = value }
+                let state = body["state"] as? String
+                Task { @MainActor in
+                    self.owner?.formsPendingInput = value
+                    self.owner?.storeInputs(forms: state)
+                }
                 return
             }
             if let action = DocumentFormAction(message: body) {
@@ -621,4 +640,10 @@ struct HTMLEscaping: MarkupRewriter {
         defer { inLink = false }
         return defaultVisit(image)
     }
+}
+
+/// 文書の欄（質問の選択と文・送る文面の編集と承認の印）と、コメント・返信の書きかけ。頁の JavaScript の状態をそのまま JSON の文字列で持つ
+struct DocumentInputs: Equatable {
+    var forms: String?
+    var threads: String?
 }

@@ -143,7 +143,7 @@ enum DocumentThreads {
         function button(label, cls, action){ const b = el('button', cls || 'tb-button', label); b.type = 'button'; b.addEventListener('click', action); return b; }
         function pending(){
           const c = T.composer;
-          post({ type: 'threadsPending', composer: c ? c.text : null, replies: Object.values(T.replies).some(t => t.trim()) });
+          post({ type: 'threadsPending', composer: c ? c.text : null, replies: Object.values(T.replies).some(t => t.trim()), state: JSON.stringify({ composer: c, replies: T.replies }) });
         }
         // 引用の終わりを含むブロック。li は中の末尾に、表と pre はその後に置く（ul・tr の直下に置くと組みが崩れる）
         function place(range){
@@ -313,6 +313,13 @@ enum DocumentThreads {
           post({ type: 'submitReview', summary: T.summary || '' });
         }
         T.set = function(data){ T.data = data; __tbLive.apply(refresh); };
+        // 頁を読み込み直したとき、前の頁で書きかけたコメントと返信を戻す（set の前に 1 回だけ）
+        T.restore = function(state){
+          T.restored = true;
+          if (!state) return;
+          if (state.composer && !T.composer) T.composer = state.composer;
+          Object.assign(T.replies, state.replies || {});
+        };
         function refresh(){ render(); pending(); }
         // 選んだ所の下に入力欄を開く（anchor が無ければ末尾）。書きかけがあれば差し替えず、その欄へ送る
         T.compose = function(anchor){
