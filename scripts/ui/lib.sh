@@ -2,12 +2,14 @@
 # アプリを別に起動し、窓を作らせるために 1 度だけ前面に出してから、前面を元のアプリに返し、窓はほかの窓の後ろへ回す。
 # マウスとキーボードは動かさない。押す・送るはアプリの debug の口（/click・/cursor・/key）で、アプリの中でイベントを作って渡す。
 #
-# 変数: PORT（既定 5792）、SCENARIO（既定 stress。空にすると保存してある接続先＝本物のデータ）、APP、OUT、
+# 変数: PORT（既定 5792。使われていれば空いている口）、SCENARIO（既定 stress。空にすると保存してある接続先＝本物のデータ）、APP、OUT、
 #       EXTRA_ARGS（足す起動引数。例: "--daemon-url=http://127.0.0.1:5797 --token-file=<path>"。値は = でつなぐ）
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 app=${APP:-$root/.build/DerivedDataOpt/Build/Products/Debug/Taskboard.app}
 out=${OUT:-$root/.build/ui}
-port=${PORT:-5792}
+source "$root/scripts/ui/ports.sh"
+# 指定の口（スクリプトの既定を含む）が使われていれば、空いている口にする（並べて回した確かめ方のアプリと取り合わない）
+port=$(free_port "${PORT:-5792}")
 probe="$out/uiprobe"
 mkdir -p "$out"
 [ "$probe" -nt "$root/scripts/ui/uiprobe.swift" ] || swiftc -O -o "$probe" "$root/scripts/ui/uiprobe.swift"

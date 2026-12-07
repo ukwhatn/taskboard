@@ -10,7 +10,8 @@
 #   DAEMON_PORT（既定 5822）、PORT（既定 5823）、WIDTH（既定 1400）、HEIGHT（既定 1000）、SCHEME（既定 light）
 set -uo pipefail
 here=$(cd "$(dirname "$0")/../.." && pwd)
-daemon_port=${DAEMON_PORT:-5822}
+source "$here/scripts/ui/ports.sh"
+daemon_port=${DAEMON_PORT:-$(free_port 5822)}
 work=$(mktemp -d /tmp/taskboard-doc-forms.XXXXXX)
 "$here/.build/debug/taskboard" serve --support-dir "$work/support" --port "$daemon_port" >"$work/daemon.log" 2>&1 &
 daemon=$!

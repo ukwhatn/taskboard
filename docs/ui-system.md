@@ -415,6 +415,7 @@ Apple が示している作法。下の「使わない書き方」の多くは�
   - 回した手順が撮った画像の一覧は `.build/ui/changed-shots.txt` に出る。一覧の画像を開いて見てから完了にする
   - 入れ替えた版に不具合があれば `scripts/rollback-mac.sh app` で前の版に戻す（[development.md](development.md)「ビルド」）
 - 新しい画面や操作を作ったら、その確認の手順を `scripts/ui/` に追加し、`checks.json` に範囲を載せる
+- 確認の手順が使うアプリの debug の口と一時の daemon の口は、既定の番号が使われていれば空いている番号にする（`scripts/ui/ports.sh` の `free_port`）。一時の daemon を起こす手順を追加するときも `free_port` を通す。固定の番号のままだと、並べて回した別の確認（委譲先の worktree を含む）の daemon に繋ぎ、unauthorized で落ちる
 - 実ウィンドウは `scripts/ui/` のスクリプトで撮り、クリックとスクロールを送って確かめる。どれもアプリを fixtures（既定は `stress`）で別に起動するので、本物の daemon とセッションには触れない。先に `scripts/build-mac.sh` でビルドしておく
   - `scripts/ui/check-board.sh [幅] [高さ]`: 全体のボードの見えているカードを 1 枚ずつ本当にクリックし、押したカードのタスクが開くかを `/state` で確かめる。開かないカードと、別のタスクが開いたカードを出して失敗する
   - `scripts/ui/check-panel.sh [番号] [文書の id]`: タスクのパネルを開き方 4 種（並べて表示・大きく表示・中央に表示・別ウインドウ）と幅 3 種で撮り、文書の画面も撮る。タスクを開いて窓の高さが変わったときと、「閉じる」が窓の外に出ていれば失敗する。窓に枠を自動保存する名前が付いているときと、手順の前後でユーザーのアプリの窓の枠とサイドバーの分割の位置の保存値（`NSWindow Frame`・`NSSplitView Subview Frames` の鍵）が変わったときも失敗する（`AppDefaults.useScratch`）。崩れは画像を見て確かめる
