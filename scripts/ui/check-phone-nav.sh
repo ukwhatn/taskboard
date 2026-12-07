@@ -122,13 +122,13 @@ seed_conversations "$port"
 convs() { curl -sf "http://127.0.0.1:$port/state" | python3 -c "import json,sys; v=json.load(sys.stdin)['sidebarConversations']['$1']; print(' '.join(v) if isinstance(v, list) else v)"; }
 check "実行中は始まった時刻の新しい順" "$(convs running)" "$CONVERSATIONS_RUNNING"
 check "最近終わったは終わった時刻の新しい順に 10 件" "$(convs recent)" "$CONVERSATIONS_RECENT"
-check "終了した会話" "$(convs ended)" d-coupon
+check "終了したタスク" "$(convs ended)" "$CONVERSATIONS_ENDED"
 # 対応待ちの節の下まで送って、会話の節を撮る
 post /scroll '{"to": "top"}' >/dev/null
 post /scroll '{"dy": 700}' >/dev/null
 shot conversations
-post /phone '{"openConversation": "demo-studio/d-e2e"}' >/dev/null
-check "会話の行を押すと会話を積む" "$(curl -sf "http://127.0.0.1:$port/state" | python3 -c "import json,sys; print((json.load(sys.stdin).get('activeConversation') or {}).get('key'))")" demo-studio/d-e2e
+post /phone '{"openTask": "demo-studio/214"}' >/dev/null
+check "組の行を押すとタスクの主の会話を積む" "$(curl -sf "http://127.0.0.1:$port/state" | python3 -c "import json,sys; print(json.load(sys.stdin).get('selectedTask'))")" demo-studio/214
 shot conversation-open
 post /phone '{"scope": "overview"}' >/dev/null
 post /phone '{"conversationsExpanded": false}' >/dev/null

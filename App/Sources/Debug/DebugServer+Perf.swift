@@ -111,7 +111,7 @@ extension DebugServer {
             FixtureInjection.shared.yield(.workUpdated(item), to: item.machine)
             return .json(200, ["ok": true])
         case ("POST", "/fixture/conversation"):
-            // {"id": "d-review", "as"?: "新しい id", "title"?, "phase"?, "runner"?, "purpose"?: "schedule"|null, "startedAgo"?: 秒, "endedAgo"?: 秒}。
+            // {"id": "d-review", "as"?: "新しい id", "title"?, "task"?: 番号, "parent"?: 会話の id（委譲先にする）, "phase"?, "runner"?, "purpose"?: "schedule"|null, "startedAgo"?: 秒, "endedAgo"?: 秒}。
             // fixtures の会話を今の時刻から数えた値に替えた知らせを流す（fixtures の時刻は固定なので、サイドバーの「会話」の組の 24 時間の窓を確かめる。scripts/ui/check-sidebar.sh）。
             // as を渡すと、その id の会話として足す
             let body = request.jsonBody ?? [:]
@@ -121,6 +121,8 @@ extension DebugServer {
             let now = Date()
             if let copy = body["as"] as? String { conversation.id = copy }
             if let title = body["title"] as? String { conversation.title = title; conversation.customTitle = title }
+            if let task = body["task"] as? Int { conversation.taskNumber = task }
+            if let parent = body["parent"] as? String { conversation.parentConversationID = parent }
             if let raw = body["phase"] as? String {
                 guard let phase = Conversation.Phase(rawValue: raw) else { return .json(400, ["error": "phase が違う"]) }
                 conversation.phase = phase

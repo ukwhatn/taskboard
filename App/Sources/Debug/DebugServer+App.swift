@@ -21,7 +21,7 @@ extension DebugServer {
         case ("POST", "/phone"):
             // iPhone の殻の操作（指の長押しとなぞりを simctl で送れないための代わり）。
             // {"scope": "board/<machine>/<id>" | "overview" | "unassigned/<machine>" | "orchestrator/<machine>", "switcher": true, "drawer": true, "openTask": "<machine>/<n>", "newTask": true,
-            //  "openConversation": "<machine>/<会話の id>"（「会話」の節の行を押す）, "conversationsExpanded": false（「会話」の節の見出しを押す）,
+            //  "conversationsExpanded": false（「会話」の節の見出しを押す。節の行を押すのは openTask と同じ）,
             //  "navigator": true（移動の欄。右端のなぞり・上のバーの［検索］と同じ）, "navigatorQuery": "<語>", "navigatorPick": "<行の id>"（行を押したのと同じ。id は /state の phone.navigator.sections）}
             let body = request.jsonBody ?? [:]
             if let id = body["scope"] as? String {
@@ -35,12 +35,6 @@ extension DebugServer {
                     return .json(404, ["error": "タスクが無い"])
                 }
                 model.openFromPhoneList(found)
-            }
-            if let key = body["openConversation"] as? String {
-                // "<machine>/<会話の id>"。根の一覧の「会話」の節の行を押したのと同じ
-                let parts = key.split(separator: "/", maxSplits: 1).map(String.init)
-                guard parts.count == 2 else { return .json(400, ["error": "openConversation は <machine>/<id>"]) }
-                model.navigate(to: .conversation(ConversationKey(machine: MachineID(rawValue: parts[0]), id: parts[1])), from: .sidebar)
             }
             if let expanded = body["conversationsExpanded"] as? Bool {
                 // 根の一覧の「会話」の節の見出しを押したのと同じ

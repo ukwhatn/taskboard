@@ -1,24 +1,23 @@
 import Foundation
 
-/// サイドバーの「会話」の組（全マシン・全案件の会話）。実行中と、最近ターンが終わった会話に分ける（`Fleet.sidebarConversations`）。
+/// サイドバーの「会話」の組（全マシン・全案件）。行はタスクの単位で、会話が動いているタスクと、最近ターンが終わったタスクに分ける（`Fleet.sidebarConversations`）。
+/// 委譲先の会話は行にせず、そのタスクの状態（動いているか・最後に終わった時刻）に数える。タスクに結ばれていない会話は出さない。
 /// 行に出す値だけを持つ。生成中の会話は統計や差分が何度も変わるので、`Conversation` を持つと表示が変わらない更新のたびにサイドバーを組み直す
 public struct SidebarConversations: Hashable, Sendable {
     public struct Row: Hashable, Sendable {
-        public var key: ConversationKey
-        public var title: String?
-        public var taskNumber: Int?
-        public var taskTitle: String?
-        /// プロセスが無い（「終了」と出す）
+        public var task: TaskKey
+        public var title: String
+        /// タスクの会話がどれもプロセスを持たない（「終了」と出す）
         public var ended: Bool
-        /// 実行中はターンの始まり、最近終わったはターンの終わり
+        /// 実行中はターンの始まりの最も新しいもの、最近終わったはターンの終わりの最も新しいもの
         public var at: Date
     }
 
-    /// 起動中・生成中。ターンの始まりの新しい順
+    /// 会話が起動中・生成中のタスク。ターンの始まりの新しい順
     public var running: [Row] = []
-    /// 動いていない会話のうち、`window` の間にターンが終わったもの。終わった時刻の新しい順に `limit` 件まで
+    /// 動いている会話の無いタスクのうち、`window` の間にターンが終わったもの。終わった時刻の新しい順に `limit` 件まで
     public var recent: [Row] = []
-    /// 中身が時刻で変わる最初の時刻（最近終わった会話が窓から出る）。無ければ nil
+    /// 中身が時刻で変わる最初の時刻（最近終わったタスクが窓から出る）。無ければ nil
     public var validUntil: Date?
 
     public static let limit = 10
@@ -27,31 +26,36 @@ public struct SidebarConversations: Hashable, Sendable {
     public init() {}
 
     public init(_ states: some Sequence<MachineState>, now: Date) {
-        var running: [(Conversation, Row)] = []
-        var recent: [(Conversation, Row)] = []
+        var byTask: [TaskKey: [Conversation]] = [:]
+        var titles: [TaskKey: String] = [:]
         for state in states where state.machine != nil {
             for conversation in state.conversations.values {
-                // 定期起動の回は毎時のように溜まり、人が起こした会話を押し出す。説明役は記録だけで一覧に出さない
+                // 定期起動の回は毎時のように溜まり、人が起こしたタスクを押し出す。説明役は記録だけで一覧に出さない
                 if conversation.purpose == .schedule || conversation.purpose == .briefing { continue }
-                let task = conversation.taskNumber.flatMap { state.tasks[TaskKey(machine: conversation.machine, number: $0)] }
-                func row(at: Date) -> Row {
-                    Row(key: conversation.key, title: conversation.title, taskNumber: conversation.taskNumber, taskTitle: task?.title,
-                        ended: conversation.hasNoProcess, at: at)
-                }
-                switch conversation.phase {
-                case .starting, .running:
-                    running.append((conversation, row(at: conversation.turnStartedAt ?? conversation.createdAt)))
-                case .idle, .waiting, .stopped:
-                    if let at = conversation.lastReply?.at, now.timeIntervalSince(at) < Self.window { recent.append((conversation, row(at: at))) }
-                }
+                guard let number = conversation.taskNumber else { continue }
+                let key = TaskKey(machine: conversation.machine, number: number)
+                guard let task = state.tasks[key] else { continue }
+                byTask[key, default: []].append(conversation)
+                titles[key] = task.title
             }
         }
-        // 同じ時刻は会話の作った順で決める（決めておかないと、更新のたびに行が入れ替わる）
-        let newest: ((Conversation, Row), (Conversation, Row)) -> Bool = { a, b in
-            a.1.at != b.1.at ? a.1.at > b.1.at : Conversation.listOrder(a.0, b.0)
+        var running: [Row] = []
+        var recent: [Row] = []
+        for (key, conversations) in byTask {
+            let ended = conversations.allSatisfy(\.hasNoProcess)
+            let active = conversations.filter { $0.phase == .starting || $0.phase == .running }
+            if let started = active.map({ $0.turnStartedAt ?? $0.createdAt }).max() {
+                running.append(Row(task: key, title: titles[key] ?? "", ended: false, at: started))
+            } else if let at = conversations.compactMap(\.lastReply?.at).max(), now.timeIntervalSince(at) < Self.window {
+                recent.append(Row(task: key, title: titles[key] ?? "", ended: ended, at: at))
+            }
         }
-        self.running = running.sorted(by: newest).map(\.1)
-        self.recent = recent.sorted(by: newest).prefix(Self.limit).map(\.1)
+        // 同じ時刻はタスクの番号で決める（決めておかないと、更新のたびに行が入れ替わる）
+        let newest: (Row, Row) -> Bool = { a, b in
+            a.at != b.at ? a.at > b.at : (a.task.machine.rawValue, a.task.number) < (b.task.machine.rawValue, b.task.number)
+        }
+        self.running = running.sorted(by: newest)
+        self.recent = Array(recent.sorted(by: newest).prefix(Self.limit))
         validUntil = self.recent.map { $0.at.addingTimeInterval(Self.window) }.min()
     }
 

@@ -181,14 +181,14 @@ private struct PhoneConversationGroup: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader)
-            ForEach(rows, id: \.key) { row in
+            ForEach(rows, id: \.task) { row in
                 PhoneConversationRow(row: row, running: running)
             }
         }
     }
 }
 
-/// 会話の 1 行。題は会話の題、下に時刻（実行中は始まってからの時間、最近終わったは終わってからの時間）とタスク・マシン。押すと会話
+/// 組の 1 行（タスクの単位）。題は「#番号 タスクの題」、下に時刻（実行中は始まってからの時間、最近終わったは終わってからの時間）とマシン。押すとタスクの主の会話
 private struct PhoneConversationRow: View {
     @Environment(AppModel.self) private var model
     let row: SidebarConversations.Row
@@ -198,7 +198,7 @@ private struct PhoneConversationRow: View {
         let ended = !running && row.ended
         let detail = model.conversationRowDetail(row)
         Button {
-            model.navigate(to: .conversation(row.key), from: .sidebar)
+            if let task = model.fleet.task(for: row.task) { model.openFromPhoneList(task) }
         } label: {
             PhoneListRow(title: row.displayTitle, glyph: TaskRowGlyph(status: running ? .running : nil)) {
                 if ended { Text("終了").foregroundStyle(.secondary) }

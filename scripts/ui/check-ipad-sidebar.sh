@@ -104,10 +104,10 @@ ids_in() { outline "print(' '.join(r['id'].split('/')[-1] for r in d['rows'] if 
 check "会話の組はマシンの前" "$(outline 'print(" ".join(r["id"] for r in d["rows"] if r["level"] == 0)[:31])')" "overview conversations machine/"
 check "実行中は始まった時刻の新しい順" "$(ids_in running)" "$CONVERSATIONS_RUNNING"
 check "最近終わったは終わった時刻の新しい順に 10 件" "$(ids_in recent)" "$CONVERSATIONS_RECENT"
-check "終了した会話の行に「終了」" "$(row conversations/recent/demo-studio/d-coupon label | grep -c '終了')" 1
+check "終了したタスクの行に「終了」" "$(row conversations/recent/demo-studio/222 label | grep -c '終了')" 1
 shot conversations
-post /sidebar/select '{"id": "conversations/running/demo-studio/d-e2e"}' 1.5
-check "会話の行を選ぶと会話が開く" "$(state 'print((d.get("activeConversation") or {}).get("key"))')" demo-studio/d-e2e
+post /sidebar/select '{"id": "conversations/running/demo-studio/214"}' 1.5
+check "組の行を選ぶとタスクが開く" "$(state 'print(d.get("selectedTask"))')" demo-studio/214
 shot conversation-open
 post /task/close ''
 post /sidebar/disclose '{"id": "conversations"}'

@@ -91,7 +91,7 @@ private struct SidebarOutlineRowContent: View {
     }
 }
 
-/// 「会話」の組の 1 行。1 行目は会話の題と時刻（実行中は始まってからの時間、最近終わったは終わってからの時間）、2 行目はタスクとマシン
+/// 「会話」の組の 1 行（タスクの単位）。1 行目は「#番号 タスクの題」と時刻（実行中は始まってからの時間、最近終わったは終わってからの時間）、2 行目はマシン
 private struct SidebarConversationRow: View {
     @Environment(AppModel.self) private var model
     let row: SidebarConversations.Row

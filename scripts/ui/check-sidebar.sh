@@ -107,13 +107,21 @@ check "会話の組はピン留めの次・マシンの前" "$(roots | cut -d' '
 check "実行中は始まった時刻の新しい順" "$(outline_ids running)" "$CONVERSATIONS_RUNNING"
 check "最近終わったは終わった時刻の新しい順に 10 件" "$(outline_ids recent)" "$CONVERSATIONS_RECENT"
 label_of() { ui_get /outline | python3 -c "import json,sys; print([r['label'] for r in json.load(sys.stdin)['rows'] if r['id'] == '$1'][0])"; }
-check "終了した会話の行に「終了」" "$(label_of conversations/recent/demo-studio/d-coupon | grep -c '終了')" 1
-check "行の 2 行目にタスクとマシン" "$(label_of conversations/running/demo-studio/d-e2e | grep -c '#214 決済画面を新しい決済 API に移す · ')" 1
+check "終了したタスクの行に「終了」" "$(label_of conversations/recent/demo-studio/222 | grep -c '終了')" 1
+check "行はタスクの番号と題" "$(label_of conversations/running/demo-studio/214 | grep -c '^#214 決済画面を新しい決済 API に移す、')" 1
+check "委譲先の会話は行にしない" "$(ui_get /outline | python3 -c "import json,sys; print(sum(1 for r in json.load(sys.stdin)['rows'] if r['id'].startswith('conversations/') and r['label'].find('委譲先') >= 0))")" 0
 ui_capture "$out/sidebar-conversations.png"
-# 行を選ぶと、その会話を開く
-ui_post /sidebar/select '{"id": "conversations/recent/demo-studio/d-review"}' >/dev/null
+# 行を選ぶと、そのタスクを開き、サイドバーは送らない（木の中の同じタスクの行まで送ると、選んだ行が動く）
+row_y() { ui_get /outline | python3 -c "import json,sys; print([r['frame']['y'] for r in json.load(sys.stdin)['rows'] if r['id'] == '$1'][0])"; }
+# 窓を低くして、木の中の同じタスクの行を窓の外に置く（見えていると送らないので、動いたかを見分けられない）
+ui_frame 1200 700
+sleep 0.5
+before=$(row_y conversations/recent/demo-studio/209)
+ui_post /sidebar/select '{"id": "conversations/recent/demo-studio/209"}' >/dev/null
 sleep 1.5
-check "会話の行を選ぶと会話が開く" "$(ui_get /state | python3 -c 'import json,sys; print((json.load(sys.stdin).get("activeConversation") or {}).get("key"))')" demo-studio/d-review
+check "組の行を選ぶとタスクが開く" "$(ui_get /state | python3 -c 'import json,sys; print(json.load(sys.stdin).get("selectedTask"))')" demo-studio/209
+check "組の行を選んでもサイドバーが動かない" "$(row_y conversations/recent/demo-studio/209)" "$before"
+ui_frame 1200 1400
 ui_capture "$out/sidebar-conversation-open.png"
 ui_post /task/close >/dev/null; sleep 0.5
 # 見出しの三角で折りたたむと、起動し直しても畳んだまま

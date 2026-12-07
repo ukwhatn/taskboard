@@ -125,6 +125,6 @@ extension AppModel {
 }
 
 extension SidebarConversations.Row {
-    /// 画面に出す名前（`Conversation.displayTitle` と同じ）
-    var displayTitle: String { Conversation.displayTitle(title) }
+    /// 画面に出す名前（「#番号 題」。サイドバーのタスクの行と同じ）
+    var displayTitle: String { "#\(task.number) \(title)" }
 }

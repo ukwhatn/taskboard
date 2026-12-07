@@ -256,7 +256,7 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
 - `POST /fixture/flow {"seconds":10,"perSecond":2}`: fixtures だけ。動いている daemon が送り続けるのと同じ種類の知らせ（会話の様子が 4 回に 3 回、残りは終わっていないタスクの作業項目の更新）を、各マシンに順に流す
   - 測る口に触らないので、/hitch と並べて送れる
   - fixtures に差し込む知らせ（これと /fixture/work・/fixture/conversation・/bench の session）は、その知らせのマシンの fixtures にだけ届く
-- `POST /fixture/conversation {"id":"d-review","endedAgo":300}`: fixtures だけ。会話の phase・runner・purpose・題と、ターンの始まり（`startedAgo`）・終わり（`endedAgo`）を今から数えた秒で替えた知らせを流す。`"as"` に新しい id を渡すと、写しの会話として足す
+- `POST /fixture/conversation {"id":"d-review","endedAgo":300}`: fixtures だけ。会話の phase・runner・purpose・題・結ぶタスク（`task`）・起こした会話（`parent`。委譲先にする）と、ターンの始まり（`startedAgo`）・終わり（`endedAgo`）を今から数えた秒で替えた知らせを流す。`"as"` に新しい id を渡すと、写しの会話として足す
   - fixtures の時刻は固定なので、今からの時間で決まる表示（サイドバーの「会話」の組の 24 時間の窓）はこれで確かめる
 - `POST /bench/conversation {"messages":1500,"chunk":10,"streamSeconds":5,"deltaMs":50}`: 開いている会話に、新しい控えとして発言を chunk 件ずつ流す
   - 流し終えるまでの ms と、続けて生成中の差分を流した間の画面の更新間隔・主スレッドの使用時間・body の回数・流した字数を返す

@@ -45,7 +45,7 @@ struct SidebarOutlineNode: Identifiable, Equatable {
         case .unassigned(let machine): .item(.unassigned(machine: machine))
         case .settings: .item(.settings)
         case .task(let key, _): .task(key)
-        case .conversation(let row, _): .conversation(row.key)
+        case .conversation(let row, _): .groupTask(row.task)
         case .pinned, .conversations, .machine, .column, .group, .note, .noMachine: nil
         }
     }
@@ -54,7 +54,8 @@ struct SidebarOutlineNode: Identifiable, Equatable {
 enum SidebarOutlineDestination: Equatable {
     case item(SidebarItem)
     case task(TaskKey)
-    case conversation(ConversationKey)
+    /// 「会話」の組の行。木の中の同じタスクの行まで送らない（組の行を押すとサイドバーが動くため）
+    case groupTask(TaskKey)
 }
 
 /// 木の組み立てと、木への操作（開閉・並べ替え・選択）。表示の条件と並びは `AppModel+Sidebar` の関数をそのまま使う
@@ -94,9 +95,9 @@ extension AppModel {
         ].filter { !$0.rows.isEmpty }.map { group in
             SidebarOutlineNode(
                 id: group.id, kind: .group(label: group.label, count: group.rows.count),
-                // 行の id は組の名前を含める。会話が実行中と最近終わったの間を移ると、別の行として作り直す
+                // 行の id は組の名前を含める。タスクが実行中と最近終わったの間を移ると、別の行として作り直す
                 children: group.rows.map {
-                    SidebarOutlineNode(id: "\(group.id)/\($0.key.machine.rawValue)/\($0.key.id)", kind: .conversation($0, running: group.running))
+                    SidebarOutlineNode(id: "\(group.id)/\($0.task.machine.rawValue)/\($0.task.number)", kind: .conversation($0, running: group.running))
                 },
                 expanded: isSidebarNodeExpanded(group.id))
         }
@@ -212,7 +213,7 @@ extension AppModel {
     func openSidebarOutline(_ destination: SidebarOutlineDestination) {
         switch destination {
         case .task(let key): navigate(to: .task(key, revealBoard: false), from: .sidebar)
-        case .conversation(let key): navigate(to: .conversation(key), from: .sidebar)
+        case .groupTask(let key): navigate(to: .task(key, revealBoard: false, revealSidebar: false), from: .sidebar)
         case .item(.board(let machine, let id)): navigate(to: .board(machine: machine, id: id), from: .sidebar)
         case .item(.unassigned(let machine)): navigate(to: .unassigned(machine), from: .sidebar)
         case .item(.orchestrator(let machine)): navigate(to: .orchestrator(machine), from: .sidebar)
@@ -275,10 +276,9 @@ extension AppModel {
         return value > 0 ? (value, false) : nil
     }
 
-    /// 会話の行の 2 行目（「#番号 タスクの題 · マシン名」）。タスクに結ばれていない会話はマシン名だけ
+    /// 「会話」の組の行の 2 行目（マシン名）
     func conversationRowDetail(_ row: SidebarConversations.Row) -> String {
-        let task = row.taskNumber.flatMap { number in row.taskTitle.map { "#\(number) \($0)" } }
-        return [task, machineName(row.key.machine)].compactMap { $0 }.joined(separator: " · ")
+        machineName(row.task.machine)
     }
 
     static func find(_ id: String, in nodes: [SidebarOutlineNode]) -> SidebarOutlineNode? {

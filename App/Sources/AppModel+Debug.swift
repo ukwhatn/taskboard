@@ -74,8 +74,8 @@ extension AppModel {
             "sessionFocus": sessionFocus.map { "\($0.scope)/\($0.item)" } as Any,
             "selectedTask": selectedTask.map { "\($0.machine.rawValue)/\($0.number)" } as Any,
             "sidebarConversations": [
-                "running": fleet.sidebarConversations.running.map(\.key.id), "recent": fleet.sidebarConversations.recent.map(\.key.id),
-                "ended": fleet.sidebarConversations.recent.filter(\.ended).map(\.key.id), "expanded": isSidebarNodeExpanded(SidebarNode.conversations),
+                "running": fleet.sidebarConversations.running.map { "\($0.task.number)" }, "recent": fleet.sidebarConversations.recent.map { "\($0.task.number)" },
+                "ended": fleet.sidebarConversations.recent.filter(\.ended).map { "\($0.task.number)" }, "expanded": isSidebarNodeExpanded(SidebarNode.conversations),
             ] as [String: Any],
             "phoneTaskConversation": phoneTaskItem?.description as Any,
             "phone": [
