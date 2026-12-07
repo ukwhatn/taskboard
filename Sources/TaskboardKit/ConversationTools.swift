@@ -191,6 +191,35 @@ public struct ConversationForkRequest: Codable, Hashable, Sendable {
     }
 }
 
+/// `POST /v1/conversations/{id}/handover`。`{id}` の会話に届く知らせ（委譲先の報告・会話宛ての監視・届けていない予定）を `to` の会話に移す。
+/// 会話を立ち上げ直すとき、古い会話を終了する前に新しい会話へ渡す
+public struct ConversationHandoverRequest: Codable, Hashable, Sendable {
+    public var to: String
+
+    public init(to: String) {
+        self.to = to
+    }
+}
+
+/// 引き継ぎで移したもの
+public struct ConversationHandoverResponse: Codable, Hashable, Sendable {
+    /// 起動元を移した委譲先の会話の id
+    public var delegates: [String]
+    /// 届け先を移した監視の id（動いているものだけ）
+    public var watches: [Int64]
+    /// 届け先を移した予定の id（届けていないものだけ）
+    public var wakes: [Int64]
+    /// 引き継ぎ先の起動元が古い会話だったので外した（外すと lead の候補になる）
+    public var detachedParent: Bool
+
+    public init(delegates: [String], watches: [Int64], wakes: [Int64], detachedParent: Bool) {
+        self.delegates = delegates
+        self.watches = watches
+        self.wakes = wakes
+        self.detachedParent = detachedParent
+    }
+}
+
 /// `POST /v1/conversations/{id}/rewind`。`messageID` の発言の前まで会話を戻す（`files` ならファイルも）。
 /// `expectedAgentSessionID` が今の Claude の会話 ID と違えば 409（古い画面からの要求と、送り直しの 2 回目）
 public struct ConversationRewindRequest: Codable, Hashable, Sendable {

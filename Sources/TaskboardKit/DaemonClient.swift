@@ -855,6 +855,11 @@ public final class DaemonClient: SessionSource, DaemonWriter, UsageHistorySource
         try await send("POST", "/v1/conversations/\(id)/fork", body)
     }
 
+    /// 会話の届け先（委譲先の報告・会話宛ての監視・予定）を `to` の会話に移す
+    public func handoverConversation(_ id: String, to: String) async throws -> ConversationHandoverResponse {
+        try await send("POST", "/v1/conversations/\(id)/handover", ConversationHandoverRequest(to: to))
+    }
+
     public func rewindConversation(_ id: String, _ body: ConversationRewindRequest) async throws -> ConversationRewindResponse {
         try await send("POST", "/v1/conversations/\(id)/rewind", body)
     }

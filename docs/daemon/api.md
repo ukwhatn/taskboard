@@ -150,6 +150,7 @@ daemon の HTTP と WebSocket の口の一覧。アプリ・MCP（`taskboard mcp
 | `POST /v1/conversations/{id}/control` | 両方 | 制御 | この文書・[conversations.md](conversations.md) |
 | `GET /v1/conversations/{id}/commands` | 両方 | `/` の候補 | [conversations.md](conversations.md) |
 | `POST /v1/conversations/{id}/fork` | 両方 | フォーク | [conversations.md](conversations.md) |
+| `POST /v1/conversations/{id}/handover` | 両方 | 知らせの引き継ぎ | [conversations.md](conversations.md) |
 | `POST /v1/conversations/{id}/rewind` | 両方 | 巻き戻し | [conversations.md](conversations.md) |
 | `POST /v1/conversations/{id}/rewind/undo` | 両方 | 巻き戻しの取り消し | [conversations.md](conversations.md) |
 | `POST /v1/conversations/{id}/rewind/redo` | 両方 | 巻き戻しの再適用 | [conversations.md](conversations.md) |

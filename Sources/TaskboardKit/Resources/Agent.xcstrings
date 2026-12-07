@@ -3609,6 +3609,50 @@
         }
       }
     },
+    "agent.mcp.health.sessionHandover" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この会話は host の会話でないので、from を渡す"
+          }
+        }
+      }
+    },
+    "agent.mcp.health.sessionHandover.2" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会話の知らせを引き継いだ\n- 引き継ぎ元: {{from}}\n- 引き継ぎ先: {{to}}\n- 委譲先（起動元を移した）: {{delegates}}\n- 監視: {{watches}}\n- 予定: {{wakes}}"
+          }
+        }
+      }
+    },
+    "agent.mcp.health.sessionHandover.3" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- 引き継ぎ先の起動元（引き継ぎ元）を外した。引き継ぎ先はタスクの lead の候補になる"
+          }
+        }
+      }
+    },
+    "agent.mcp.health.sessionHandover.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無し"
+          }
+        }
+      }
+    },
     "agent.mcp.health.settingsOrchestrator" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10084,6 +10128,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SessionStart hook と同じ案内（タスク・今の列・案件の列の id と名前と説明）を返す。taskboard の外で起動したセッションを紐づけた後に読む"
+          }
+        }
+      }
+    },
+    "agent.tool.session_handover" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会話に届く知らせを別の host の会話に移す。移すのは、起動した委譲先の報告（起動元）、会話宛ての動いている監視、届けていない予定の 3 つ。引き継ぎ先の起動元が引き継ぎ元なら外し、引き継ぎ先をタスクの lead の候補にする。会話を立ち上げ直すとき（/session-restart）に、新しい会話を起こしてから古い会話を終了する前に呼ぶ。タスク宛ての監視・予定は届ける時点の lead に届くので移さない"
+          }
+        }
+      }
+    },
+    "agent.tool.session_handover.from" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "引き継ぎ元の host の会話の id。省くとこの会話"
+          }
+        }
+      }
+    },
+    "agent.tool.session_handover.to" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "引き継ぎ先の host の会話の id（先頭 8 字以上で 1 つに決まればよい）"
           }
         }
       }

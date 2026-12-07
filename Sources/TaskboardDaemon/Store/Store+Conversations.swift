@@ -338,6 +338,47 @@ extension Store {
         }
     }
 
+    /// 会話の届け先を引き継ぐ：`fromConversation` の子の起動元、会話宛ての動いている監視、届けていない予定を `target` に移す。
+    /// `target` の起動元が `fromConversation` なら外す（`fromConversation` から起こした新しい会話を lead にするため）。予定の「仕掛けた会話を終了する」は移さない
+    public func handoverConversation(fromConversation: String, to target: String, at: Date = Date()) throws -> ConversationHandoverResponse {
+        let response = try database.write { db -> ConversationHandoverResponse in
+            guard try ConversationRecord.fetchOne(db, key: fromConversation) != nil else { throw Self.conversationNotFound(fromConversation) }
+            guard var targetRecord = try ConversationRecord.fetchOne(db, key: target) else { throw Self.conversationNotFound(target) }
+            var detached = false
+            if targetRecord.parentConversationId == fromConversation {
+                targetRecord.parentConversationId = nil
+                targetRecord.notifyParent = false
+                targetRecord.updatedAt = at
+                try targetRecord.update(db)
+                detached = true
+            }
+            var delegates: [String] = []
+            for var record in try ConversationRecord.filter(Column("parentConversationId") == fromConversation).fetchAll(db) where record.id != target {
+                record.parentConversationId = target
+                record.updatedAt = at
+                try record.update(db)
+                delegates.append(record.id)
+            }
+            var watches: [Int64] = []
+            for var row in try WatchRow.filter(Column("conversationId") == fromConversation && Column("state") == Watch.State.active.rawValue).fetchAll(db) {
+                row.conversationId = target
+                row.updatedAt = at
+                try row.update(db)
+                if let id = row.id { watches.append(id) }
+            }
+            var wakes: [Int64] = []
+            for var row in try WakeRow.filter(Column("conversationId") == fromConversation && Column("state") == Wake.State.pending.rawValue).fetchAll(db) {
+                row.conversationId = target
+                row.updatedAt = at
+                try row.update(db)
+                if let id = row.id { wakes.append(id) }
+            }
+            return ConversationHandoverResponse(delegates: delegates, watches: watches, wakes: wakes, detachedParent: detached)
+        }
+        changed(response.watches.map { .watch($0) } + response.wakes.map { .wake($0) })
+        return response
+    }
+
     /// 会話の記録を消す（`conversationSession` は cascade で消える）。タスクとの結び（`taskSession`）と、回答を頼んだ会話の記録は残す
     public func deleteConversation(id: String) throws {
         let schedules = try database.write { db in

@@ -45,6 +45,12 @@ extension TaskboardTools {
             name: "session_rename", description: Copy.text("agent.tool.session_rename"),
             inputSchema: schema(["conversation_id": conversationProperty, "label": property("string")], required: ["conversation_id", "label"])) { tools, args in try await tools.sessionRename(args) },
         ToolEntry(
+            name: "session_handover", description: Copy.text("agent.tool.session_handover"),
+            inputSchema: schema([
+                "to": property("string", Copy.text("agent.tool.session_handover.to")),
+                "from": property("string", Copy.text("agent.tool.session_handover.from")),
+            ], required: ["to"])) { tools, args in try await tools.sessionHandover(args) },
+        ToolEntry(
             name: "orchestrator_status", description: Copy.text("agent.tool.orchestrator_status"),
             inputSchema: schema([:])) { tools, _ in Self.describe(orchestrator: try await tools.client.orchestrator()) },
         ToolEntry(
@@ -318,6 +324,32 @@ extension TaskboardTools {
         guard let label = args.string("label") else { throw ToolError.missing("label") }
         guard let conversation = args.string("conversation_id"), !conversation.isEmpty else { throw ToolError.missing("conversation_id") }
         return try await conversationRename(conversation, title: label)
+    }
+
+    private func sessionHandover(_ args: [String: Value]) async throws -> String {
+        guard let given = args.string("to"), !given.isEmpty else { throw ToolError.missing("to") }
+        let conversations = try await client.snapshot().conversations
+        let target = try Self.conversation(given, in: conversations)
+        let from: String
+        if let source = args.string("from"), !source.isEmpty {
+            from = try Self.conversation(source, in: conversations).id
+        } else if let own = conversationID {
+            from = own
+        } else {
+            throw ToolError.invalid(Copy.text("agent.mcp.health.sessionHandover"))
+        }
+        let moved = try await client.handoverConversation(from, to: target.id)
+        func list(_ values: [String]) -> String { values.isEmpty ? Copy.text("agent.mcp.health.sessionHandover.none") : values.joined(separator: ", ") }
+        var lines = [
+            Copy.text(
+                "agent.mcp.health.sessionHandover.2",
+                [
+                    "from": from, "to": target.id, "delegates": list(moved.delegates), "watches": list(moved.watches.map { "\($0)" }),
+                    "wakes": list(moved.wakes.map { "\($0)" }),
+                ])
+        ]
+        if moved.detachedParent { lines.append(Copy.text("agent.mcp.health.sessionHandover.3")) }
+        return lines.joined(separator: "\n")
     }
 
     // MARK: オーケストレーター・設定

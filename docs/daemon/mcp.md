@@ -165,6 +165,7 @@
 | `session_history` | 会話の直近の発言 | 不要 |
 | `session_rename` | 会話の題を変える | 不要 |
 | `session_exit` | 自分の会話を、このターンの後に終了する | 不要 |
+| `session_handover` | 会話に届く知らせ（委譲先の報告・会話宛ての監視・予定）を別の会話に移す | 不要 |
 
 ### `session_start`
 

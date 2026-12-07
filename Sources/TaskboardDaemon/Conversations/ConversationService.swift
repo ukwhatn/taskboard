@@ -1065,6 +1065,22 @@ public actor ConversationService {
         ((try? environment.store.conversations()) ?? []).filter { $0.notifyParent && $0.parentNoticeAt != nil }.map(\.id)
     }
 
+    /// 会話の届け先を引き継ぐ（`Store.handoverConversation`）。移した委譲先と、起動元を外した引き継ぎ先は記録を読み直す
+    func handover(_ id: String, _ request: ConversationHandoverRequest) async throws -> ConversationHandoverResponse {
+        guard request.to != id else { throw ConversationError.invalid("引き継ぎ先が引き継ぎ元と同じ") }
+        guard try environment.store.conversation(id: request.to) != nil else { throw Self.notFound(request.to) }
+        let response = try environment.store.handoverConversation(fromConversation: id, to: request.to, at: environment.now())
+        for moved in response.delegates { await conversations[moved]?.reloadRecord() }
+        if response.detachedParent { await conversations[request.to]?.reloadRecord() }
+        environment.logger.info(
+            "conversation handed over",
+            metadata: [
+                "from": .string(id), "to": .string(request.to), "delegates": .stringConvertible(response.delegates.count),
+                "watches": .stringConvertible(response.watches.count), "wakes": .stringConvertible(response.wakes.count),
+            ])
+        return response
+    }
+
     /// 起こした側を替える。`fromConversation` の子を `to` の会話の子にする
     func reparent(fromConversation: String, to target: String) async {
         let moved = (try? environment.store.reparentConversations(fromConversation: fromConversation, to: target)) ?? []

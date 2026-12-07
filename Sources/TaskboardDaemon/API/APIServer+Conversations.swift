@@ -90,6 +90,10 @@ extension APIServer {
             let body = try await request.decode(as: ConversationForkRequest.self, context: context)
             return try await mapConversationError { try json(try await service().fork(id(context), body), encoder) }
         }
+        v1.post("conversations/{id}/handover") { request, context in
+            let body = try await request.decode(as: ConversationHandoverRequest.self, context: context)
+            return try await mapConversationError { try json(try await service().handover(id(context), body), encoder) }
+        }
         v1.post("conversations/{id}/rewind") { request, context in
             let body = try await request.decode(as: ConversationRewindRequest.self, context: context)
             return try await mapConversationError { try json(try await service().rewind(id(context), body), encoder) }

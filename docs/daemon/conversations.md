@@ -671,6 +671,14 @@ Claude の会話のターンが API に繋がらずに終わると、ネット�
 ### 親を移す
 
 - オーケストレーターの破棄して再起動は、古い会話の委譲先の親を新しい会話に移す
+- `POST /v1/conversations/{id}/handover {to}`（Kit の `ConversationHandoverRequest`、MCP の `session_handover`）は、`{id}` の会話に届く知らせを `to` の会話に移す（`Store.handoverConversation`。1 つのトランザクション）
+  - 委譲先の起動元（`parentConversationId`）
+  - 会話宛ての監視のうち動いているもの（`watch.conversationId`）
+  - 会話宛ての予定のうち届けていないもの（`wake.conversationId`）。「仕掛けた会話を終了する」（`closeConversationId`）は移さない
+  - `to` の起動元が `{id}` なら外し、知らせの印も切る。`{id}` から起こした新しい会話は委譲先でなくなり、タスクの lead の候補になる（[integrations.md](integrations.md)「届け先」）
+  - タスク宛ての監視・予定は、届ける時点の lead に届くので移さない
+  - 返すのは移した委譲先・監視・予定の id と、起動元を外したか（`ConversationHandoverResponse`）
+  - 会話を立ち上げ直すとき（スキルの /session-restart）に、新しい会話を起こしてから古い会話を終了する前に呼ぶ
 
 ## 止める・終了する・削除する・再開する
 
