@@ -11,8 +11,9 @@ extension MachineState {
     }
 
     /// lead の印のあるタスクでの会話の役割（SessionStart の案内と `session_guide`）。起動した会話のタスクに印があれば lead の委譲先、
-    /// 委譲先でない会話（`conversation` が nil の TUI を含む）のタスクに印があれば lead
+    /// 委譲先でも定期起動の回でもない会話（`conversation` が nil の TUI を含む）のタスクに印があれば lead
     public func leadRole(task: BoardTask, conversation: Conversation?) -> LeadRole {
+        if conversation?.purpose == .schedule { return .none }
         if let conversation, isDelegate(conversation), let parentID = conversation.parentConversationID,
             let parentTask = conversations[ConversationKey(machine: conversation.machine, id: parentID)]?.taskNumber,
             tasks[TaskKey(machine: conversation.machine, number: parentTask)]?.isLead == true

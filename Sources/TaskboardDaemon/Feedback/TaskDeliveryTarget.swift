@@ -2,7 +2,8 @@ import Foundation
 import TaskboardKit
 
 /// タスクの lead（回答・レビュー・リンクの知らせの届け先）。タスクに結ばれた会話（`conversation.taskNumber`。止まっていてもよい）から、
-/// 委譲先（`MachineState.isDelegate`）を除き、残りで最後に結んだものを選ぶ。全部が委譲先なら全部から選ぶ。会話が無ければ、最後に結んだ止まった TUI
+/// 定期起動の回の会話（`purpose == .schedule`）と委譲先（`MachineState.isDelegate`）を除き、残りで最後に結んだものを選ぶ。全部が委譲先なら全部から選ぶ。
+/// 会話が無ければ、最後に結んだ止まった TUI。それも無ければ（定期起動の回だけを束ねるタスク）、最後に結んだ定期起動の回
 enum TaskDeliveryTarget: Hashable, Sendable {
     /// host の会話（止まっていてもよい）
     case conversation(String)
@@ -31,17 +32,27 @@ enum TaskDeliveryTarget: Hashable, Sendable {
         for sessionID in linkedAt.keys { owners[sessionID] = await conversationOwning(sessionID) }
 
         var candidates: [(target: TaskDeliveryTarget, linkedAt: Date, delegate: Bool)] = []
+        var scheduled: [(target: TaskDeliveryTarget, linkedAt: Date)] = []
         for conversation in machine.conversations(of: task) {
             let linked = linkedAt.filter { owners[$0.key] == conversation.id }.values.max() ?? conversation.createdAt
-            candidates.append((.conversation(conversation.id), linked, machine.isDelegate(conversation)))
+            if conversation.purpose == .schedule {
+                scheduled.append((.conversation(conversation.id), linked))
+            } else {
+                candidates.append((.conversation(conversation.id), linked, machine.isDelegate(conversation)))
+            }
         }
         if !candidates.isEmpty {
             let roots = candidates.filter { !$0.delegate }
-            return (roots.isEmpty ? candidates : roots).max { a, b in
-                (a.linkedAt, String(describing: a.target)) < (b.linkedAt, String(describing: b.target))
-            }?.target
+            return latest((roots.isEmpty ? candidates : roots).map { ($0.target, $0.linkedAt) })
         }
         // 会話の /clear の前の ID は、その会話がほかのタスクに移っていても止まった TUI ではない
-        return machine.stoppedSessions(of: task).first { $0.agent == claude && owners[$0.sessionID] == nil }.map { .stoppedTerminal(agentSessionID: $0.sessionID) }
+        if let stopped = machine.stoppedSessions(of: task).first(where: { $0.agent == claude && owners[$0.sessionID] == nil }) {
+            return .stoppedTerminal(agentSessionID: stopped.sessionID)
+        }
+        return latest(scheduled)
+    }
+
+    private static func latest(_ candidates: [(target: TaskDeliveryTarget, linkedAt: Date)]) -> TaskDeliveryTarget? {
+        candidates.max { a, b in (a.linkedAt, String(describing: a.target)) < (b.linkedAt, String(describing: b.target)) }?.target
     }
 }

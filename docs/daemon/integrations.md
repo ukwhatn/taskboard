@@ -100,6 +100,7 @@ daemon は、終端列以外の全タスクのリンクの PR を `gh pr view` �
 知らせを届ける lead は `TaskDeliveryTarget` が選ぶ。
 
 - タスクに結ばれた host の会話（`conversation.taskNumber`。止まっていてもよい）から選ぶ
+  - 定期起動の回の会話（`purpose` が `schedule`）は除く。回の会話が lead になると、タスク宛ての依頼・回答・リンクの知らせが、終了した回の会話を起こして届くため
   - 起こした側が分かるもの（委譲先。Kit の `MachineState.isDelegate`）は除く
   - 残りのうち、最後に結んだもの
   - 全部が委譲先なら、全部から選ぶ
@@ -108,6 +109,7 @@ daemon は、終端列以外の全タスクのリンクの PR を `gh pr view` �
   - 記録が無ければ、会話を作った時刻
 - 会話が無ければ、Kit の `MachineState.stoppedSessions` のうち最後に結んだ Claude の TUI
   - 会話の `/clear` の前の ID は除く
+- それも無ければ（定期起動の回だけを結ぶタスク）、最後に結んだ定期起動の回の会話
 - MCP の `task_get` の会話・セッション・止まったセッションと、`session_resume` の既定も、同じ Kit の見分けを使う
 
 #### 届け方
