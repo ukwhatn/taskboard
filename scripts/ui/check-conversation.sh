@@ -1,7 +1,7 @@
 #!/bin/bash
 # Mac の会話の画面を確かめる: 会話の一覧（ChatList）が発言を置くか、開いたときと流し込んだ後に下端にいるか、上へ送ると［最新のメッセージへ］が出て押すと下端へ戻るか、
 # 会話が書いたタスクのリンクを押すと会話のマシンのタスクが開き、リンクでない #番号は文字のまま残るか、
-# 文をなぞって選ぶと選んだ文が取れ、右クリックのメニューの頭が［コピー］になるか、入力欄が窓の中に出てフォーカスを持つか。
+# 文をなぞって選ぶと選んだ文が取れ、右クリックのメニューの頭が［コピー］になるか、入力欄が窓の中に出てフォーカスを持つか、サイドバーが窓より長くても開いたときに下端にいるか。
 # fixtures の conversations の c-tools を全面で開き、/bench/conversation で発言を足して一覧を窓より長くする。
 # なぞりは /drag、押すのは /click（どちらもアプリの中でイベントを作る）。メニューは開かず項目だけを /chat/menu で読み、クリップボードには書かない。各段を $out/conversation-*.png に撮る。
 #
@@ -106,5 +106,21 @@ check "選んだ文は 1 つ目の文から始まる" "$(python3 -c 'import sys;
 check "選んだ文は 2 つ目の文を含む" "$(python3 -c 'import sys; print(bool(sys.argv[1]) and bool(sys.argv[2]) and sys.argv[2].replace("_", " ") in sys.argv[1])' "$selected" "${second:-}")" True
 check "右クリックのメニューの頭は［コピー］" "$(ui_get /chat/menu | field 'd["items"][0]["title"] + ":" + str(d["items"][0]["enabled"])' 2>/dev/null)" "コピー:True"
 shot selected
+
+# サイドバーが窓より長いとき（窓 1600×800・ピン留め 7 件）も、開いたときに会話の一覧が下端にいる。
+# /conversation/scroll は会話の一覧（ChatListScrollView）だけを測る（前は中身の一番高い NSScrollView を測り、サイドバーが長いとサイドバーの下端を見ていた）
+pins="118 120 125 128 131 109 110"
+for n in $pins; do ui_post /sidebar/pin "{\"number\": $n, \"machine\": \"fixture-studio\", \"pinned\": true}" >/dev/null; done
+ui_post /task/close >/dev/null
+ui_frame 1600 800
+ui_post /navigate '{"url": "taskboard://conversation/fixture-studio/c-tools"}' >/dev/null
+sleep 3
+# /outline の行の位置は画面の座標なので、窓の下端（/windows の主ウィンドウの枠）と比べる
+read -r wy wh < <(ui_get /windows | field '" ".join(str(w["frame"][k]) for w in d["windows"] if w["main"] for k in "yh")')
+sidebar_overflows() { ui_get /outline | python3 -c 'import json,sys; r=json.load(sys.stdin)["rows"]; print(r[-1]["frame"]["y"] + r[-1]["frame"]["h"] > int(sys.argv[1]))' "$((wy + wh))"; }
+check "サイドバーが窓より長い" "$(sidebar_overflows)" True
+check "サイドバーが長くても、開いたときは下端" "$(at_bottom)" True
+shot open-long-sidebar
+for n in $pins; do ui_post /sidebar/pin "{\"number\": $n, \"machine\": \"fixture-studio\", \"pinned\": false}" >/dev/null; done
 
 [ "$fails" -eq 0 ] && echo "すべて通った" || { echo "$fails 件が通らなかった"; exit 1; }

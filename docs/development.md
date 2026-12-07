@@ -267,7 +267,7 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
   - 置き換わる前後に /screenshot を撮って、思考の行の高さと位置が動かないかを見る（fixtures `chat-thinking` の c-think を開いて）
 - `POST /bench/table {"rows":50,"columns":6}`: 開いている会話に大きな表を含む発言を 1 つ届け、描き終わるまでの ms と、会話の一覧の中の NSTextView の数（listTextViews。行の文は NSTextView にしないので 0）を返す
 - `POST /bench/older {"messages":200}`: 開いている会話の前に、古いページを読んだのと同じに人の発言（「古いページ 0」が一番古い）を加える。一番上まで送ってから加え、見ている所が飛ばないかを撮って確かめる
-- `POST /conversation/scroll {"dy":20,"steps":240,"intervalMs":16,"back":false}`（Mac）: 窓の中で中身が一番高い NSScrollView に、ピクセル単位のホイールを 1 フレームずつ渡す
+- `POST /conversation/scroll {"dy":20,"steps":240,"intervalMs":16,"back":false}`（Mac）: 会話の一覧（`ChatListScrollView`。2 つ並べているときは中身の高い方）に、ピクセル単位のホイールを 1 フレームずつ渡す。会話の一覧が無ければ 404 の「会話の一覧が無い」を返す（ほかの NSScrollView は測らない。前は中身の一番高い NSScrollView を選び、サイドバーが会話より長いとサイドバーを測っていた）
   - 会話が短いとサイドバーの List を選ぶので、/bench/conversation で流し込んでから使う
   - back なら同じだけ戻す。合成したホイールには窓が付かないので、一覧の NSScrollView に直に渡す（窓に渡しても一覧は動くが、それは /wheel で確かめる）
   - untilEdge で端に着いたら止め、trackpad で phase（began・changed・ended）と momentum の付いたなでにし、settleMs だけ待って位置を読み直す

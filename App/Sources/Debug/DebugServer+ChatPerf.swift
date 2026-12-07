@@ -192,13 +192,15 @@ extension DebugServer {
             guard let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }), let content = window.contentView else {
                 return .json(404, ["error": "窓が無い"])
             }
-            // 会話の列は窓の中で中身が一番高い NSScrollView。その真ん中（窓の左下が原点）に渡す
-            let scrollView = Self.allScrollViews(in: content).max { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) }
-            let frame = scrollView.map { $0.convert($0.bounds, to: nil) } ?? content.convert(content.bounds, to: nil)
+            // 会話の一覧（ChatListScrollView）の真ん中（窓の左下が原点）に渡す。中身の高さで選ぶと、サイドバーが会話より長いときにサイドバーを測った。
+            // 会話を 2 つ並べているときは中身の高い方
+            guard let scrollView = Self.allScrollViews(in: content).filter({ $0 is ChatListScrollView })
+                .max(by: { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) })
+            else { return .json(404, ["error": "会話の一覧が無い"]) }
+            let frame = scrollView.convert(scrollView.bounds, to: nil)
             let point = NSPoint(x: frame.midX, y: frame.midY)
             let top = NSScreen.screens.first?.frame.maxY ?? 0
             func position() -> [String: Double] {
-                guard let scrollView else { return [:] }
                 let offset = scrollView.documentVisibleRect.origin.y
                 let gap = (scrollView.documentView?.frame.height ?? 0) - scrollView.contentView.bounds.height - offset
                 return ["offset": offset, "gap": gap, "viewport": scrollView.contentView.bounds.height, "insetTop": scrollView.contentInsets.top, "insetBottom": scrollView.contentInsets.bottom]
@@ -217,7 +219,7 @@ extension DebugServer {
                 // CGEvent から作った NSEvent には窓が付かず、窓に渡すと行の NSHostingView が受けて捨て、一覧が動かなかった（D3・D4 の測りが動かない一覧を測っていた）。
                 // 一覧の NSScrollView に直に渡す（本物のホイールも、行が受けなかった分は responder chain でここに着く）。local monitor に見せるため列にも入れる
                 NSApp.postEvent(event, atStart: false)
-                if let scrollView { scrollView.scrollWheel(with: event) } else { window.sendEvent(event) }
+                scrollView.scrollWheel(with: event)
             }
             /// 1 つの向きに steps 回送る。untilEdge なら端に着いたところで止める
             func leg(_ delta: Double) async {
@@ -227,10 +229,10 @@ extension DebugServer {
                     try? await Task.sleep(for: interval)
                 }
                 for _ in 0..<steps {
-                    let before = scrollView?.documentVisibleRect.origin.y
+                    let before = scrollView.documentVisibleRect.origin.y
                     wheel(delta, phase: trackpad ? .changed : nil)
                     try? await Task.sleep(for: interval)
-                    still = scrollView?.documentVisibleRect.origin.y == before ? still + 1 : 0
+                    still = scrollView.documentVisibleRect.origin.y == before ? still + 1 : 0
                     if untilEdge, still >= 8 { break }
                 }
                 guard trackpad else { return }
@@ -265,7 +267,7 @@ extension DebugServer {
                 "offset": ["before": before["offset"] ?? -1, "top": turned["offset"] ?? -1, "after": after["offset"] ?? -1],
                 "position": ["before": before, "turned": turned, "after": after, "settled": position()],
                 "hit": ["before": hitBefore, "after": hit()],
-                "foundScrollView": scrollView != nil, "scrollViews": Self.scrollViews(in: content),
+                "foundScrollView": true, "scrollViews": Self.scrollViews(in: content),
             ])
             #else
             // iPhone・iPad: {"dy": 40, "steps": 60, "intervalMs": 32, "settleMs": 0}。一覧の UIScrollView の位置を 1 回ごとに dy だけ上へずらし（負なら下へ）、人がなでたことにする（delegate の始めと終わりを送る）。
