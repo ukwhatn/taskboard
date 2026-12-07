@@ -41,6 +41,8 @@ enum AppPreferences {
     static let taskPresentationKey = ClientPref.taskPresentation.rawValue
     /// iPhone の根に出す案件（`AppModel.phoneScope`）
     static let phoneScopeKey = "phone.scope"
+    /// iPhone の案件の画面の絞り込み（`BoardFilter`）
+    static let phoneBoardFilterKey = "phone.boardFilter"
     /// ホームの形（`HomeLayout`。⌘B）
     static let homeLayoutKey = "home.layout"
     static let taskPanelWidthKey = "taskPanel.width"
