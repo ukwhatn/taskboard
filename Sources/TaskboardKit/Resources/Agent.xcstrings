@@ -199,6 +199,17 @@
         }
       }
     },
+    "agent.guidance.ask.delegate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- 人への問い: この会話は lead の委譲先。問い・文案・手作業の依頼は ask_user・doc_publish の questions・work_update の blocker_kind manual で出さず、session_prompt で lead の会話（conversation_id: {{parent}}）に送る"
+          }
+        }
+      }
+    },
     "agent.guidance.board" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -228,6 +239,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "- 列（移すときは説明に従う）:"
+          }
+        }
+      }
+    },
+    "agent.guidance.lead.board" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "案件「{{board}}」の lead への追加の指示:"
           }
         }
       }
@@ -3891,6 +3913,61 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "- {{name}} の利用枠: "
+          }
+        }
+      }
+    },
+    "agent.mcp.lead.cleared" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- lead の印を外した"
+          }
+        }
+      }
+    },
+    "agent.mcp.lead.instructions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- lead への追加の指示（既定の文の後ろに追加する）:"
+          }
+        }
+      }
+    },
+    "agent.mcp.lead.instructions.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- lead への追加の指示: なし（既定の文だけ）"
+          }
+        }
+      }
+    },
+    "agent.mcp.lead.line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- lead: このタスクは lead（会話の案内に lead への指示が入る）"
+          }
+        }
+      }
+    },
+    "agent.mcp.lead.set" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- lead の印を付けた"
           }
         }
       }
@@ -8466,7 +8543,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "案件の名前・起動プロンプト・マージ後に進める列・アーカイブ・起動の既定（launch_*）と、列（追加・削除・名前・説明・折りたたむ・列の起動プロンプト）を変える。タスクが残る列を削除するときは reassign で移す先を渡す。「完了」の列は削除できない"
+            "value" : "案件の名前・起動プロンプト・マージ後に進める列・アーカイブ・起動の既定（launch_*）・lead への追加の指示と、列（追加・削除・名前・説明・折りたたむ・列の起動プロンプト）を変える。タスクが残る列を削除するときは reassign で移す先を渡す。「完了」の列は削除できない"
           }
         }
       }
@@ -8566,6 +8643,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "true なら起動のときに worktree を切る"
+          }
+        }
+      }
+    },
+    "agent.tool.board_update.lead_instructions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lead の会話への指示のうち、この案件だけで既定の文の後ろに追加する文。空文字で外し、既定の文だけにする"
           }
         }
       }
@@ -10435,7 +10523,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "タスクの題・列・案件・備考・期日・リンク・セッションの紐づけを変える。列は案件の列の説明に従い、確認できた事実に対応する移動だけにする（PR の状態による review・deploying への移動は daemon が自動で行う）。列か案件を移すと、移した先の説明を返す"
+            "value" : "タスクの題・列・案件・備考・期日・リンク・セッションの紐づけ・lead の印を変える。列は案件の列の説明に従い、確認できた事実に対応する移動だけにする（PR の状態による review・deploying への移動は daemon が自動で行う）。列か案件を移すと、移した先の説明を返す"
           }
         }
       }
@@ -10458,6 +10546,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "YYYY-MM-DD。空文字で削除する"
+          }
+        }
+      }
+    },
+    "agent.tool.task_update.lead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "true で lead の印を付け、false で外す。印のあるタスクはサイドバーの先頭の「lead」の組に出て、委譲先でない会話の案内に lead への指示が入り、会話の起動では案件の起動プロンプトの代わりに lead の最初の指示を送る"
           }
         }
       }

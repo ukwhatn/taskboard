@@ -10,8 +10,8 @@ struct ConversationContext: Sendable {
     /// 確かめた版の CLI と環境。使ってよい版が無ければ投げる
     var launch: @Sendable () async throws -> EngineLaunch
     var attachments: AttachmentStore?
-    /// プロセス（thread）を起こしたときに入れる案内（SessionStart の案内と同じ文）
-    var guide: @Sendable (_ task: Int) async -> String?
+    /// プロセス（thread）を起こしたときに入れる案内（SessionStart の案内と同じ文）。会話の id で lead とその委譲先を見分ける
+    var guide: @Sendable (_ task: Int, _ conversationID: String) async -> String?
     /// 入力待ち（idle）に入った（回答の配送）
     var becameIdle: @Sendable (_ conversationID: String) async -> Void
     var logger: Logger

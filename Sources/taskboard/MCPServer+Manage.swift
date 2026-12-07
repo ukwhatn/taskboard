@@ -35,6 +35,7 @@ extension TaskboardTools {
                 "board": property("string", Copy.text("agent.tool.board_update.board")),
                 "name": property("string"),
                 "prompt_template": property("string", Copy.unfilled("agent.tool.board_update.prompt_template")),
+                "lead_instructions": property("string", Copy.text("agent.tool.board_update.lead_instructions")),
                 "merge_target": property("string", Copy.text("agent.tool.board_update.merge_target"), enum: MergeTarget.allCases.map(\.rawValue)),
                 "archived": property("boolean", Copy.text("agent.tool.board_update.archived")),
                 "edit_columns": property("array", items: columnEditSchema),
@@ -143,6 +144,12 @@ extension TaskboardTools {
             return "  - " + SessionGuidance.columnLine(column) + flags.map { " ・ " + $0 }.joined()
         }
         lines.append(describe(launchDefaults: board.launchDefaults))
+        if board.leadInstructions.isEmpty {
+            lines.append(Copy.text("agent.mcp.lead.instructions.none"))
+        } else {
+            lines.append(Copy.text("agent.mcp.lead.instructions"))
+            lines += board.leadInstructions.split(separator: "\n", omittingEmptySubsequences: false).map { "  " + $0 }
+        }
         return lines.joined(separator: "\n")
     }
 
@@ -196,6 +203,7 @@ extension TaskboardTools {
         var request = BoardUpdateRequest()
         request.name = args.string("name")
         request.promptTemplate = args.string("prompt_template")
+        request.leadInstructions = args.string("lead_instructions")
         request.archived = args.bool("archived")
         if let raw = args.string("merge_target") {
             guard let target = MergeTarget(rawValue: raw) else { throw ToolError.invalid(Self.invalidChoice("merge_target", ["deploying", "done"])) }

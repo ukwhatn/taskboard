@@ -10,6 +10,19 @@ extension MachineState {
         return parent.purpose != .orchestrator
     }
 
+    /// lead の印のあるタスクでの会話の役割（SessionStart の案内と `session_guide`）。起動した会話のタスクに印があれば lead の委譲先、
+    /// 委譲先でない会話（`conversation` が nil の TUI を含む）のタスクに印があれば lead
+    public func leadRole(task: BoardTask, conversation: Conversation?) -> LeadRole {
+        if let conversation, isDelegate(conversation), let parentID = conversation.parentConversationID,
+            let parentTask = conversations[ConversationKey(machine: conversation.machine, id: parentID)]?.taskNumber,
+            tasks[TaskKey(machine: conversation.machine, number: parentTask)]?.isLead == true
+        {
+            return .delegateOfLead(parent: parentID)
+        }
+        if let conversation, isDelegate(conversation) { return .none }
+        return task.isLead ? .lead : .none
+    }
+
     /// その会話が起こした会話（lead の［状態］に並べる）。作った順
     public func delegates(of conversation: Conversation) -> [Conversation] {
         conversations.values.filter { $0.machine == conversation.machine && $0.parentConversationID == conversation.id && $0.id != conversation.id }
@@ -61,4 +74,12 @@ extension MachineState {
             .sorted { ($0.linkedAt, $0.id) > ($1.linkedAt, $1.id) }
             .filter { seen.insert($0.sessionID).inserted }
     }
+}
+
+/// lead の印のあるタスクでの会話の役割
+public enum LeadRole: Hashable, Sendable {
+    case none
+    case lead
+    /// lead の会話が起動した委譲先。`parent` は lead の会話の id
+    case delegateOfLead(parent: String)
 }

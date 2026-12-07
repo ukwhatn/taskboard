@@ -122,6 +122,7 @@ public final class Store: Sendable {
         registerDocHiddenMigration(&migrator)  // v54（Store+Documents）
         registerDraftClosedMigration(&migrator)  // v55（Store+DocDrafts）
         registerJudgmentNoticeMigration(&migrator)  // v56（Store+JudgmentNotices）
+        registerLeadMigration(&migrator)  // v57（Store+Lead）
         return migrator
     }
 
@@ -341,6 +342,7 @@ public final class Store: Sendable {
             if let note = request.note { row.note = note }
             if request.clearDue { row.due = nil } else if let due = request.due { row.due = due }
             if let status = request.status { try Self.apply(status, to: &row) }
+            if let lead = request.lead { Self.apply(lead: lead, to: &row) }
             row.updatedAt = Date()
             try row.update(db)
             for url in request.addLinks where !url.isEmpty {
@@ -636,7 +638,7 @@ public final class Store: Sendable {
                 },
                 createdAt: row.createdAt, promptTemplate: row.promptTemplate, archived: row.archivedAt != nil,
                 launchDefaults: row.launchDefaults.flatMap { try? JSONDecoder().decode(LaunchDefaults.self, from: Data($0.utf8)) },
-                mergeTarget: MergeTarget(rawValue: row.mergeTarget) ?? .deploying)
+                mergeTarget: MergeTarget(rawValue: row.mergeTarget) ?? .deploying, leadInstructions: row.leadInstructions)
         }
     }
 
@@ -689,6 +691,7 @@ public final class Store: Sendable {
                 },
                 importedID: row.importedId,
                 statusNote: row.statusText.flatMap { text in row.statusSetAt.map { TaskStatusNote(text: text, conversationID: row.statusConversationId, setAt: $0) } },
+                leadAt: row.leadAt,
                 createdAt: row.createdAt, updatedAt: row.updatedAt)
         }
     }
@@ -769,6 +772,8 @@ struct BoardRow: Codable, FetchableRecord, PersistableRecord {
     var launchDefaults: String? = nil
     /// `MergeTarget` の rawValue
     var mergeTarget: String = MergeTarget.deploying.rawValue
+    /// lead の会話に既定の文の後ろへ追加する指示
+    var leadInstructions: String = ""
 }
 
 struct ColumnRow: Codable, FetchableRecord, PersistableRecord {
@@ -798,6 +803,8 @@ struct TaskRow: Codable, FetchableRecord, MutablePersistableRecord {
     var statusText: String? = nil
     var statusConversationId: String? = nil
     var statusSetAt: Date? = nil
+    /// lead の印を付けた時刻。NULL は lead でない
+    var leadAt: Date? = nil
 
     mutating func didInsert(_ inserted: InsertionSuccess) {
         number = inserted.rowID

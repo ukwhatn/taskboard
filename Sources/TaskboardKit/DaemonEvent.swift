@@ -221,10 +221,12 @@ public struct TaskUpdateRequest: Codable, Hashable, Sendable {
     public var removeLinkIDs: [Int64]
     /// 状態の文を書く（空の文で外す）
     public var status: TaskStatusUpdate?
+    /// lead の印を付ける（true）・外す（false）
+    public var lead: Bool?
 
     public init(
         title: String? = nil, note: String? = nil, columnID: String? = nil, boardID: String? = nil, due: String? = nil, clearDue: Bool = false,
-        addLinks: [String] = [], removeLinkIDs: [Int64] = [], status: TaskStatusUpdate? = nil
+        addLinks: [String] = [], removeLinkIDs: [Int64] = [], status: TaskStatusUpdate? = nil, lead: Bool? = nil
     ) {
         self.title = title
         self.note = note
@@ -235,6 +237,7 @@ public struct TaskUpdateRequest: Codable, Hashable, Sendable {
         self.addLinks = addLinks
         self.removeLinkIDs = removeLinkIDs
         self.status = status
+        self.lead = lead
     }
 }
 

@@ -44,14 +44,19 @@ public enum ColumnGuide {
 public enum SessionGuidance {
     /// 今の列と、案件の全部の列の id・名前・説明つきの案内。`machineName` は daemon が動く Mac の呼び名（hook は同じ Mac で動くので「この Mac」）。
     /// SessionStart hook と MCP の `session_guide` が同じ文を返す
-    public static func text(task: BoardTask, board: Board?, machineName: String) -> String {
+    /// `role` は lead の印のあるタスクでの会話の役割（`MachineState.leadRole`）。lead には既定の文と案件の追加の文を、lead の委譲先には問いの送り先を案内する
+    public static func text(task: BoardTask, board: Board?, machineName: String, role: LeadRole = .none) -> String {
         var lines = [Copy.text("agent.guidance.linked", ["number": "\(task.number)", "title": task.title]), Copy.text("agent.guidance.machine", ["machine": machineName])]
         if let board { lines.append(Copy.text("agent.guidance.board", ["board": board.name])) }
         if let current = board?.orderedColumns.first(where: { $0.id == task.columnID }) {
             lines.append(Copy.text("agent.guidance.column", ["column": columnName(current)]))
         }
         lines.append(Copy.text("agent.guidance.update"))
-        lines.append(Copy.text("agent.guidance.ask"))
+        if case .delegateOfLead(let parent) = role {
+            lines.append(Copy.text("agent.guidance.ask.delegate", ["parent": parent]))
+        } else {
+            lines.append(Copy.text("agent.guidance.ask"))
+        }
         if task.title == untitledTaskTitle {
             lines.append(Copy.text("agent.guidance.untitled"))
         }
@@ -59,8 +64,26 @@ public enum SessionGuidance {
             lines.append(Copy.text("agent.guidance.columns"))
             lines += board.orderedColumns.map { "  - " + columnLine($0) }
         }
+        if role == .lead {
+            lines.append(leadInstructions(board: board))
+        }
         return lines.joined(separator: "\n")
     }
+
+    /// lead の会話への指示。全案件で同じ既定の文の後ろに、案件の追加の文（`Board.leadInstructions`）を続ける
+    public static func leadInstructions(board: Board?) -> String {
+        var text = defaultLeadInstructions
+        if let board, !board.leadInstructions.isEmpty {
+            text += "\n" + Copy.text("agent.guidance.lead.board", ["board": board.name]) + "\n" + board.leadInstructions
+        }
+        return text
+    }
+
+    /// lead の会話への指示の既定の文（全案件で同じ）
+    public static let defaultLeadInstructions = Copy.prompt("lead-guidance")
+
+    /// lead の印のあるタスクで会話を起動したときの最初の指示（案件と列の起動プロンプトの代わり。`PromptTemplate.template(for:in:)`）
+    public static let leadStartTemplate = Copy.template("lead-start")
 
     /// `id（名前）`
     public static func columnName(_ column: BoardColumn) -> String { "\(column.id)（\(column.label)）" }

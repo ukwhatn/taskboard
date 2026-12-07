@@ -16,10 +16,12 @@ public struct Board: Codable, Hashable, Identifiable, Sendable {
     public var launchDefaults: LaunchDefaults?
     /// PR がマージされたタスクを進める先（99_history Q3）
     public var mergeTarget: MergeTarget
+    /// lead の会話への指示のうち、この案件で既定の文（`SessionGuidance.defaultLeadInstructions`）の後ろに追加する文。空なら既定の文だけ
+    public var leadInstructions: String
 
     public init(
         id: String, machine: MachineID, name: String, position: Int, columns: [BoardColumn], createdAt: Date, promptTemplate: String = "",
-        archived: Bool = false, launchDefaults: LaunchDefaults? = nil, mergeTarget: MergeTarget = .deploying
+        archived: Bool = false, launchDefaults: LaunchDefaults? = nil, mergeTarget: MergeTarget = .deploying, leadInstructions: String = ""
     ) {
         self.id = id
         self.machine = machine
@@ -31,6 +33,7 @@ public struct Board: Codable, Hashable, Identifiable, Sendable {
         self.archived = archived
         self.launchDefaults = launchDefaults
         self.mergeTarget = mergeTarget
+        self.leadInstructions = leadInstructions
     }
 
     public init(from decoder: any Decoder) throws {
@@ -45,6 +48,7 @@ public struct Board: Codable, Hashable, Identifiable, Sendable {
         archived = try c.decodeIfPresent(Bool.self, forKey: .archived) ?? false
         launchDefaults = try c.decodeIfPresent(LaunchDefaults.self, forKey: .launchDefaults)
         mergeTarget = try c.decodeIfPresent(MergeTarget.self, forKey: .mergeTarget) ?? .deploying
+        leadInstructions = try c.decodeIfPresent(String.self, forKey: .leadInstructions) ?? ""
     }
 
     /// 列の並び（`position` の順）。画面に列を並べるときと、隣の列を引くときはこれを使う
@@ -299,13 +303,15 @@ public struct BoardTask: Codable, Hashable, Identifiable, Sendable {
     public var importedID: Int?
     /// 会話が書いた状態の文（`task_status`）
     public var statusNote: TaskStatusNote?
+    /// lead の印を付けた時刻（サイドバーの lead の組の並び）。nil は lead でない
+    public var leadAt: Date?
     public var createdAt: Date
     public var updatedAt: Date
 
     public init(
         machine: MachineID, number: Int, boardID: String, columnID: String, title: String, note: String = "", due: String? = nil,
         links: [TaskLink] = [], sessions: [TaskSessionRef] = [], importedID: Int? = nil, statusNote: TaskStatusNote? = nil,
-        createdAt: Date, updatedAt: Date
+        leadAt: Date? = nil, createdAt: Date, updatedAt: Date
     ) {
         self.machine = machine
         self.number = number
@@ -318,11 +324,12 @@ public struct BoardTask: Codable, Hashable, Identifiable, Sendable {
         self.sessions = sessions
         self.importedID = importedID
         self.statusNote = statusNote
+        self.leadAt = leadAt
         self.createdAt = createdAt
         self.updatedAt = updatedAt
     }
 
-    private enum CodingKeys: String, CodingKey { case machine, number, boardID, columnID, title, note, due, links, sessions, importedID, statusNote, createdAt, updatedAt }
+    private enum CodingKeys: String, CodingKey { case machine, number, boardID, columnID, title, note, due, links, sessions, importedID, statusNote, leadAt, createdAt, updatedAt }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -337,11 +344,14 @@ public struct BoardTask: Codable, Hashable, Identifiable, Sendable {
         sessions = try c.decode([TaskSessionRef].self, forKey: .sessions)
         importedID = try c.decodeIfPresent(Int.self, forKey: .importedID)
         statusNote = try c.decodeIfPresent(TaskStatusNote.self, forKey: .statusNote)
+        leadAt = try c.decodeIfPresent(Date.self, forKey: .leadAt)
         createdAt = try c.decode(Date.self, forKey: .createdAt)
         updatedAt = try c.decode(Date.self, forKey: .updatedAt)
     }
 
     public var pullRequestLinks: [TaskLink] { links.filter { $0.kind == .githubPR } }
+
+    public var isLead: Bool { leadAt != nil }
 }
 
 // MARK: - 待ち理由

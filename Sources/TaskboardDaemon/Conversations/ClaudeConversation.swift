@@ -2233,7 +2233,7 @@ actor ClaudeConversation {
             var texts: [String] = []
             if guidePending {
                 guidePending = false
-                if let task = currentTask, let text = await context.guide(task) { texts.append(text) }
+                if let task = currentTask, let text = await context.guide(task, id) { texts.append(text) }
             }
             if call.agentID == nil, let text = await context.promptContext(call) { texts.append(text) }
             guard !texts.isEmpty else { return [:] }

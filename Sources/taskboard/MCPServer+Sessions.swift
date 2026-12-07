@@ -129,7 +129,7 @@ extension TaskboardTools {
             }
         }
         let cwd = args.string("cwd") ?? ownCwd(in: snapshot)
-        let prompt = args.string("prompt") ?? board.map { PromptTemplate.template(for: task.columnID, in: $0) } ?? ""
+        let prompt = args.string("prompt") ?? board.map { PromptTemplate.template(for: task, in: $0) } ?? ""
         // 自分のタスクのセッションだけ委譲先にする（別のタスクに起動したものは、そのタスクの lead）
         let own = try? await currentTask(in: snapshot)?.number
         let delegating = args["task_id"] == nil || own == number

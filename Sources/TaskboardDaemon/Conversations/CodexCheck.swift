@@ -179,7 +179,7 @@ private actor CodexCheckRun: EngineCheckRun {
         let context = CodexConversation.Context(
             shared: ConversationContext(
                 machine: MachineID(rawValue: "check"), store: store, host: host, launch: { launch },
-                attachments: nil, guide: { _ in nil }, becameIdle: { _ in }, logger: logger))
+                attachments: nil, guide: { _, _ in nil }, becameIdle: { _ in }, logger: logger))
         let conversation = CodexConversation(record: record, context: context)
         route.set(record.id, conversation.inbox)
         Task { [weak self] in

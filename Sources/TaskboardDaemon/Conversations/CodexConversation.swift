@@ -310,7 +310,7 @@ actor CodexConversation {
 
     private func guideText() async -> String? {
         guard let task = record.taskNumber else { return nil }
-        return await context.guide(task)
+        return await context.guide(task, id)
     }
 
     /// daemon が起き直したとき：host にある key を引き取り、控えを終わりまで読む（答えていない要求を問いに戻す）。読み終えるか `ConversationTiming.replay` まで返らない

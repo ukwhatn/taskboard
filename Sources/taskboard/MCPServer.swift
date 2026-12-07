@@ -224,6 +224,7 @@ struct TaskboardTools: Sendable {
                 "link_session": property("boolean", Copy.text("agent.tool.task_update.link_session")),
                 "unlink_session": property("boolean", Copy.text("agent.tool.task_update.unlink_session")),
                 "unlink_sessions": property("array", Copy.text("agent.tool.task_update.unlink_sessions"), items: property("string")),
+                "lead": property("boolean", Copy.text("agent.tool.task_update.lead")),
             ])) { tools, args in try await tools.taskUpdate(args) },
         ToolEntry(
             name: "task_status", description: Copy.text("agent.tool.task_status"),
@@ -368,6 +369,7 @@ struct TaskboardTools: Sendable {
     /// 進行中の列のタスクの行。1 行目に番号・題・進捗、2 行目に待ち・PR・期日
     private static func rows(of task: BoardTask, snapshot: StateSnapshot) -> [String] {
         var head = ["#\(task.number) \(task.title)"]
+        if task.isLead { head.append("lead") }
         var rest: [String] = []
         let items = snapshot.workItems.filter { $0.taskNumber == task.number }
         if let progress = TaskProgress.derive(items) {
@@ -416,6 +418,7 @@ struct TaskboardTools: Sendable {
         }
         if let due = task.due { lines.append(Copy.text("agent.mcp.core.lines.8", ["due": "\(due)"])) }
         if let note = task.statusNote { lines.append(Copy.text("agent.mcp.status.line", ["text": note.text])) }
+        if task.isLead { lines.append(Copy.text("agent.mcp.lead.line")) }
         if !task.note.isEmpty { lines.append(Copy.text("agent.mcp.core.lines.9", ["note": "\(task.note)"])) }
         for link in task.links {
             let kind = DevinSession.id(fromURL: link.url) != nil ? Copy.text("agent.mcp.core.kind") : link.kind.rawValue
@@ -475,7 +478,13 @@ struct TaskboardTools: Sendable {
         let number = try await resolveTaskNumber(args)
         let snapshot = try await client.snapshot()
         guard let task = snapshot.tasks.first(where: { $0.number == number }) else { throw ToolError.invalid(Copy.text("agent.mcp.core.snapshot", ["number": "\(number)"])) }
-        return SessionGuidance.text(task: task, board: snapshot.boards.first { $0.id == task.boardID }, machineName: Copy.text("agent.mcp.core.snapshot.2"))
+        var state = MachineState()
+        state.apply(.stateSnapshot(snapshot))
+        // 自分の会話がこのタスクのものなら、lead か委譲先かを会話で見分ける
+        let own = ownConversation(in: snapshot).flatMap { $0.taskNumber == number ? $0 : nil }
+        return SessionGuidance.text(
+            task: task, board: snapshot.boards.first { $0.id == task.boardID }, machineName: Copy.text("agent.mcp.core.snapshot.2"),
+            role: state.leadRole(task: task, conversation: own))
     }
 
     private func taskCreate(_ args: [String: Value]) async throws -> String {
@@ -515,6 +524,7 @@ struct TaskboardTools: Sendable {
             if due.isEmpty { request.clearDue = true } else { request.due = due }
         }
         request.addLinks = args.strings("add_links") ?? []
+        request.lead = args.bool("lead")
         let unlinkIDs = args.strings("unlink_sessions") ?? []
         let unlinkSelf = args.bool("unlink_session") == true
         var unlinks: [String] = []
@@ -545,6 +555,7 @@ struct TaskboardTools: Sendable {
             if let column = board.columns.first(where: { $0.id == task.columnID }) { lines.append(Copy.text("agent.mcp.core.lines.16") + SessionGuidance.columnLine(column)) }
             if request.boardID != nil { lines.append(Copy.text("agent.mcp.core.lines.17")) }
         }
+        if let lead = request.lead { lines.append(Copy.text(lead ? "agent.mcp.lead.set" : "agent.mcp.lead.cleared")) }
         if !request.removeLinkIDs.isEmpty { lines.append(Copy.text("agent.mcp.core.lines.18", ["removeLinkIDs": "\(request.removeLinkIDs.count)"])) }
         for sessionID in Self.unique(unlinks) { lines.append(Copy.text("agent.mcp.core.lines.19", ["sessionID": "\(sessionID.prefix(8))"])) }
         if args.bool("link_session") == true {

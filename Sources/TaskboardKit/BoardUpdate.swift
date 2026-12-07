@@ -16,11 +16,13 @@ public struct BoardUpdateRequest: Codable, Hashable, Sendable {
     public var reassign: [String: String]?
     /// PR がマージされたタスクを進める先
     public var mergeTarget: MergeTarget?
+    /// lead への指示の追加分。空文字で外す（既定の文だけにする）
+    public var leadInstructions: String?
 
     public init(
         name: String? = nil, promptTemplate: String? = nil, columnTemplates: [String: String]? = nil, archived: Bool? = nil,
         launchDefaults: LaunchDefaults? = nil, clearLaunchDefaults: Bool? = nil, columns: [BoardColumnEdit]? = nil, reassign: [String: String]? = nil,
-        mergeTarget: MergeTarget? = nil
+        mergeTarget: MergeTarget? = nil, leadInstructions: String? = nil
     ) {
         self.name = name
         self.promptTemplate = promptTemplate
@@ -31,6 +33,7 @@ public struct BoardUpdateRequest: Codable, Hashable, Sendable {
         self.columns = columns
         self.reassign = reassign
         self.mergeTarget = mergeTarget
+        self.leadInstructions = leadInstructions
     }
 }
 

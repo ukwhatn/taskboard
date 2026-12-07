@@ -275,6 +275,11 @@ public enum PromptTemplate {
             .replacingOccurrences(of: "{{links}}", with: links)
     }
 
+    /// lead の印のあるタスクは lead の最初の指示。ほかは列の上書き → ボードの既定 → 空
+    public static func template(for task: BoardTask, in board: Board) -> String {
+        task.isLead ? SessionGuidance.leadStartTemplate : template(for: task.columnID, in: board)
+    }
+
     /// 列の上書き → ボードの既定 → 空。
     public static func template(for columnID: String, in board: Board) -> String {
         if let column = board.columns.first(where: { $0.id == columnID }), let own = column.promptTemplate, !own.isEmpty {

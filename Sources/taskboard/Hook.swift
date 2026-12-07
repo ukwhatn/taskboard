@@ -70,7 +70,9 @@ struct Hook: AsyncParsableCommand {
     static func sessionStartOutput(task: BoardTask, board: Board?, source: String?, currentTitle: String?) -> String {
         var specific: [String: Any] = [
             "hookEventName": "SessionStart",
-            "additionalContext": SessionGuidance.text(task: task, board: board, machineName: Copy.text("agent.mcp.core.snapshot.2")),
+            // hook は TUI のセッションだけで動き、TUI は taskboard に起動した会話の記録が無いので委譲先と見なさない
+            "additionalContext": SessionGuidance.text(
+                task: task, board: board, machineName: Copy.text("agent.mcp.core.snapshot.2"), role: MachineState().leadRole(task: task, conversation: nil)),
         ]
         let titleApplies = ["startup", "resume", "fork", nil].contains(source)
         if titleApplies, let title = SessionGuidance.retitle(current: currentTitle, task: task) {

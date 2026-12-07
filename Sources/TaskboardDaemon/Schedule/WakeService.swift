@@ -171,7 +171,7 @@ actor WakeService {
         let lastSession = task.sessions.max { $0.linkedAt < $1.linkedAt }?.cwd
         let cwd = [defaults?.cwd, lastSession, fallbackCwd].compactMap { $0 }.first { !$0.isEmpty } ?? ""
         return LaunchPlan(
-            kind: choice.kind, agentArgs: choice.args, cwd: cwd, template: board.map { PromptTemplate.template(for: task.columnID, in: $0) } ?? "")
+            kind: choice.kind, agentArgs: choice.args, cwd: cwd, template: board.map { PromptTemplate.template(for: task, in: $0) } ?? "")
     }
 
     private func delivered(_ id: Int64, to target: String, now: Date) async {

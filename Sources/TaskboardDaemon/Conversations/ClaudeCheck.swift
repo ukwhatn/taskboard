@@ -270,7 +270,7 @@ private actor CheckRun: EngineCheckRun {
         var context = ClaudeConversation.Context(
             shared: ConversationContext(
                 machine: MachineID(rawValue: "check"), store: store, host: host, launch: { launch },
-                attachments: nil, guide: { _ in nil }, becameIdle: { _ in }, logger: logger), stopHook: { _, _ in stopHook.take() })
+                attachments: nil, guide: { _, _ in nil }, becameIdle: { _ in }, logger: logger), stopHook: { _, _ in stopHook.take() })
         context.hasTranscript = { ClaudeConversation.transcriptExists($0, environment: $1) }
         context.transcriptSource = { ClaudeConversation.transcriptSource(fork: $0, source: $1, environment: $2) }
         let listedModels = listedModels

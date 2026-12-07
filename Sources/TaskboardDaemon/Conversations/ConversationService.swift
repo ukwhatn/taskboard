@@ -1190,9 +1190,15 @@ public actor ConversationService {
         let logger = environment.logger
         var context = ConversationContext(
             machine: environment.machine, store: environment.store, host: host, launch: launch, attachments: environment.attachments,
-            guide: { number in
+            guide: { number, conversationID in
                 guard let task = await state.task(number: number) else { return nil }
-                return SessionGuidance.text(task: task, board: await state.allBoards().first { $0.id == task.boardID }, machineName: "この Mac")
+                var machine = MachineState()
+                machine.tasks = Dictionary(await state.allTasks().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                machine.conversations = Dictionary(await state.allConversations().map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+                let conversation = machine.conversations[ConversationKey(machine: task.machine, id: conversationID)]
+                return SessionGuidance.text(
+                    task: task, board: await state.allBoards().first { $0.id == task.boardID }, machineName: "この Mac",
+                    role: machine.leadRole(task: task, conversation: conversation))
             },
             becameIdle: { [weak self] id in await self?.becameIdle(id) }, logger: logger)
         context.reservations = environment.reservations
