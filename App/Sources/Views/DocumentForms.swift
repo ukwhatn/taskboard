@@ -280,7 +280,7 @@ enum DocumentForms {
 
     static let script = """
         (function(){
-        const F = window.__tbForms = { data: null, picks: {}, texts: {}, focus: {}, drafts: {}, marked: {}, busy: {}, errors: {}, explained: {}, pendingScroll: null };
+        const F = window.__tbForms = { data: null, picks: {}, texts: {}, qtext: {}, focus: {}, drafts: {}, marked: {}, busy: {}, errors: {}, explained: {}, pendingScroll: null };
         function post(m){ if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tb) window.webkit.messageHandlers.tb.postMessage(m); }
         function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
         function L(k){ return (F.data && F.data.labels[k]) || k; }
@@ -303,7 +303,7 @@ enum DocumentForms {
           const ask = openAsk();
           if (ask) has = ask.questions.some(q => picks(ask.askID, q.id).length > 0 || (F.texts[key(ask.askID, q.id)] || '').trim());
           for (const d of openDrafts()) { const s = F.drafts[d.id]; if (F.marked[d.id] || (s && s.text !== d.body)) has = true; }
-          post({ type: 'formsPending', value: has, state: JSON.stringify({ picks: F.picks, texts: F.texts, drafts: F.drafts, marked: F.marked }) });
+          post({ type: 'formsPending', value: has, state: JSON.stringify({ picks: F.picks, texts: F.texts, qtext: F.qtext, drafts: F.drafts, marked: F.marked }) });
         }
         function previewOption(ask, q){
           const withPreview = q.options.filter(o => o.preview);
@@ -506,9 +506,29 @@ enum DocumentForms {
           updateBar();
           if (F.pendingScroll) { const name = F.pendingScroll; F.pendingScroll = null; F.scrollTo(name); }
         }
+        // 問いを出し直した ask（文書を publish し直すと、未回答の問いが新しい askID で作り直される）に、前の ask で書きかけた選択と文を引き継ぐ。
+        // 問いの id と文が両方同じものだけにする（同じ id を別の問いに使い回したとき、違う答えが入ったまま送られないように）
+        function carryOver(data){
+          for (const ask of data.asks) for (const q of ask.questions) {
+            const k = key(ask.askID, q.id);
+            if (ask.status === 'open' && !(F.picks[k] && F.picks[k].length) && !(F.texts[k] || '').trim()) {
+              const from = Object.keys(F.qtext)
+                .filter(x => x !== k && F.qtext[x] === q.question && x.slice(x.indexOf('/') + 1) === q.id && parseInt(x, 10) < ask.askID)
+                .sort((a, b) => parseInt(b, 10) - parseInt(a, 10))
+                .find(x => (F.picks[x] && F.picks[x].length) || (F.texts[x] || '').trim());
+              if (from) {
+                const labels = q.options.map(o => o.label);
+                if (F.picks[from]) F.picks[k] = F.picks[from].filter(l => labels.includes(l));
+                if (F.texts[from]) F.texts[k] = F.texts[from];
+              }
+            }
+            F.qtext[k] = q.question;
+          }
+        }
         F.set = function(data){
           const before = openAsk();
           F.data = data;
+          carryOver(data);
           const now = openAsk();
           if (!now || (before && before.askID !== now.askID)) { F.busy['forms'] = false; }
           for (const id of Object.keys(F.marked)) { if (!data.drafts.some(d => d.id === id && !d.approved && !d.closed)) delete F.marked[id]; }
@@ -519,7 +539,7 @@ enum DocumentForms {
         F.restore = function(state){
           F.restored = true;
           if (!state) return;
-          for (const name of ['picks', 'texts', 'drafts', 'marked']) Object.assign(F[name], state[name] || {});
+          for (const name of ['picks', 'texts', 'qtext', 'drafts', 'marked']) Object.assign(F[name], state[name] || {});
         };
         F.result = function(kind, id, error){
           if (kind === 'explain') { F.explained[id] = error ? null : 'sent'; F.errors['explain:' + id] = error; render(); return; }

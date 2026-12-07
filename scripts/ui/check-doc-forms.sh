@@ -1,5 +1,5 @@
 #!/bin/bash
-# 文書の本文の中の質問の欄（選択肢・自由記述・回答の送信・会話で説明を求める・別の画面から戻っても書きかけが残る）と、送る文面の欄（承認・理由を選んで閉じる・伝えずに閉じる）を、
+# 文書の本文の中の質問の欄（選択肢・自由記述・回答の送信・会話で説明を求める・別の画面から戻っても書きかけが残る・publish し直しても書きかけが残る）と、送る文面の欄（承認・理由を選んで閉じる・伝えずに閉じる）を、
 # 一時の daemon に載せた架空の文書で確かめる。
 # demo-docs.py で計画書（質問 2 問と送る文面 1 本を本文の印に置いたもの）を載せ、欄のボタンと入力欄を本文の JS から押して（MessageProxy を通る本物の経路）、
 # 送った回答と承認が daemon に届いたかを API で確かめる。閉じる文面と閉じる質問は、文書をもう 1 つずつ API で載せて通す。
@@ -162,4 +162,24 @@ check "daemon の質問が取り下げになる" "$(wait_api /v1/tasks/2/asks "[
 check "理由を選んで閉じた質問が会話への知らせになる" "$(wait_judgments 2 "closed:handled:question:検索の結果を 5 分キャッシュしますか")" "closed:handled:question:検索の結果を 5 分キャッシュしますか"
 check "閉じた質問に取り下げ済みと出る" "$(wait_for "[...document.querySelectorAll('[data-tb-card=\"ask:q1\"] .tb-chip')].some(c => c.textContent === '取り下げ済み') + ''" true)" true
 shot closed-ask
+
+# 質問専用の文書を publish し直すと、未回答の問いは新しい ask で出し直される。書きかけの答えは、問いの id と文が同じ問いにだけ引き継ぐ
+questions_doc() { # q2 の問いの文
+    python3 -c 'import json,sys; print(json.dumps({"name": "questions.md", "format": "markdown", "title": "未回答の問い", "content": "# 問い\n\n## 表示件数\n\n<!-- ask: q1 -->\n\n## 並び順\n\n<!-- ask: q2 -->\n",
+        "questions": [{"id": "q1", "question": "一覧の表示件数を何件にしますか", "options": [{"label": "20 件", "recommended": True}, {"label": "50 件"}]},
+                      {"id": "q2", "question": sys.argv[1], "options": [{"label": "新しい順", "recommended": True}, {"label": "古い順"}]}]}, ensure_ascii=False))' "$1"
+}
+doc=$(api /v1/tasks/2/docs -XPOST -d "$(questions_doc "一覧の並び順をどうしますか")" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("docID") or d["document"]["docID"])')
+ui_post /navigate "{\"url\": \"taskboard://task/$machine/2/doc/$doc\"}" >/dev/null
+sleep 4
+js "document.querySelectorAll('[data-tb-card=\"ask:q1\"] .tb-option')[1].click(); 'ok'" >/dev/null
+js "document.querySelectorAll('[data-tb-card=\"ask:q2\"] .tb-option')[1].click(); 'ok'" >/dev/null
+check "出し直す前に選んだ選択肢" "$(wait_for "[...document.querySelectorAll('[data-tb-card=\"ask:q1\"] .tb-option')].map(b => b.getAttribute('aria-checked')).join(',')" "false,true")" "false,true"
+first=$(api /v1/state | python3 -c 'import json,sys; print(max(a["askID"] for a in json.load(sys.stdin)["asks"] if a["taskNumber"] == 2))')
+api /v1/tasks/2/docs -XPOST -d "$(questions_doc "一覧の並び順の既定をどちらにしますか")" >/dev/null
+second=$(wait_api /v1/state "max(a['askID'] for a in d['asks'] if a['taskNumber'] == 2) > $first" True)
+check "publish し直すと問いが新しい ask になる" "$second" True
+check "問いの文が同じ問いは選んだ選択肢が残る" "$(wait_for "[...document.querySelectorAll('[data-tb-card=\"ask:q1\"] .tb-option')].map(b => b.getAttribute('aria-checked')).join(',')" "false,true")" "false,true"
+check "問いの文が変わった問いは引き継がない" "$(js "[...document.querySelectorAll('[data-tb-card=\"ask:q2\"] .tb-option')].map(b => b.getAttribute('aria-checked')).join(',')")" "false,false"
+shot republished
 [ "$fails" -eq 0 ] && echo "すべて通った" || { echo "$fails 件が通らなかった"; exit 1; }
