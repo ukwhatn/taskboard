@@ -36,6 +36,7 @@ extension AppModel {
             }
             return [
                 "machine": machine.id, "boards": boards, "arranged": arranged, "pinned": pinnedSidebarTasks().filter { $0.machine == state.machine?.id }.map(\.number),
+                "lead": leadSidebarTasks().filter { $0.machine == state.machine?.id }.map(\.number),
                 "unassigned": unassigned.map { ["sessions": $0.sessions.rows.map(\.conversation.id), "schedules": $0.schedules.map(\.scheduleID)] } as Any,
             ]
         }

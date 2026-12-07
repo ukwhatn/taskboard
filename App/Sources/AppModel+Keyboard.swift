@@ -95,9 +95,12 @@ extension AppModel {
 
     /// 起動シートの初期値: 紐づくセッションの cwd、無ければ案件の起動の既定、それも空ならこの案件で最後に使った cwd
     func launchDraft(for task: BoardTask) -> LaunchDraft {
-        LaunchDraft.initial(
-            machine: task.machine, board: fleet.board(id: task.boardID, on: task.machine), boardID: task.boardID, columnID: task.columnID,
+        let board = fleet.board(id: task.boardID, on: task.machine)
+        var draft = LaunchDraft.initial(
+            machine: task.machine, board: board, boardID: task.boardID, columnID: task.columnID,
             cwd: fleet.machineState(for: task.machine)?.conversations(of: task).first { !$0.isClosed }?.cwd ?? "")
+        draft.applyTemplate(for: task, in: board)
+        return draft
     }
 
     /// キーで選んでいるタスクを開き、起動シートを出す

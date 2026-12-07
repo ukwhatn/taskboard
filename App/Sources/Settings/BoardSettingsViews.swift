@@ -182,6 +182,17 @@ struct BoardDetailSettings: View {
                 Text("空欄のときは何も送りません。\(PromptTemplate.placeholders.map { "\($0)（\(Self.placeholderLabel($0))）" }.joined(separator: "、"))は、起動時に置き換わります。")
             }
             columnPrompts
+            Section {
+                // 全案件で同じ既定の文。欄に書いた文はこの後ろに追加される
+                Text(verbatim: SessionGuidance.defaultLeadInstructions).textRole(.secondary).textSelection(.enabled)
+                Redraw(on: draft.leadInstructions) {
+                    LabeledTextEditor(label: String(localized: "追加の指示"), text: editing.leadInstructions, monospaced: false)
+                }
+            } header: {
+                Text("lead への指示")
+            } footer: {
+                Text("lead にしたタスクの会話に、上の既定の指示と追加の指示を送ります。追加の指示が空欄のときは、既定の指示だけを送ります。")
+            }
             BoardSlackSections(
                 draft: Binding(get: { draft.slack }, set: { draft.slack = $0 }), status: slack, boardName: board.name,
                 tasks: SlackTaskChoice.choices(

@@ -26,6 +26,8 @@ struct BoardSettingsDraft: Hashable {
     var hasLaunchDefaults: Bool
     var launch: LaunchDraft
     var promptTemplate: String
+    /// lead への指示のうち、この案件で既定の文の後ろに追加する文
+    var leadInstructions: String
     /// Slack の設定。daemon から読み終えるまで nil（案件とは別の API で読み書きする）
     var slack: BoardSlackDraft?
 
@@ -45,6 +47,7 @@ struct BoardSettingsDraft: Hashable {
         self.launch = launch
         hasLaunchDefaults = board.launchDefaults != nil
         promptTemplate = board.promptTemplate
+        leadInstructions = board.leadInstructions
     }
 
     /// 起動の初期値はオフの間の中身を比べない（オフにして戻すだけなら変更なし）
@@ -107,6 +110,7 @@ struct BoardSettingsDraft: Hashable {
             clearLaunchDefaults: !hasLaunchDefaults && board.launchDefaults != nil ? true : nil,
             columns: columnsChanged ? edits : nil,
             reassign: columnsChanged && !targets.isEmpty ? targets : nil,
-            mergeTarget: mergeTarget == board.mergeTarget ? nil : mergeTarget)
+            mergeTarget: mergeTarget == board.mergeTarget ? nil : mergeTarget,
+            leadInstructions: leadInstructions == baseline.leadInstructions ? nil : leadInstructions)
     }
 }

@@ -159,7 +159,7 @@ struct LaunchSheet: View {
         .commandReturn(enabled: !submitting) { submit() }
         .onAppear {
             let board = model.fleet.board(id: task.boardID, on: task.machine)
-            draft.applyTemplate(for: task.columnID, in: board)
+            draft.applyTemplate(for: task, in: board)
             // このタスクの値で展開して見せる（daemon の展開は、置換子が残っていなければ何もしない）
             draft.prompt = PromptTemplate.render(draft.prompt, task: task, board: board)
         }

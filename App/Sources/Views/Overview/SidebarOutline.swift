@@ -6,6 +6,7 @@ import TaskboardKit
 struct SidebarOutlineNode: Identifiable, Equatable {
     enum Kind: Equatable {
         case overview(waiting: Int)
+        case lead(count: Int)
         case pinned(count: Int)
         case machine(fleetID: String)
         case board(MachineID, String)
@@ -41,7 +42,7 @@ struct SidebarOutlineNode: Identifiable, Equatable {
         case .unassigned(let machine): .item(.unassigned(machine: machine))
         case .settings: .item(.settings)
         case .task(let key, _): .task(key)
-        case .pinned, .machine, .column, .group, .note, .noMachine: nil
+        case .lead, .pinned, .machine, .column, .group, .note, .noMachine: nil
         }
     }
 }
@@ -56,6 +57,16 @@ extension AppModel {
     func sidebarOutline() -> [SidebarOutlineNode] {
         let waiting = waitingItemsByTask
         var roots = [SidebarOutlineNode(id: "overview", kind: .overview(waiting: inboxWaitingCount))]
+        let leads = leadSidebarTasks()
+        if !leads.isEmpty {
+            let id = "lead"
+            roots.append(SidebarOutlineNode(
+                id: id, kind: .lead(count: leads.count),
+                children: leads.map {
+                    SidebarOutlineNode(id: "\(id)/\($0.machine.rawValue)/\($0.number)", kind: .task($0.id, status: rowStatus(of: $0, waiting: waiting[$0.id] ?? [])))
+                },
+                expanded: isSidebarNodeExpanded(id)))
+        }
         let pinned = pinnedSidebarTasks()
         if !pinned.isEmpty {
             let id = "pinned"
@@ -135,7 +146,7 @@ extension AppModel {
         case .column:
             // 列の初めの開き方は案件の設定の畳み。節の id から列を引いて渡す
             setSidebarNode(node.id, expanded: expanded, collapsedByDefault: sidebarColumnCollapsedByDefault(node.id))
-        case .pinned, .group:
+        case .lead, .pinned, .group:
             setSidebarNode(node.id, expanded: expanded)
         case .overview, .task, .note, .unassigned, .noMachine, .settings:
             break
@@ -198,6 +209,8 @@ extension AppModel {
         switch node.kind {
         case .overview(let waiting):
             return [String(localized: "すべての案件"), waiting > 0 ? String(localized: "対応待ち\(waiting)件") : nil].compactMap { $0 }.joined(separator: "、")
+        case .lead(let count):
+            return "\(String(localized: "lead")) \(count)"
         case .pinned(let count):
             return "\(String(localized: "ピン留め")) \(count)"
         case .column(let label, let count), .group(let label, let count):
@@ -226,7 +239,7 @@ extension AppModel {
         switch node.kind {
         case .overview(let waiting):
             return waiting > 0 ? (waiting, true) : nil
-        case .pinned(let count), .column(_, let count), .group(_, let count):
+        case .lead(let count), .pinned(let count), .column(_, let count), .group(_, let count):
             value = count
         case .board(let machine, let id):
             // 数は進行中のタスク

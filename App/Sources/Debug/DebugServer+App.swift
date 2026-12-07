@@ -180,6 +180,13 @@ extension DebugServer {
             }
             model.setPinned(task, pinned)
             return .json(200, ["ok": true])
+        case ("POST", "/sidebar/lead"):
+            // {"number": 131, "machine"?, "lead": true}。タスクの行の右クリックの［lead にする］［lead を外す］と同じ
+            guard let task = taskFor(request.jsonBody ?? [:], model), let lead = request.jsonBody?["lead"] as? Bool else {
+                return .json(400, ["error": "number と lead が要る"])
+            }
+            model.setLead(task, lead)
+            return .json(200, ["ok": true])
         case ("POST", "/task/end-all"):
             // {"number": 128, "machine"?}。タスクの行の右クリックの［すべて終了］と同じ。終えるものの数と、確認を出したならその本文を返す
             guard let task = taskFor(request.jsonBody ?? [:], model) else { return .json(400, ["error": "タスクが無い"]) }

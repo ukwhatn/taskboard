@@ -71,6 +71,19 @@ sleep 1
 check "タスクの行を選ぶと開く" "$(selected)" "demo-studio/209"
 ui_capture "$out/sidebar-click.png"
 
+# 根の組（段 0 の行の名前の先頭の語。マシンの前まで）と、組の見出しの下の行の番号
+top_groups() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(w for w in (r["label"].split()[0].split("、")[0] for r in json.load(sys.stdin)["rows"] if r["level"] == 0) if w in ("すべての案件", "lead", "ピン留め")))'; }
+group_rows() {
+    ui_get /outline | python3 -c "
+import json,sys
+rows = json.load(sys.stdin)['rows']
+start = next(i for i, r in enumerate(rows) if r['level'] == 0 and r['label'].split()[0] == sys.argv[1])
+out = []
+for r in rows[start + 1:]:
+    if r['level'] == 0: break
+    out.append(r['label'].split()[0])
+print(' '.join(out))" "$1"
+}
 # ピン留めの並べ替え（ドラッグと同じ処理を /sidebar/move で通し、保存先の順まで見る）
 pinned() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin)["pinned"]))'; }
 for n in 216 222; do ui_post /sidebar/pin "{\"number\": $n, \"machine\": \"demo-studio\", \"pinned\": true}" >/dev/null; done
@@ -79,11 +92,21 @@ check "ピン留めの初めの順" "$(pinned)" "demo-studio/216 demo-studio/222
 ui_post /sidebar/move '{"id": "pinned/demo-studio/222", "to": 0}' >/dev/null
 sleep 1
 check "ピン留めを並べ替える" "$(pinned)" "demo-studio/222 demo-studio/216"
-rows=$(ui_get /outline | python3 -c 'import json,sys; r=json.load(sys.stdin)["rows"]; print(" ".join(x["label"].split()[0] for x in r[2:4]))')
-check "画面の上のピン留めの行も並べ替わる" "$rows" "#222 #216"
+check "画面の上のピン留めの行も並べ替わる" "$(group_rows ピン留め)" "#222 #216"
 ui_capture "$out/sidebar-pinned.png"
+
+# lead の組（印は fixtures の #200）。先頭のピン留めの組より前に出て、lead の行はピン留めしてもピン留めの組に重ねない
+leads() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin)["lead"]))'; }
+check "lead の組のタスク" "$(leads)" "demo-studio/200"
+check "lead の組の行" "$(group_rows lead)" "#200"
+check "lead の組はピン留めの組より前" "$(top_groups)" "すべての案件 lead ピン留め"
+ui_post /sidebar/pin '{"number": 200, "machine": "demo-studio", "pinned": true}' >/dev/null
+sleep 1
+check "ピン留めした lead はピン留めの組に出さない" "$(group_rows ピン留め)" "#222 #216"
+ui_capture "$out/sidebar-lead.png"
+ui_post /sidebar/pin '{"number": 200, "machine": "demo-studio", "pinned": false}' >/dev/null
 # マシンの並べ替え（後ろのマシンを先頭へ）
-machines() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(r["label"].split()[0] for r in json.load(sys.stdin)["rows"] if r["level"] == 0 and r["expandable"] and not r["label"].startswith("ピン留め")))'; }
+machines() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(r["label"].split()[0] for r in json.load(sys.stdin)["rows"] if r["level"] == 0 and r["expandable"] and r["label"].split()[0] not in ("ピン留め", "lead")))'; }
 before=$(machines)
 ui_post /sidebar/move '{"id": "machine/fixture:demo-laptop", "to": 0}' >/dev/null
 sleep 1

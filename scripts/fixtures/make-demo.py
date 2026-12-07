@@ -39,10 +39,14 @@ def link(i, url, kind):
     return {"id": i, "url": url, "kind": kind, "note": "", "addedAt": at("10:00", "2026-10-20")}
 
 
-def task(machine, number, board_id, column, title, links=(), note="", due=None, updated="10:00", day=DAY):
-    return {"machine": machine, "number": number, "boardID": board_id, "columnID": column, "title": title, "note": note, "due": due,
-            "links": [link(i + 1, u, k) for i, (u, k) in enumerate(links)], "sessions": [], "importedID": None,
-            "createdAt": at("10:00", "2026-10-20"), "updatedAt": at(updated, day)}
+def task(machine, number, board_id, column, title, links=(), note="", due=None, updated="10:00", day=DAY, lead=None):
+    t = {"machine": machine, "number": number, "boardID": board_id, "columnID": column, "title": title, "note": note, "due": due,
+         "links": [link(i + 1, u, k) for i, (u, k) in enumerate(links)], "sessions": [], "importedID": None,
+         "createdAt": at("10:00", "2026-10-20"), "updatedAt": at(updated, day)}
+    # lead の印を付けた時刻（サイドバーの lead の組の並び）
+    if lead:
+        t["leadAt"] = at(lead, "2026-10-21")
+    return t
 
 
 def item(machine, iid, number, position, title, state, blocker=None, text="", deliverable=None, owner="", depends=()):
@@ -93,7 +97,7 @@ STORE, INTERNAL = "demo-store", "demo-internal"
 gh = "https://github.com/acme"
 slack = "https://acme.slack.com/archives"
 tasks = [
-    task(MACHINE, 200, STORE, "standing", "ストアフロント lead", note="ストアフロントのタスクの会話を束ねる", updated="11:41"),
+    task(MACHINE, 200, STORE, "standing", "ストアフロント lead", note="ストアフロントのタスクの会話を束ねる", updated="11:41", lead="09:00"),
     task(MACHINE, 199, STORE, "standing", "問い合わせの一次対応", [(f"{slack}/C05SUPPORT/p1761790000000100", "other")], updated="09:12"),
     task(MACHINE, 219, STORE, "review_req", "Review storefront#421 トップページのバナーを差し替える", [(f"{gh}/storefront/pull/421", "github_pr")], updated="10:40"),
     task(MACHINE, 220, STORE, "review_req", "Review payments-sdk#33 リトライの間隔を指数にする", [(f"{gh}/payments-sdk/pull/33", "github_pr")], updated="09:30"),

@@ -2,7 +2,7 @@
 import SwiftUI
 import TaskboardKit
 
-/// iPhone の根の「すべての案件」の一覧。先頭に対応待ち、次にピン留め、続けてマシンごとにオーケストレーターとタスクなし、列（並べ方で分けた組）の節を並べる。
+/// iPhone の根の「すべての案件」の一覧。先頭に対応待ち、次に lead とピン留め、続けてマシンごとにオーケストレーターとタスクなし、列（並べ方で分けた組）の節を並べる。
 /// 字下げの木にせず、列は節の見出しにする（Mac・iPad のサイドバーの木 `AppModel.sidebarOutline` と出すタスクは同じ）
 struct PhoneTaskList: View {
     @Environment(AppModel.self) private var model
@@ -14,6 +14,10 @@ struct PhoneTaskList: View {
         let showsMachine = model.orderedMachines.count > 1
         List {
             PhoneAttentionSection(items: attention, problems: problems, showsMachine: showsMachine)
+            let leads = model.leadSidebarTasks()
+            if !leads.isEmpty {
+                PhoneTaskSection(label: String(localized: "lead"), rows: leads.map { ($0, model.rowStatus(of: $0, waiting: waiting[$0.id] ?? [])) })
+            }
             let pinned = model.pinnedSidebarTasks()
             if !pinned.isEmpty {
                 PhoneTaskSection(label: String(localized: "ピン留め"), rows: pinned.map { ($0, model.rowStatus(of: $0, waiting: waiting[$0.id] ?? [])) })

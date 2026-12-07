@@ -79,7 +79,12 @@ post /sidebar/pin '{"number": 216, "machine": "demo-studio", "pinned": true}' >/
 check "根の画面の右端は移動の欄" "$(nav edge)" navigator
 post /phone '{"navigator": true}' >/dev/null
 check "移動の欄が開く" "$(nav open)" True
-check "空の語は対応待ち・ピン留め・最近見た会話" "$(nav sections)" "attention pinned recent"
+check "空の語は対応待ち・lead・ピン留め・最近見た会話" "$(nav sections)" "attention lead pinned recent"
+# lead の節（印は fixtures の #200）。ピン留めしても、ピン留めの節には重ねない
+post /sidebar/pin '{"number": 200, "machine": "demo-studio", "pinned": true}' >/dev/null
+check "lead の節の行" "$(nav rows | grep '^lead/')" "lead/demo-studio/200"
+check "ピン留めした lead はピン留めの節に出さない" "$(nav rows | grep -c '^pinned/demo-studio/200$')" 0
+post /sidebar/pin '{"number": 200, "machine": "demo-studio", "pinned": false}' >/dev/null
 # 3 つの節の見出しが開いた直後に見えるよう、行は 3 件まで。見出しの数は節の全体（fixtures の対応待ちは 9 件）
 check "対応待ちは 3 件まで・見出しは全体の 9" "$(nav counts | tr ' ' '\n' | grep '^attention:')" "attention:3/9"
 check "どの節も行は min(3, 全体)" "$(nav counts | tr ' ' '\n' | awk -F'[:/]' '$2 != ($3 < 3 ? $3 : 3)' | wc -l | tr -d ' ')" 0

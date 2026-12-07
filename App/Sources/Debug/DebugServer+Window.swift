@@ -266,6 +266,7 @@ extension DebugServer {
             return .json(200, [
                 "rows": rows, "selectedRow": outline.selectedRow, "mouseDowns": SidebarNSOutlineView.mouseDowns, "toggled": model.toggledSidebarNodes.sorted(), "collapsedMachines": model.collapsedMachines.sorted(), "expandedBoard": model.expandedSidebarBoard as Any,
                 "pinned": model.pinnedTasks.map { "\($0.machine.rawValue)/\($0.number)" },
+                "lead": model.leadSidebarTasks().map { "\($0.machine.rawValue)/\($0.number)" },
             ])
             #else
             // iPad は SidebarCollection の行（段・開閉は section snapshot から。位置は一覧の中の座標）
@@ -274,6 +275,7 @@ extension DebugServer {
             return .json(200, [
                 "rows": rows, "selectedRow": selectedRow, "toggled": model.toggledSidebarNodes.sorted(), "collapsedMachines": model.collapsedMachines.sorted(), "expandedBoard": model.expandedSidebarBoard as Any,
                 "pinned": model.pinnedTasks.map { "\($0.machine.rawValue)/\($0.number)" },
+                "lead": model.leadSidebarTasks().map { "\($0.machine.rawValue)/\($0.number)" },
             ])
             #endif
         case ("POST", "/sidebar/select"):

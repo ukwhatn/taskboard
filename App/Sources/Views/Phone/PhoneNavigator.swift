@@ -9,7 +9,7 @@ struct PhoneNavigatorHits: Equatable {
 }
 
 #if os(iOS)
-/// 移動の欄の節。空の語では対応待ち・ピン留め・最近見た会話（3 つの見出しが開いた直後に見えるよう、行は先頭の 3 件まで）、打つと一致の 1 節
+/// 移動の欄の節。空の語では対応待ち・lead・ピン留め・最近見た会話（見出しが開いた直後に見えるよう、行は先頭の 3 件まで）、打つと一致の 1 節
 struct PhoneNavigatorSection: Identifiable {
     /// 空の語の節に並べる行の数
     static let startLimit = 3
@@ -68,6 +68,9 @@ extension AppModel {
         let waiting = waitingItemsByTask
         let attention = phoneAttentionItems.map { PhoneNavigatorRow(id: "attention/\($0.id)", target: .inbox($0)) }
             + phoneProblemTiles.map { PhoneNavigatorRow(id: "attention/problem/\($0.id.description)", target: .problem($0)) }
+        let leads = leadSidebarTasks().map {
+            PhoneNavigatorRow(id: "lead/\($0.machine.rawValue)/\($0.number)", target: .task($0, rowStatus(of: $0, waiting: waiting[$0.id] ?? [])))
+        }
         let pinned = pinnedSidebarTasks().map {
             PhoneNavigatorRow(id: "pinned/\($0.machine.rawValue)/\($0.number)", target: .task($0, rowStatus(of: $0, waiting: waiting[$0.id] ?? [])))
         }
@@ -76,6 +79,7 @@ extension AppModel {
         let limit = PhoneNavigatorSection.startLimit
         return [
             PhoneNavigatorSection(id: "attention", title: String(localized: "対応待ち"), rows: attention, limit: limit),
+            PhoneNavigatorSection(id: "lead", title: String(localized: "lead"), rows: leads, limit: limit),
             PhoneNavigatorSection(id: "pinned", title: String(localized: "ピン留め"), rows: pinned, limit: limit),
             PhoneNavigatorSection(id: "recent", title: String(localized: "最近見た会話"), rows: Array(recent), limit: limit),
         ].filter { !$0.rows.isEmpty }

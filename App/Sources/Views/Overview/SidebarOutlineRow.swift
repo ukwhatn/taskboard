@@ -46,6 +46,8 @@ private struct SidebarOutlineRowContent: View {
                 // 対応待ちの数（Dock のバッジと同じ数）
                 SidebarCount(node: node)
             }
+        case .lead:
+            SidebarGroupLabel(label: String(localized: "lead"), node: node)
         case .pinned:
             SidebarGroupLabel(label: String(localized: "ピン留め"), node: node)
         case .machine(let fleetID):

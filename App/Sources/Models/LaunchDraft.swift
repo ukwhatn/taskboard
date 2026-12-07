@@ -84,6 +84,12 @@ struct LaunchDraft: Identifiable, Hashable {
         prompt = PromptTemplate.template(for: columnID, in: board)
     }
 
+    /// 既にあるタスクの起動の初期値。lead の印のあるタスクは lead の最初の指示
+    mutating func applyTemplate(for task: BoardTask, in board: Board?) {
+        guard !promptEdited, let board else { return }
+        prompt = PromptTemplate.template(for: task, in: board)
+    }
+
     /// 案件ごとに最後に使った cwd（同じ repo で起動することが多いので）
     static func rememberedCwd(board: String) -> String {
         AppDefaults.store.string(forKey: AppPreferences.launchKey(.cwd, board: board)) ?? ""
