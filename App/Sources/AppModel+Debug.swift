@@ -20,7 +20,8 @@ extension AppModel {
                         },
                     ]
                 }
-                return ["id": board.id, "columns": columns]
+                let mark = waiting.keys.filter { $0.machine == board.machine && state.tasks[$0]?.boardID == board.id }.count
+                return ["id": board.id, "columns": columns, "waitingMark": mark]
             }
             let unassigned = state.machine.map { self.unassigned(on: $0.id) }
             let row = { (task: BoardTask, status: TaskRowStatus?) -> [String: Any] in ["number": task.number, "status": status?.label as Any] }
@@ -35,7 +36,7 @@ extension AppModel {
                     .map { row($0, rowStatus(of: $0, waiting: waiting[$0.id] ?? [])) }
             }
             return [
-                "machine": machine.id, "boards": boards, "arranged": arranged, "pinned": pinnedSidebarTasks().filter { $0.machine == state.machine?.id }.map(\.number),
+                "machine": machine.id, "waitingMark": waiting.keys.filter { $0.machine == state.machine?.id }.count, "boards": boards, "arranged": arranged, "pinned": pinnedSidebarTasks().filter { $0.machine == state.machine?.id }.map(\.number),
                 "lead": leadSidebarTasks().filter { $0.machine == state.machine?.id }.map(\.number),
                 "unassigned": unassigned.map { ["sessions": $0.sessions.rows.map(\.conversation.id), "schedules": $0.schedules.map(\.scheduleID)] } as Any,
             ]

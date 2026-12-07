@@ -56,9 +56,10 @@ struct UnassignedContents {
 
 /// サイドバーの木（マシン → 案件 → 列 → タスク、マシンのタスクなし）
 extension AppModel {
-    /// タスクごとの、無視していない対応待ち（サイドバーの木の根で 1 回だけ作る）
+    /// タスクごとの、無視していない対応待ちのうち行に札を出すもの（`TaskRowStatus` が nil でないもの。サイドバーの木の根で 1 回だけ作る）。
+    /// 見出しの件数と木に出すタスクも、札を出さない種類（PR の番）を数えると、札の無い行しか無いのに件数だけが出る
     var waitingItemsByTask: [TaskKey: [InboxItem]] {
-        Dictionary(grouping: inboxItems.filter { $0.group == .waiting && $0.taskKey != nil }) { $0.taskKey! }
+        Dictionary(grouping: inboxItems.filter { $0.taskKey != nil && TaskRowStatus($0) != nil }) { $0.taskKey! }
     }
 
     /// タスクの行の札。無視していない対応待ち（`waiting`）の強いもの、無ければこの端末で見ていないターンの終わり、
