@@ -309,8 +309,6 @@ public final class Fleet {
     public private(set) var inboxIncludingHidden: [InboxItem] = []
     /// 出すマシンの会話の札（見張り盤と iPhone の「対応待ち」の節）。受信箱と同じときに組む
     public private(set) var conversationTiles = ConversationTiles()
-    /// サイドバーの「会話」の組（出すマシンの会話）。受信箱と同じときに組む
-    public private(set) var sidebarConversations = SidebarConversations()
     /// 端末が送っている途中の受信箱の操作（key は `InboxItem.id`、値は消した revision。nil は戻した）。daemon の記録より先に効かせる
     public var inboxPending: [String: String?] = [:] {
         didSet { if inboxPending != oldValue { rebuildOverview() } }
@@ -660,10 +658,7 @@ public final class Fleet {
         // 札も受信箱の非表示を効かせる（対応待ちの数をバッジと揃える）
         let tiles = ConversationTiles(visible.values, unread: unreadConversations, dismissed: ConversationTiles.dismissedRequests(contents.dismissed), now: at)
         if tiles != conversationTiles { conversationTiles = tiles }
-        let conversations = SidebarConversations(visible.values, now: at)
-        if conversations != sidebarConversations { sidebarConversations = conversations }
-        let expiry = [entries.map(\.validUntil).min(), tiles.validUntil, conversations.validUntil].compactMap { $0 }.min() ?? .distantFuture
-        scheduleOverviewExpiry(expiry, from: at)
+        scheduleOverviewExpiry(min(entries.map(\.validUntil).min() ?? .distantFuture, tiles.validUntil ?? .distantFuture), from: at)
     }
 
     /// 中身が時刻で変わる時刻に組み直す。今の時刻を使った項目（取れていない PR の失敗の時刻）があれば 1 分後

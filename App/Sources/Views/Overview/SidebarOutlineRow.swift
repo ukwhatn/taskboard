@@ -48,10 +48,6 @@ private struct SidebarOutlineRowContent: View {
             }
         case .pinned:
             SidebarGroupLabel(label: String(localized: "ピン留め"), node: node)
-        case .conversations:
-            SidebarGroupLabel(label: String(localized: "会話"), node: node)
-        case .conversation(let row, let running):
-            SidebarConversationRow(row: row, running: running)
         case .machine(let fleetID):
             if let state = model.fleet.machines[fleetID] {
                 MachineHeaderLabel(fleetID: fleetID, state: state, waiting: model.waitingItemsByTask)
@@ -88,40 +84,6 @@ private struct SidebarOutlineRowContent: View {
         case .settings:
             Label("設定", systemImage: "gearshape")
         }
-    }
-}
-
-/// 「会話」の組の 1 行（タスクの単位）。1 行目は「#番号 タスクの題」と時刻（実行中は始まってからの時間、最近終わったは終わってからの時間）、2 行目はマシン
-private struct SidebarConversationRow: View {
-    @Environment(AppModel.self) private var model
-    let row: SidebarConversations.Row
-    let running: Bool
-
-    var body: some View {
-        let _ = DebugCounters.hit("SidebarConversationRow")
-        let ended = !running && row.ended
-        Label {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: Space.inline) {
-                    Text(verbatim: row.displayTitle).lineLimit(1)
-                    if ended { Text("終了").foregroundStyle(.secondary).lineLimit(1) }
-                    Spacer(minLength: Space.row)
-                    Group {
-                        if running { ElapsedTime(since: row.at) } else { RelativeTime(date: row.at) }
-                    }
-                    .font(.subheadline).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
-                }
-                Text(verbatim: model.conversationRowDetail(row))
-                    .lineLimit(1)
-                    .foregroundStyle(.secondary)
-            }
-        } icon: {
-            TaskRowGlyph(status: running ? .running : nil)
-                #if os(iOS)
-                .imageScale(.medium)
-                #endif
-        }
-        .contentShape(Rectangle())
     }
 }
 

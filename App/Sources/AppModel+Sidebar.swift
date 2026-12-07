@@ -268,6 +268,4 @@ enum SidebarNode {
     static func column(_ machine: MachineID, _ board: String, _ column: String) -> String { "column/\(machine.rawValue)/\(board)/\(column)" }
     /// 木の中のタスクの行。ピン留めの組の行には付けない（同じタスクが 2 行あると送り先が決まらない）
     static func taskRow(_ task: TaskKey) -> String { "tree/\(task.machine.rawValue)/\(task.number)" }
-    /// 全マシンの会話の組。子の組は `conversations/running`・`conversations/recent`
-    static let conversations = "conversations"
 }

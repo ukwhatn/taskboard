@@ -113,29 +113,4 @@ post /phone '{"scope": "board/demo-studio/demo-store"}' >/dev/null
 post /phone '{"newTask": true}' >/dev/null
 shot newtask
 curl -sf "http://127.0.0.1:$port/state" | python3 -c "import json,sys; d=json.load(sys.stdin); print('起票のシート', d['newTaskSheet'])"
-# 根の一覧の「会話」の節（docs/app/phone.md）。今から数えた時刻の会話に替え、Mac・iPad のサイドバーと同じ並びと件数かを見る
-post /new-task '{"close": true}' >/dev/null
-post /phone '{"scope": "overview"}' >/dev/null
-post /sidebar/pin '{"number": 216, "machine": "demo-studio", "pinned": false}' >/dev/null
-source "$(dirname "$0")/lib-conversations.sh"
-seed_conversations "$port"
-convs() { curl -sf "http://127.0.0.1:$port/state" | python3 -c "import json,sys; v=json.load(sys.stdin)['sidebarConversations']['$1']; print(' '.join(v) if isinstance(v, list) else v)"; }
-check "実行中は始まった時刻の新しい順" "$(convs running)" "$CONVERSATIONS_RUNNING"
-check "最近終わったは終わった時刻の新しい順に 10 件" "$(convs recent)" "$CONVERSATIONS_RECENT"
-check "終了したタスク" "$(convs ended)" "$CONVERSATIONS_ENDED"
-# 対応待ちの節の下まで送って、会話の節を撮る
-post /scroll '{"to": "top"}' >/dev/null
-post /scroll '{"dy": 700}' >/dev/null
-shot conversations
-post /phone '{"openTask": "demo-studio/214"}' >/dev/null
-check "組の行を押すとタスクの主の会話を積む" "$(curl -sf "http://127.0.0.1:$port/state" | python3 -c "import json,sys; print(json.load(sys.stdin).get('selectedTask'))")" demo-studio/214
-shot conversation-open
-post /phone '{"scope": "overview"}' >/dev/null
-post /phone '{"conversationsExpanded": false}' >/dev/null
-check "見出しで折りたたむ" "$(convs expanded)" False
-post /scroll '{"to": "top"}' >/dev/null
-post /scroll '{"dy": 700}' >/dev/null
-shot conversations-folded
-post /phone '{"conversationsExpanded": true}' >/dev/null
-
 [ "$fails" -eq 0 ] && echo "すべて通った" || { echo "$fails 件が通らなかった"; exit 1; }
