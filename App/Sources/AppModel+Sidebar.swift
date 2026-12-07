@@ -135,9 +135,14 @@ extension AppModel {
             lastActivity: { self.lastActivity(of: $0, in: state) })
     }
 
-    /// サイドバーの先頭の「lead」の組（印を付けた順）。全部のマシンの lead の印のあるタスクを、動いていなくても、どの案件のものでも出す。元の組にも出す
+    /// サイドバーの先頭の「lead」の組（印を付けた順）。全部のマシンの lead の印のあるタスクを、動いていなくても、どの案件のものでも出す。元の組にも出す。
+    /// 終端の列（完了・見送り）にあるタスクは、印を残したまま出さない（列を戻すとまた出る）
     func leadSidebarTasks() -> [BoardTask] {
-        orderedMachines.flatMap { $0.state.tasks.values.filter(\.isLead) }
+        orderedMachines.flatMap { machine in
+            machine.state.tasks.values.filter { task in
+                task.isLead && machine.state.boards[task.boardID]?.columns.first { $0.id == task.columnID }?.kind != .terminal
+            }
+        }
             .sorted { ($0.leadAt!, $0.machine.rawValue, $0.number) < ($1.leadAt!, $1.machine.rawValue, $1.number) }
     }
 
@@ -158,10 +163,11 @@ extension AppModel {
     }
 
     /// サイドバーの先頭の「ピン留め」の組（ピン留めした順か、並べ替えた順）。全部のマシンのものを 1 つにまとめ、動いていなくても、どの案件のものでも出す。元の組にも出す。
-    /// lead のタスクは「lead」の組に出すので、ここには重ねない
+    /// 「lead」の組に出すタスクは、ここには重ねない
     func pinnedSidebarTasks() -> [BoardTask] {
         let shown = Set(orderedMachines.compactMap { $0.state.machine?.id })
-        return pinnedTasks.filter { shown.contains($0.machine) }.compactMap { fleet.task(for: $0) }.filter { !$0.isLead }
+        let leads = Set(leadSidebarTasks().map(\.id))
+        return pinnedTasks.filter { shown.contains($0.machine) && !leads.contains($0) }.compactMap { fleet.task(for: $0) }
     }
 
     func setPinned(_ task: BoardTask, _ pinned: Bool) {

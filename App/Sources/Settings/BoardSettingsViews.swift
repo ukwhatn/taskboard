@@ -185,8 +185,11 @@ struct BoardDetailSettings: View {
             Section {
                 // 全案件で同じ既定の文。欄に書いた文はこの後ろに追加される
                 Text(verbatim: SessionGuidance.defaultLeadInstructions).textRole(.secondary).textSelection(.enabled)
+                // 複数行の指示を書くので、起票の［メモ］と同じく幅いっぱいの左寄せの欄にする
                 Redraw(on: draft.leadInstructions) {
-                    LabeledTextEditor(label: String(localized: "追加の指示"), text: editing.leadInstructions, monospaced: false)
+                    StackedField(String(localized: "追加の指示")) {
+                        MultilineTextField(label: String(localized: "追加の指示"), text: editing.leadInstructions, lines: 3...10, style: .stacked)
+                    }
                 }
             } header: {
                 Text("lead への指示")
