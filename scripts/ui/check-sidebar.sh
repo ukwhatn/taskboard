@@ -95,6 +95,21 @@ check "ピン留めを並べ替える" "$(pinned)" "demo-studio/222 demo-studio/
 check "画面の上のピン留めの行も並べ替わる" "$(group_rows ピン留め)" "#222 #216"
 ui_capture "$out/sidebar-pinned.png"
 
+# 組の行から開いても、下のマシンと案件の段は開閉を変えない。#222 の案件（demo-store）を畳んだ状態で、ピン留めの組の #222 を選ぶ
+ui_post /navigate '{"url": "taskboard://board/demo-laptop/demo-personal"}' >/dev/null
+ui_post /task/close >/dev/null; sleep 1
+ui_post /sidebar/select '{"id": "pinned/demo-studio/222"}' >/dev/null
+sleep 1
+check "ピン留めの組の行を選ぶと開く" "$(selected)" "demo-studio/222"
+check "ピン留めの組の行から開いても木の開閉は変わらない" "$(expanded_board)" "board/demo-laptop/demo-personal"
+ui_capture "$out/sidebar-pinned-open.png"
+# 対照: 同じタスクを URL（キー・通知と同じ経路）で開くと、今どおり木がその案件まで開く
+ui_post /task/close >/dev/null; sleep 1
+ui_post /navigate '{"url": "taskboard://task/demo-studio/222"}' >/dev/null
+sleep 1
+check "URL で開くと木がその案件まで開く" "$(expanded_board)" "board/demo-studio/demo-store"
+ui_post /task/close >/dev/null; sleep 1
+
 # lead の組（印は fixtures の #200・#214・#215。印を付けた順）。先頭のピン留めの組より前に出て、lead の行はピン留めしてもピン留めの組に重ねない
 leads() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin)["lead"]))'; }
 lead_order() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin)["leadOrder"]))'; }

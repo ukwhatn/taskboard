@@ -42,7 +42,8 @@ struct SidebarOutlineNode: Identifiable, Equatable {
         case .board(let machine, let board): .item(.board(machine: machine, id: board))
         case .unassigned(let machine): .item(.unassigned(machine: machine))
         case .settings: .item(.settings)
-        case .task(let key, _): .task(key)
+        // 組（lead・ピン留め）の行は並べ替えの情報を持つ。木の中の同じタスクの行まで開いて送らない
+        case .task(let key, _): reorder == nil ? .task(key) : .groupTask(key)
         case .lead, .pinned, .machine, .column, .group, .note, .noMachine: nil
         }
     }
@@ -51,6 +52,8 @@ struct SidebarOutlineNode: Identifiable, Equatable {
 enum SidebarOutlineDestination: Equatable {
     case item(SidebarItem)
     case task(TaskKey)
+    /// lead・ピン留めの組の行
+    case groupTask(TaskKey)
 }
 
 /// 木の組み立てと、木への操作（開閉・並べ替え・選択）。表示の条件と並びは `AppModel+Sidebar` の関数をそのまま使う
@@ -197,6 +200,7 @@ extension AppModel {
     func openSidebarOutline(_ destination: SidebarOutlineDestination) {
         switch destination {
         case .task(let key): navigate(to: .task(key, revealBoard: false), from: .sidebar)
+        case .groupTask(let key): navigate(to: .task(key, revealBoard: false, revealSidebar: false), from: .sidebar)
         case .item(.board(let machine, let id)): navigate(to: .board(machine: machine, id: id), from: .sidebar)
         case .item(.unassigned(let machine)): navigate(to: .unassigned(machine), from: .sidebar)
         case .item(.orchestrator(let machine)): navigate(to: .orchestrator(machine), from: .sidebar)

@@ -25,7 +25,8 @@
   - 案件は全マシンで 1 つだけ開く。別の案件を開くと、開いていた案件は畳む（`expandedSidebarBoard`）
   - マシンと列の畳みは節ごと（`collapsedMachines`・`toggledSidebarNodes`）
 - マシンと案件の行には、中にある対応待ちのタスクの数を橙で出す（`SidebarWaitingMark`。タスクの行の自分の番の印と同じ数え方）。畳んだ案件と、送って見えなくなった行の対応待ちを見落とさないため
-- タスクを開くと、どこから開いても（ピン留め・受信箱・通知・ボード・キー）木がそれを追う（`AppModel.revealInSidebar`）
+- タスクを受信箱・通知・ボード・キーから開くと、木がそれを追う（`AppModel.revealInSidebar`）
+  - lead・ピン留めの組の行から開いたときは追わない。下のマシンと案件の段は、開いているものも畳んでいるものもそのまま（`Destination.task` の `revealSidebar`、`SidebarOutlineDestination.groupTask`）
   - そのマシンとそのタスクの案件を開き、タスクが畳んだ列（完了・見送り）にあればその列も開いて、行が見えるまで送る
   - サイドバーの選択は替えない規則のまま（「すべての案件」を選んでいれば、そのまま）
   - 案件の行を選んだときも、その案件を開く

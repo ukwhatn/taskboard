@@ -149,7 +149,7 @@ struct PaletteRow: View {
 extension PaletteEntry {
     /// タスクの行なら、そのタスク
     var taskKey: TaskKey? {
-        if case .task(let key, _, _, _)? = destination { key } else { nil }
+        if case .task(let key, _, _, _, _)? = destination { key } else { nil }
     }
 }
 

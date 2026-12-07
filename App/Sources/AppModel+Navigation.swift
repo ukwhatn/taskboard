@@ -10,8 +10,9 @@ enum Destination: Hashable {
     case overview
     case board(machine: MachineID, id: String)
     /// タスクを開く。`doc` はその文書も開き、`focus` は札（iPhone は積む画面）で選ぶ。
-    /// `revealBoard` なら全体のボードをその案件までスクロールする（カードを押したときは、見ている位置のままにする）
-    case task(TaskKey, doc: DocKey? = nil, focus: ConversationKey? = nil, revealBoard: Bool = true)
+    /// `revealBoard` なら全体のボードをその案件までスクロールする（カードを押したときは、見ている位置のままにする）。
+    /// `revealSidebar` が false なら、サイドバーの木をそのタスクまで開いて送らない（lead・ピン留めの組の行から開いたとき）
+    case task(TaskKey, doc: DocKey? = nil, focus: ConversationKey? = nil, revealBoard: Bool = true, revealSidebar: Bool = true)
     /// 文書を開く（そのタスクの画面に移ってから）
     case doc(DocKey)
     /// 会話を開く。置き場の画面でその会話を選ぶ
@@ -58,7 +59,7 @@ extension Destination {
         switch self {
         case .overview, .pullRequest, .settings: nil
         case .board(let machine, _), .unassigned(let machine, _): machine
-        case .task(let key, _, _, _): key.machine
+        case .task(let key, _, _, _, _): key.machine
         case .doc(let key): key.machine
         case .conversation(let key): key.machine
         case .orchestrator(let machine, _): machine
@@ -163,8 +164,8 @@ extension AppModel {
             sidebar = .board(machine: machine, id: id)
             revealInSidebar(machine, board: id)
             showPhone(sidebar)
-        case .task(let key, let doc, let focus, let revealBoard):
-            openTask(key, revealBoard: revealBoard)
+        case .task(let key, let doc, let focus, let revealBoard, let revealSidebar):
+            openTask(key, revealBoard: revealBoard, revealSidebar: revealSidebar)
             if let doc { openDoc = doc }
             if let focus { self.focus(focus, in: .task(key)) } else { showPhoneTask(key) }
         case .doc(let key):
@@ -249,12 +250,12 @@ extension AppModel {
     }
 
     /// タスクを開く。サイドビューならそのボードをサイドバーで選び、詳細にタスクを出す。別のタスクなら開いていた文書は閉じる
-    private func openTask(_ key: TaskKey, revealBoard: Bool) {
+    private func openTask(_ key: TaskKey, revealBoard: Bool, revealSidebar: Bool = true) {
         cursorTask = key
         if let task = fleet.task(for: key) {
             markRead(task)
-            // ピン留め・受信箱・通知・ボードのどこから開いても、サイドバーの木はそのタスクの案件を開いてその行まで送る
-            revealInSidebar(key.machine, board: task.boardID, task: task)
+            // 受信箱・通知・ボード・キーから開くと、サイドバーの木はそのタスクの案件を開いてその行まで送る（lead・ピン留めの組の行から開いたときは送らない）
+            if revealSidebar { revealInSidebar(key.machine, board: task.boardID, task: task) }
             let item = SidebarItem.board(machine: key.machine, id: task.boardID)
             // 中央・全面ではボードがタスクに隠れるので、裏の画面は替えない。閉じると開く前の画面に戻る
             if taskPresentation == .side {
