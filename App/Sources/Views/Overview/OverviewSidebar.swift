@@ -8,6 +8,7 @@ struct OverviewSidebar: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        let _ = DebugCounters.hit("OverviewSidebar")
         sidebar
             .toolbar {
                 #if os(iOS)

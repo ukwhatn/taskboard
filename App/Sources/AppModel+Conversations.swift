@@ -99,7 +99,9 @@ extension AppModel {
 
 extension Conversation {
     /// 画面に出す名前。題が無ければ「Claude Code」
-    var displayTitle: String { title?.isEmpty == false ? title! : String(localized: "Claude Code") }
+    var displayTitle: String { Self.displayTitle(title) }
+
+    static func displayTitle(_ title: String?) -> String { title?.isEmpty == false ? title! : String(localized: "Claude Code") }
 
     /// 止まった理由が起こせなかった・予期しない終わりのときの、会話の画面の帯。人や taskboard が止めた会話は待機と同じ扱いで帯を出さない（送れば起きる）
     var stoppedFailure: UserFacingError? {
@@ -120,4 +122,9 @@ struct PrewarmRecord {
 
 extension AppModel {
     static let conversationLogger = Logger(subsystem: "uk.whatn.taskboard", category: "conversation")
+}
+
+extension SidebarConversations.Row {
+    /// 画面に出す名前（`Conversation.displayTitle` と同じ）
+    var displayTitle: String { Conversation.displayTitle(title) }
 }

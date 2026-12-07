@@ -15,7 +15,7 @@ struct SidebarOutlineNode: Identifiable, Equatable {
         case group(label: String, count: Int)
         case task(TaskKey, status: TaskRowStatus?)
         /// 「会話」の組の会話の行。時刻は節に持たせず行が描く（時間の経過で木を組み直さない）
-        case conversation(ConversationKey, running: Bool)
+        case conversation(SidebarConversations.Row, running: Bool)
         case note(String)
         case unassigned(MachineID)
         case noMachine
@@ -45,7 +45,7 @@ struct SidebarOutlineNode: Identifiable, Equatable {
         case .unassigned(let machine): .item(.unassigned(machine: machine))
         case .settings: .item(.settings)
         case .task(let key, _): .task(key)
-        case .conversation(let key, _): .conversation(key)
+        case .conversation(let row, _): .conversation(row.key)
         case .pinned, .conversations, .machine, .column, .group, .note, .noMachine: nil
         }
     }
@@ -96,7 +96,7 @@ extension AppModel {
                 id: group.id, kind: .group(label: group.label, count: group.rows.count),
                 // 行の id は組の名前を含める。会話が実行中と最近終わったの間を移ると、別の行として作り直す
                 children: group.rows.map {
-                    SidebarOutlineNode(id: "\(group.id)/\($0.machine.rawValue)/\($0.id)", kind: .conversation($0.key, running: group.running))
+                    SidebarOutlineNode(id: "\(group.id)/\($0.key.machine.rawValue)/\($0.key.id)", kind: .conversation($0, running: group.running))
                 },
                 expanded: isSidebarNodeExpanded(group.id))
         }
@@ -232,10 +232,8 @@ extension AppModel {
             return "\(String(localized: "ピン留め")) \(count)"
         case .conversations(let count):
             return "\(String(localized: "会話")) \(count)"
-        case .conversation(let key, let running):
-            guard let conversation = fleet.conversation(for: key) else { return key.id }
-            return ([conversation.displayTitle, conversationRowDetail(conversation)]
-                + (running ? [] : [conversation.hasNoProcess ? String(localized: "終了") : nil])).compactMap { $0 }.joined(separator: "、")
+        case .conversation(let row, let running):
+            return [row.displayTitle, conversationRowDetail(row), !running && row.ended ? String(localized: "終了") : nil].compactMap { $0 }.joined(separator: "、")
         case .column(let label, let count), .group(let label, let count):
             return "\(label) \(count)"
         case .machine(let fleetID):
@@ -278,9 +276,9 @@ extension AppModel {
     }
 
     /// 会話の行の 2 行目（「#番号 タスクの題 · マシン名」）。タスクに結ばれていない会話はマシン名だけ
-    func conversationRowDetail(_ conversation: Conversation) -> String {
-        let task = conversation.taskNumber.flatMap { fleet.task(for: TaskKey(machine: conversation.machine, number: $0)) }
-        return [task.map { "#\($0.number) \($0.title)" }, machineName(conversation.machine)].compactMap { $0 }.joined(separator: " · ")
+    func conversationRowDetail(_ row: SidebarConversations.Row) -> String {
+        let task = row.taskNumber.flatMap { number in row.taskTitle.map { "#\(number) \($0)" } }
+        return [task, machineName(row.key.machine)].compactMap { $0 }.joined(separator: " · ")
     }
 
     static func find(_ id: String, in nodes: [SidebarOutlineNode]) -> SidebarOutlineNode? {

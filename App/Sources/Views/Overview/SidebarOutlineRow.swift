@@ -50,10 +50,8 @@ private struct SidebarOutlineRowContent: View {
             SidebarGroupLabel(label: String(localized: "ピン留め"), node: node)
         case .conversations:
             SidebarGroupLabel(label: String(localized: "会話"), node: node)
-        case .conversation(let key, let running):
-            if let conversation = model.fleet.conversation(for: key) {
-                SidebarConversationRow(conversation: conversation, running: running)
-            }
+        case .conversation(let row, let running):
+            SidebarConversationRow(row: row, running: running)
         case .machine(let fleetID):
             if let state = model.fleet.machines[fleetID] {
                 MachineHeaderLabel(fleetID: fleetID, state: state, waiting: model.waitingItemsByTask)
@@ -96,27 +94,24 @@ private struct SidebarOutlineRowContent: View {
 /// 「会話」の組の 1 行。1 行目は会話の題と時刻（実行中は始まってからの時間、最近終わったは終わってからの時間）、2 行目はタスクとマシン
 private struct SidebarConversationRow: View {
     @Environment(AppModel.self) private var model
-    let conversation: Conversation
+    let row: SidebarConversations.Row
     let running: Bool
 
     var body: some View {
-        let ended = !running && conversation.hasNoProcess
+        let _ = DebugCounters.hit("SidebarConversationRow")
+        let ended = !running && row.ended
         Label {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: Space.inline) {
-                    Text(verbatim: conversation.displayTitle).lineLimit(1)
+                    Text(verbatim: row.displayTitle).lineLimit(1)
                     if ended { Text("終了").foregroundStyle(.secondary).lineLimit(1) }
                     Spacer(minLength: Space.row)
                     Group {
-                        if running {
-                            ElapsedTime(since: conversation.turnStartedAt ?? conversation.createdAt)
-                        } else if let at = conversation.lastReply?.at {
-                            RelativeTime(date: at)
-                        }
+                        if running { ElapsedTime(since: row.at) } else { RelativeTime(date: row.at) }
                     }
                     .font(.subheadline).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
                 }
-                Text(verbatim: model.conversationRowDetail(conversation))
+                Text(verbatim: model.conversationRowDetail(row))
                     .lineLimit(1)
                     .foregroundStyle(.secondary)
             }

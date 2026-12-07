@@ -172,7 +172,7 @@ private struct PhoneConversationsSection: View {
 /// 会話の節の中の組（実行中・最近終わった）。組の名前の行に続けて会話の行
 private struct PhoneConversationGroup: View {
     let label: String
-    let rows: [Conversation]
+    let rows: [SidebarConversations.Row]
     let running: Bool
 
     var body: some View {
@@ -181,8 +181,8 @@ private struct PhoneConversationGroup: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader)
-            ForEach(rows, id: \.key) { conversation in
-                PhoneConversationRow(conversation: conversation, running: running)
+            ForEach(rows, id: \.key) { row in
+                PhoneConversationRow(row: row, running: running)
             }
         }
     }
@@ -191,30 +191,26 @@ private struct PhoneConversationGroup: View {
 /// 会話の 1 行。題は会話の題、下に時刻（実行中は始まってからの時間、最近終わったは終わってからの時間）とタスク・マシン。押すと会話
 private struct PhoneConversationRow: View {
     @Environment(AppModel.self) private var model
-    let conversation: Conversation
+    let row: SidebarConversations.Row
     let running: Bool
 
     var body: some View {
-        let ended = !running && conversation.hasNoProcess
-        let detail = model.conversationRowDetail(conversation)
+        let ended = !running && row.ended
+        let detail = model.conversationRowDetail(row)
         Button {
-            model.navigate(to: .conversation(conversation.key), from: .sidebar)
+            model.navigate(to: .conversation(row.key), from: .sidebar)
         } label: {
-            PhoneListRow(title: conversation.displayTitle, glyph: TaskRowGlyph(status: running ? .running : nil)) {
+            PhoneListRow(title: row.displayTitle, glyph: TaskRowGlyph(status: running ? .running : nil)) {
                 if ended { Text("終了").foregroundStyle(.secondary) }
                 Group {
-                    if running {
-                        ElapsedTime(since: conversation.turnStartedAt ?? conversation.createdAt)
-                    } else if let at = conversation.lastReply?.at {
-                        RelativeTime(date: at)
-                    }
+                    if running { ElapsedTime(since: row.at) } else { RelativeTime(date: row.at) }
                 }
                 .foregroundStyle(.secondary)
                 Text(verbatim: detail).foregroundStyle(.secondary).layoutPriority(-1)
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(model.sidebarOutlineLabel(SidebarOutlineNode(id: "", kind: .conversation(conversation.key, running: running))))
+        .accessibilityLabel(model.sidebarOutlineLabel(SidebarOutlineNode(id: "", kind: .conversation(row, running: running))))
     }
 }
 
