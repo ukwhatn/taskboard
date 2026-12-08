@@ -43,7 +43,7 @@ extension ConversationRecordKeeping {
         case "off", "false": notify = false
         default: throw ConversationError.invalid("set_notify_parent は on・off")
         }
-        if notify, record.parentConversationId == nil { throw ConversationError.invalid("知らせる先（parent）が無い") }
+        if notify, record.parentConversationId == nil { throw ConversationError.invalid("通知する先（parent）が無い") }
         try writeRecord {
             $0.notifyParent = notify
             if !notify {

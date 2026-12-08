@@ -300,7 +300,7 @@ public actor ConversationService {
         let extraArgs = request.extraArgs ?? []
         guard ConversationArguments.acceptsExtra(extraArgs) else { throw ConversationError.invalid("extra_args に会話へ渡せない引数がある") }
         let parent = try resolveParent(request.parent)
-        if request.notifyParent == true, parent == nil { throw ConversationError.invalid("知らせる先（parent）が無い") }
+        if request.notifyParent == true, parent == nil { throw ConversationError.invalid("通知する先（parent）が無い") }
         let title = request.title.flatMap(ConversationInput.title)
         if let title, !ConversationInput.acceptsTitle(title) { throw ConversationError.invalidTitle }
         if request.worktree != nil, request.resumeAgentSessionID != nil { throw ConversationError.invalid("戻す会話には worktree を切れない") }

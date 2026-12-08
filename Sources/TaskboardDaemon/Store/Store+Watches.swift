@@ -213,7 +213,7 @@ extension Store {
                 throw StoreError.invalid("url は GitHub の issue か PR の URL（https://github.com/<owner>/<repo>/pull/<番号> の形）")
             }
             if request.events.contains(.opened) { throw StoreError.invalid("opened は repo の見張りだけ（url の見張りでは起きない）") }
-            if let devin = request.events.first(where: \.isDevin) { throw StoreError.invalid("\(devin.rawValue) は Devin のセッションのリンクの知らせ（見張りでは起きない）") }
+            if let devin = request.events.first(where: \.isDevin) { throw StoreError.invalid("\(devin.rawValue) は Devin のセッションのリンクの通知（見張りでは起きない）") }
             if kind == .githubIssue, let other = request.events.first(where: { !WatchCreateRequest.issueEvents.contains($0) }) {
                 throw StoreError.invalid("\(other.rawValue) は issue では起きない（issue は closed・reopened・comment）")
             }
@@ -223,7 +223,7 @@ extension Store {
             guard let (host, repo) = Self.watchRepo(givenRepo) else {
                 throw StoreError.invalid("repo は owner/name（github.com 以外は host/owner/name）か repo の URL")
             }
-            guard request.events.isEmpty else { throw StoreError.invalid("events は url の見張りだけ（repo の見張りは新しく出た issue・PR を知らせる）") }
+            guard request.events.isEmpty else { throw StoreError.invalid("events は url の見張りだけ（repo の見張りは新しく出た issue・PR を通知する）") }
             let query = request.query?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             if let query {
                 guard query.count <= RepoWatchSearch.queryLimit, !query.contains(where: \.isNewline) else {

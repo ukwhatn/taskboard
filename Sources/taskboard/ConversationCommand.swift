@@ -51,7 +51,7 @@ struct ConversationCommand: AsyncParsableCommand {
         @Option(help: "cwd の repo から worktree を切るブランチ") var worktreeBranch: String?
         @Option(help: "worktree の元にするブランチ") var worktreeBase: String?
         @Flag(help: "このシェルの host の会話を起こした側にする") var parentFromEnv = false
-        @Flag(help: "ターンの終わりと問いを起こした側に知らせる（--parent-from-env と使う）") var notify = false
+        @Flag(help: "ターンの終わりと問いを起こした側に通知する（--parent-from-env と使う）") var notify = false
         @Argument(help: "最初に送る文") var prompt: [String] = []
 
         func validate() throws {
@@ -163,7 +163,7 @@ struct ConversationCommand: AsyncParsableCommand {
         case .gap:
             return ("[欠け] 控えから落ちた分がある", false)
         case .notice(let text):
-            return ("[知らせ] \(text)", false)
+            return ("[通知] \(text)", false)
         case .commands(let commands):
             return ("[コマンド] \(commands.count) 件", false)
         case .run(let run):
