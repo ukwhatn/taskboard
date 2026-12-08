@@ -108,6 +108,12 @@ public enum Daemon {
         dependencies.codex = codex
         let versions = AgentKind.allCases.map { CLIVersionWatcher(engine: $0, supportDirectory: paths.directory, slots: conversations.slots, state: state) }
         await feedback.setConversations(conversations)
+        if let hooks = dependencies.hooks {
+            let refresh = InstructionRefresh(conversations: conversations, hooks: hooks, state: state, logger: logger)
+            dependencies.instructionRefresh = refresh
+            // 回答を入れる受け手より先に回す（入れた回答でターンが始まると、その間は繋ぎ直せない）
+            await conversations.onIdle { [refresh] id in await refresh.conversationIdle(id) }
+        }
         await conversations.onIdle { [feedback] id in await feedback.conversationIdle(id) }
         await conversations.onIdle { [notices] id in await notices.conversationIdle(id) }
         await conversations.onIdle { [keeper] id in await keeper.conversationIdle(id) }

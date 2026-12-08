@@ -178,7 +178,7 @@ struct TaskboardTools: Sendable {
     static let definitions: [Tool] = entries.map(\.definition)
     private static let entriesByName = Dictionary(entries.map { ($0.definition.name, $0) }, uniquingKeysWith: { first, _ in first })
 
-    static let coreTools: [ToolEntry] = boardTools + scheduleTools + [sessionListTool, sessionStartTool] + documentTools + [sessionPromptTool, sessionAccountTool]
+    static let coreTools: [ToolEntry] = boardTools + scheduleTools + [sessionListTool, sessionStartTool] + documentTools + [sessionPromptTool, sessionAccountTool, sessionRefreshTool]
 
     /// `task_id` の引数。省くとこのセッションに紐づくタスクを引く tool が共有する
     static let currentTaskIDProperty: Value = property("integer", Copy.text("agent.mcp.core.currentTaskIDProperty"))

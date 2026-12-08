@@ -833,6 +833,11 @@ public final class DaemonClient: SessionSource, DaemonWriter, UsageHistorySource
         try await postNoContent("/v1/conversations/search/rebuild", [String: String]())
     }
 
+    /// このマシンの会話の taskboard の MCP を繋ぎ直し、通知の文を次の文脈に入れさせる（daemon の token だけ）
+    public func refreshConversations(_ body: ConversationRefreshRequest) async throws -> ConversationRefreshResponse {
+        try await send("POST", "/v1/conversations/refresh", body)
+    }
+
     /// 止まっている会話の記録を消す（動いている会話は 409）
     public func deleteConversation(_ id: String) async throws {
         try await delete("/v1/conversations/\(id)")

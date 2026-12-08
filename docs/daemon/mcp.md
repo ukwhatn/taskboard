@@ -166,6 +166,7 @@
 | `session_rename` | 会話の題を変える | 不要 |
 | `session_exit` | 自分の会話を、このターンの後に終了する | 不要 |
 | `session_handover` | 会話に届く知らせ（委譲先の報告・会話宛ての監視・予定）を別の会話に移す | 不要 |
+| `session_refresh` | このマシンの会話の taskboard の MCP を再接続させ、通知の文を次の文脈に追加する | 不要 |
 
 ### `session_start`
 
@@ -192,6 +193,7 @@
   - `session_rename` の題は 200 字まで
 - `session_list` は host の会話の行に、役目・起動元・未通知・利用枠の上限の待ち・ネットワークの続きの待ちを書く
 - 止まった会話の `session_stop` は、利用枠の上限の後・ネットワークが戻った後に続きを送る予定があれば取り消す
+- `session_refresh` は `note`（4,000 字まで）を受ける。動きは [conversations.md](conversations.md)「指示の反映」
 
 ## アカウント
 

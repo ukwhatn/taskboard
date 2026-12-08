@@ -50,6 +50,29 @@ extension TaskboardTools {
             "text": property("string", Copy.text("agent.tool.devin_message.message")),
         ], required: ["conversation_id", "text"])) { tools, args in try await tools.sessionPrompt(args) }
 
+    static let sessionRefreshTool = ToolEntry(
+        name: "session_refresh", description: Copy.text("agent.tool.session_refresh"),
+        inputSchema: schema([
+            "note": property("string", Copy.text("agent.tool.session_refresh.note", ["limit": "\(ConversationRefreshRequest.maxNoteLength)"]))
+        ])) { tools, args in try await tools.sessionRefresh(args) }
+
+    func sessionRefresh(_ args: [String: Value]) async throws -> String {
+        let note = args.string("note")
+        if let note, note.count > ConversationRefreshRequest.maxNoteLength {
+            throw ToolError.invalid(Copy.text("cli.conversation.refresh.tooLong", ["limit": "\(ConversationRefreshRequest.maxNoteLength)", "count": "\(note.count)"]))
+        }
+        return Self.refreshText(try await client.refreshConversations(ConversationRefreshRequest(note: note)))
+    }
+
+    static func refreshText(_ response: ConversationRefreshResponse) -> String {
+        Copy.text(
+            "agent.mcp.sessions.refresh",
+            [
+                "reconnected": "\(response.reconnected)", "deferred": "\(response.deferred)", "failed": "\(response.failed)",
+                "noted": "\(response.noted)",
+            ])
+    }
+
     func sessionList() async throws -> String {
         let conversations = conversationLines(try await client.snapshot())
         return conversations.isEmpty ? Copy.text("agent.mcp.sessions.conversations") : ([Copy.text("agent.mcp.sessions.conversations.2", ["conversations": "\(conversations.count)"])] + conversations).joined(separator: "\n")

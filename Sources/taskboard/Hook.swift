@@ -125,7 +125,7 @@ struct Hook: AsyncParsableCommand {
         }
     }
 
-    /// PostToolUse: 届いている人の回答・レビューを待たずに取り、ツールの結果の隣に入れる（`additionalContext`）。
+    /// PostToolUse: 届いている人の回答・レビューと、指示の反映の通知の文（`HookService.promptContext`）を待たずに取り、ツールの結果の隣に入れる（`additionalContext`）。
     /// command は印のファイル（`FeedbackMarkers`）があるときだけこれを呼ぶ（`HooksEdit.pendingCommand`）
     struct Tool: AsyncParsableCommand {
         static let configuration = CommandConfiguration(abstract: Copy.text("cli.hook.hook.configuration.4"))
@@ -156,15 +156,18 @@ struct Hook: AsyncParsableCommand {
         }
     }
 
-    /// 待たずに claim し、あれば `hookSpecificOutput.additionalContext` で出す。切ったときは ack せず、残りを Stop hook か `feedback_list` に任せる
+    /// 待たずに claim し、あれば `hookSpecificOutput.additionalContext` で出す。切ったときは ack せず、残りを Stop hook か `feedback_list` に任せる。
+    /// 文脈の文は UserPromptSubmit と同じ口（`hookPrompt`）で取る。会話の題は PostToolUse では付け直せないので使わない
     static func deliverPending(event: String, common: CommonOptions) async {
-        guard let payload = Payload.read(), let sessionID = payload.sessionID, payload.agentID == nil, let client = Hook.client(common, requestTimeout: 5),
-            let pending = await claimPending(sessionID: sessionID, client: client),
-            let output = pendingOutput(event: event, text: pending.text, sessionTitle: nil)
+        guard let payload = Payload.read(), let sessionID = payload.sessionID, payload.agentID == nil, let client = Hook.client(common, requestTimeout: 5)
         else { return }
+        let context = (try? await client.hookPrompt(HookPromptRequest(agentSessionID: sessionID, sessionTitle: payload.sessionTitle)))?.context
+        let pending = await claimPending(sessionID: sessionID, client: client)
+        let texts = [pending?.text, context].compactMap { $0 }
+        guard !texts.isEmpty, let output = pendingOutput(event: event, text: texts.joined(separator: "\n\n"), sessionTitle: nil) else { return }
         print(output)
         fflush(stdout)
-        await pending.ack()
+        await pending?.ack()
     }
 
     /// 待たない claim の結果。`ack` は出力を書いた後に呼ぶ

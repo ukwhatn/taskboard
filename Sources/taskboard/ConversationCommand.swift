@@ -11,7 +11,7 @@ struct ConversationCommand: AsyncParsableCommand {
         abstract: "host の会話（stream-json の Claude Code）を起こす・送る・見る・答える",
         subcommands: [
             List.self, Start.self, Send.self, Watch.self, Answer.self, Control.self, Commands.self, Fork.self, Rewind.self, Diff.self,
-            Shell.self, RunCode.self, RunCancel.self, Prewarm.self, Stop.self, Close.self, Resume.self, Delete.self, Check.self, RebuildSearch.self,
+            Shell.self, RunCode.self, RunCancel.self, Prewarm.self, Stop.self, Close.self, Resume.self, Delete.self, Check.self, RebuildSearch.self, Refresh.self,
         ])
 
     /// 今の Claude の会話 ID（巻き戻し・端末で開くの `expectedAgentSessionID`）
@@ -497,6 +497,24 @@ struct ConversationCommand: AsyncParsableCommand {
         func run() async throws {
             try await ConversationCommand.client(common).rebuildConversationSearch()
             print("作り直しを受け付けた。読み終えるまで、検索に出ない会話がある")
+        }
+    }
+
+    struct Refresh: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(abstract: Copy.text("cli.conversation.refresh.configuration"))
+        @OptionGroup var common: CommonOptions
+        @Option(name: .customLong("note-file"), help: ArgumentHelp(Copy.text("cli.conversation.refresh.noteFile"))) var noteFile: String?
+
+        func run() async throws {
+            let note = try noteFile.map { path in
+                let data = path == "-" ? FileHandle.standardInput.readDataToEndOfFile() : try Data(contentsOf: URL(fileURLWithPath: path))
+                return String(decoding: data, as: UTF8.self)
+            }
+            if let note, note.count > ConversationRefreshRequest.maxNoteLength {
+                throw ValidationError(Copy.text("cli.conversation.refresh.tooLong", ["limit": "\(ConversationRefreshRequest.maxNoteLength)", "count": "\(note.count)"]))
+            }
+            let response = try await ConversationCommand.client(common).refreshConversations(ConversationRefreshRequest(note: note))
+            print(TaskboardTools.refreshText(response))
         }
     }
 

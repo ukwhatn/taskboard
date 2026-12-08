@@ -52,6 +52,14 @@ extension APIServer {
             await search.requestRebuild()
             return Response(status: .noContent)
         }
+        daemonOnly.post("conversations/refresh") { request, context in
+            guard let refresh = dependencies.instructionRefresh else { throw APIError.unavailable("指示の反映が無い") }
+            let body = try await request.decode(as: ConversationRefreshRequest.self, context: context)
+            if let note = body.note, note.count > ConversationRefreshRequest.maxNoteLength {
+                throw APIError.invalid("note は \(ConversationRefreshRequest.maxNoteLength) 字まで")
+            }
+            return try json(await refresh.refresh(note: body.note), encoder)
+        }
         v1.get("conversations/{id}") { _, context in
             try await mapConversationError { try json(try await service().get(id(context)), encoder) }
         }

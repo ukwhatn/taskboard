@@ -40,6 +40,8 @@ public enum APIServer {
         public var conversations: ConversationService?
         /// nil なら `/v1/conversations/search` は 503
         var conversationSearch: ConversationSearchIndex?
+        /// nil なら `/v1/conversations/refresh` は 503
+        var instructionRefresh: InstructionRefresh?
         /// nil なら `/v1/worktrees*` は 503
         var worktrees: WorktreeCleaner?
         /// nil なら `/v1/codex/*` は 503

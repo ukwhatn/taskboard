@@ -56,6 +56,6 @@ daemon が持たないもの:
 - `conversation start --task 172 "質問"`: host の会話を起こす
   - codex は `--engine codex`
   - 委譲先は `--parent-from-env --notify`。`--disallowed-tools`・`--worktree-branch`・`--title` も渡せる
-  - list・send・watch・answer・control・commands・fork・rewind・diff・shell・run・run-cancel・prewarm・stop・close・resume・delete・rebuild-search は `--help`
+  - list・send・watch・answer・control・commands・fork・rewind・diff・shell・run・run-cancel・prewarm・stop・close・resume・delete・rebuild-search・refresh は `--help`
 
 daemon の入れ替えは `scripts/install-cli.sh` で行う。ビルドした実行ファイルを support ディレクトリの `bin/` に写して署名し（team の証明書、無ければ ad hoc）、`~/.local/bin/taskboard` と launchd の job をそこへ向けて daemon を起こし直す。

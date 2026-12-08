@@ -890,6 +890,21 @@ codex の細部:
 - `mcp_toggle` で切ると、CLI が `~/.claude.json` の `projects[<cwd>].disabledMcpServers` に書く（2.1.302 で実測）
   - そのフォルダで動く Claude Code（TUI を含む）全部に効き、プロセスが終わっても残る
 
+### 指示の反映
+
+taskboard の指示・tool を変えた後に、このマシンの会話を停止せずに新しい MCP と変更の通知を届ける（`InstructionRefresh`）。呼び出し口は `POST /v1/conversations/refresh`（daemon の token だけ）、`taskboard conversation refresh [--note-file <path>|-]`、MCP の `session_refresh`。配布の手順は daemon の入れ替えの後に CLI を呼ぶ。
+
+- MCP: 動いている host の会話（Claude Code・codex）に、server `taskboard` の `mcp_reconnect` を送る
+  - 静かな会話（`LiveConversation.isResting`）にはすぐ送る。ツールの呼び出しの途中で再接続しないため、生成中・問いの途中の会話は入力待ちになったとき（`onIdle`）に送る。この受け手は、回答を届ける受け手より先に回す
+  - daemon の入れ替えの直後は、記録を読み直し終えるまで会話が静かと判定されない。待っている会話には 30 秒後に 1 回だけ再試行する
+  - 止まった会話には送らない。再開すると MCP も新しい実行ファイルで起動する
+- 通知の文（`note`、4,000 字まで）: 渡したときだけ、Claude Code のセッションの次の UserPromptSubmit か PostToolUse の文脈に 1 回だけ追加する。会話に発言は送らない
+  - 対象は、動いている host の会話と、完了・見送りでないタスクに紐づく端末のセッション
+  - host の会話には UserPromptSubmit の callback で追加する。端末のセッションには印（`FeedbackMarkers`）を置き、PostToolUse・UserPromptSubmit の hook が `hookPrompt` の `context` で受け取る
+  - 端末で動いているかは daemon に分からないので、終わったセッションにも印が残る
+- 待っている再接続と通知の文は daemon の記憶だけに持つ。daemon を起動し直すと消える
+- 応答は、すぐ再接続した数・ターンの終わりに再接続する数・失敗した数・通知の文を追加するセッションの数
+
 ### コネクタの認証
 
 動いている会話だけで使える（2.1.303 で実測）。

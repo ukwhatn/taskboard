@@ -578,6 +578,36 @@ public struct ConversationCloseRequest: Codable, Hashable, Sendable {
     }
 }
 
+/// `POST /v1/conversations/refresh`。このマシンの会話の taskboard の MCP を繋ぎ直し、`note` があれば Claude Code のセッションの次の発言かツールの使用の文脈に入れる
+public struct ConversationRefreshRequest: Codable, Hashable, Sendable {
+    /// hook の文脈は 10,000 字で退避されるので、ほかの文と並べても収まる長さまで
+    public static let maxNoteLength = 4000
+
+    public var note: String?
+
+    public init(note: String? = nil) {
+        self.note = note
+    }
+}
+
+public struct ConversationRefreshResponse: Codable, Hashable, Sendable {
+    /// すぐ繋ぎ直した会話の数
+    public var reconnected: Int
+    /// 生成中なので、ターンの終わりに繋ぎ直す会話の数
+    public var deferred: Int
+    /// 繋ぎ直せなかった会話の数（理由は daemon のログ）
+    public var failed: Int
+    /// 通知の文を入れるセッションの数
+    public var noted: Int
+
+    public init(reconnected: Int, deferred: Int, failed: Int, noted: Int) {
+        self.reconnected = reconnected
+        self.deferred = deferred
+        self.failed = failed
+        self.noted = noted
+    }
+}
+
 /// `POST /v1/conversations/{id}/control`
 public struct ConversationControlRequest: Codable, Hashable, Sendable {
     public enum Kind: String, Codable, Sendable {

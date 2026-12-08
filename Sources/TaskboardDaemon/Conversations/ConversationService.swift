@@ -774,6 +774,34 @@ public actor ConversationService {
         }
     }
 
+    /// CLI の子が動いている会話（`InstructionRefresh` が繋ぎ直す相手）
+    struct LiveSummary: Sendable {
+        var id: String
+        /// 今の Claude Code・codex の会話 ID（hook の `session_id`）
+        var agentSessionID: String
+        var isClaude: Bool
+        var resting: Bool
+    }
+
+    func liveSummaries() async -> [LiveSummary] {
+        var summaries: [LiveSummary] = []
+        for (id, conversation) in conversations where !deleting.contains(id) {
+            guard await conversation.isLive else { continue }
+            let record = await conversation.record
+            summaries.append(
+                LiveSummary(id: id, agentSessionID: record.agentSessionId, isClaude: record.engineValue == .claude, resting: await conversation.isResting))
+        }
+        return summaries
+    }
+
+    /// 動いていて静かな会話だけ、MCP の server に繋ぎ直す。静かでなければ何もせず false。
+    /// ツールの呼び出しの途中で繋ぎ直すと、その呼び出しが server を失う
+    func reconnectMCPIfResting(_ id: String, server: String) async throws -> Bool {
+        guard !deleting.contains(id), let conversation = conversations[id], await conversation.isLive, await conversation.isResting else { return false }
+        _ = try await conversation.control(ConversationControlRequest(kind: .mcpReconnect, value: server))
+        return true
+    }
+
     /// 止まっている会話の記録を消す。消している途中は起こす・送る・答えるを断り、動いていれば 409。
     /// タスクとの結び（`taskSession`）と、回答を頼んだ会話の記録は残す（タスクの履歴から会話で開き直せる）
     func delete(_ id: String) async throws {

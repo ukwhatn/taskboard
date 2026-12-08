@@ -353,6 +353,17 @@
         }
       }
     },
+    "agent.hook.hookService.refreshNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "taskboard: 指示が更新された（指示の反映の通知）。次の内容を読み、以降の作業に反映する。返答でこの通知に触れる必要は無い。\n{{text}}"
+          }
+        }
+      }
+    },
     "agent.hook.hookService.reminder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5336,6 +5347,17 @@
         }
       }
     },
+    "agent.mcp.sessions.refresh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指示の反映を受け付けた。すぐ再接続した会話: {{reconnected}}、ターンの終わりに再接続する会話: {{deferred}}、再接続できなかった会話: {{failed}}、通知の文を追加するセッション: {{noted}}"
+          }
+        }
+      }
+    },
     "agent.mcp.sessions.sender" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10220,6 +10242,28 @@
         }
       }
     },
+    "agent.tool.session_refresh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このマシンの host の会話の taskboard の MCP を、会話を停止せずに今の実行ファイルで再接続させる。入力待ちの会話はすぐ、生成中の会話はターンの終わりに再接続する。停止した会話には何もしない（再開すると新しい実行ファイルで起動する）。note を渡すと、このマシンの Claude Code のセッション（動いている host の会話と、完了・見送りでないタスクに紐づく端末のセッション）の次の発言かツールの使用の文脈に 1 回だけ追加する（会話に発言は送らない）。taskboard の指示・スキル・tool を変更した後に呼ぶ"
+          }
+        }
+      }
+    },
+    "agent.tool.session_refresh.note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変更の通知の文（{{limit}} 字まで）。何が変わり、会話が何をすればよいかを記載する"
+          }
+        }
+      }
+    },
     "agent.tool.session_rename" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11195,6 +11239,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "星を外すパス"
+          }
+        }
+      }
+    },
+    "cli.conversation.refresh.configuration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このマシンの会話の taskboard の MCP を、会話を停止せずに再接続させる（--note-file の文は Claude Code のセッションの次の文脈に追加する）"
+          }
+        }
+      }
+    },
+    "cli.conversation.refresh.noteFile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知の文のファイル（- で標準入力）"
+          }
+        }
+      }
+    },
+    "cli.conversation.refresh.tooLong" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知の文は {{limit}} 字まで（{{count}} 字）"
           }
         }
       }

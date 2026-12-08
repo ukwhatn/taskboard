@@ -110,12 +110,25 @@ public struct HookService: Sendable {
             context: try await promptContext(agentSessionID: request.agentSessionID))
     }
 
-    /// UserPromptSubmit で発言と一緒に入れる文（今は状態の文の確かめだけ）。Stop の後に状態の文を書き直していれば出さない
+    /// UserPromptSubmit（端末の会話は PostToolUse でも）で文脈に入れる文: 指示の反映の通知の文と、状態の文の確かめ。
+    /// 状態の文の確かめは、Stop の後に状態の文を書き直していれば出さない
     public func promptContext(agentSessionID: String) async throws -> String? {
-        guard let pending = await statusChecks.take(agentSessionID), let task = try store.task(number: pending.task),
+        var texts: [String] = []
+        if let refresh = await statusChecks.takeRefreshNote(agentSessionID) {
+            texts.append(Copy.text("agent.hook.hookService.refreshNote", ["text": refresh]))
+        }
+        if let pending = await statusChecks.take(agentSessionID), let task = try store.task(number: pending.task),
             let note = task.statusNote, note.setAt == pending.setAt
-        else { return nil }
-        return Copy.text("agent.hook.hookService.status", ["task": "\(task.number)", "text": note.text])
+        {
+            texts.append(Copy.text("agent.hook.hookService.status", ["task": "\(task.number)", "text": note.text]))
+        }
+        return texts.isEmpty ? nil : texts.joined(separator: "\n\n")
+    }
+
+    /// 指示の反映（`InstructionRefresh`）の通知の文を、次の文脈に 1 回だけ入れる。端末の会話には印を置き、hook が taskboard を呼ぶようにする
+    func holdRefreshNote(_ text: String, hostSessions: [String], terminalSessions: [String]) async {
+        await statusChecks.putRefreshNote(text, sessions: hostSessions + terminalSessions)
+        feedback?.markers?.mark(sessions: terminalSessions)
     }
 
     /// 結ばれたタスクの待ちの見直し。DB だけで決まる
@@ -273,7 +286,7 @@ actor RemindedWaits {
     }
 }
 
-/// 次の UserPromptSubmit で届ける状態の文の確かめ（会話 ID ごとに 1 件）。daemon を起こし直すと忘れる
+/// 次の UserPromptSubmit で届ける状態の文の確かめと、指示の反映の通知の文（会話 ID ごとに 1 件）。daemon を起こし直すと忘れる
 actor StatusChecks {
     struct Pending: Sendable {
         var task: Int
@@ -285,4 +298,13 @@ actor StatusChecks {
     func put(_ agentSessionID: String, task: Int, setAt: Date) { pending[agentSessionID] = Pending(task: task, setAt: setAt) }
 
     func take(_ agentSessionID: String) -> Pending? { pending.removeValue(forKey: agentSessionID) }
+
+    /// 指示の反映の通知の文（会話 ID ごとに最新の 1 件）
+    private var refreshNotes: [String: String] = [:]
+
+    func putRefreshNote(_ text: String, sessions: [String]) {
+        for session in sessions { refreshNotes[session] = text }
+    }
+
+    func takeRefreshNote(_ agentSessionID: String) -> String? { refreshNotes.removeValue(forKey: agentSessionID) }
 }

@@ -142,6 +142,7 @@ daemon の HTTP と WebSocket の口の一覧。アプリ・MCP（`taskboard mcp
 | `POST /v1/conversations/prewarm` | 両方 | 事前起動 | [conversations.md](conversations.md) |
 | `GET /v1/conversations/search?q=&limit=` | 両方 | 全文検索 | [conversations.md](conversations.md) |
 | `POST /v1/conversations/search/rebuild` | daemon | 索引の再作成 | [conversations.md](conversations.md) |
+| `POST /v1/conversations/refresh` | daemon | 指示の反映（`ConversationRefreshRequest`） | [conversations.md](conversations.md) |
 | `GET /v1/conversations/{id}` | 両方 | 会話の様子 | [conversations.md](conversations.md) |
 | `POST /v1/conversations/{id}/messages` | 両方 | 発言を送る | この文書・[conversations.md](conversations.md) |
 | `POST /v1/conversations/{id}/attachments` | 両方 | 画像の添付（5MB まで） | この文書 |
