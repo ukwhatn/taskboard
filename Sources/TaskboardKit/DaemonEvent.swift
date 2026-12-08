@@ -190,6 +190,11 @@ public enum WireJSON {
 
 // MARK: - タスク操作の要求（`/v1/tasks`）
 
+/// 会話が MCP で付けるタスクの題の上限（字数）。画面と PR・チケットから取り込む題には当てない
+public enum TaskTitle {
+    public static let agentLimit = 40
+}
+
 /// `POST /v1/tasks`。
 public struct TaskCreateRequest: Codable, Hashable, Sendable {
     public var boardID: String

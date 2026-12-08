@@ -46,7 +46,7 @@
 | `board_create` | 案件を作る | 不要 |
 | `board_update` | 案件の名前・列・起動の既定・lead への追加の指示を変える | 不要 |
 | `board_delete` | 案件を削除する | 必要 |
-| `task_create` | タスクを作る（`board` で案件を選ぶ） | 不要 |
+| `task_create` | タスクを作る（`board` で案件を選ぶ。題は 40 字まで（`TaskTitle.agentLimit`）で、超えると断る。`task_update` の題も同じ） | 不要 |
 | `task_status` | 状態の文を書く | 不要 |
 | `task_update` | タスクを変える・別の案件へ移す・lead の印を付け外しする | 不要 |
 | `task_delete` | タスクを削除する | 必要 |

@@ -201,7 +201,7 @@ struct TaskboardTools: Sendable {
         ToolEntry(
             name: "task_create", description: Copy.text("agent.tool.task_create"),
             inputSchema: schema([
-                "title": property("string", Copy.text("agent.tool.task_create.title")),
+                "title": property("string", Copy.text("agent.tool.task_create.title", ["limit": "\(TaskTitle.agentLimit)"])),
                 "board": property("string", boardArgumentDescription),
                 "column": property("string", Copy.text("agent.tool.task_create.column")),
                 "links": property("array", Copy.text("agent.tool.task_create.links"), items: property("string")),
@@ -214,7 +214,7 @@ struct TaskboardTools: Sendable {
             description: Copy.text("agent.tool.task_update"),
             inputSchema: schema([
                 "task_id": currentTaskIDProperty,
-                "title": property("string"),
+                "title": property("string", Copy.text("agent.tool.task_update.title", ["limit": "\(TaskTitle.agentLimit)"])),
                 "column": property("string"),
                 "board": property("string", Copy.text("agent.tool.task_update.board")),
                 "note": property("string"),
@@ -488,7 +488,8 @@ struct TaskboardTools: Sendable {
     }
 
     private func taskCreate(_ args: [String: Value]) async throws -> String {
-        guard let title = args.string("title"), !title.trimmingCharacters(in: .whitespaces).isEmpty else { throw ToolError.missing("title") }
+        guard let given = args.string("title"), !given.trimmingCharacters(in: .whitespaces).isEmpty else { throw ToolError.missing("title") }
+        let title = try Self.agentTaskTitle(given)
         let snapshot = try await client.snapshot()
         let board = try Self.board(args.string("board"), in: snapshot.boards)
         guard let column = args.string("column") ?? board.defaultColumn?.id else {
@@ -514,10 +515,19 @@ struct TaskboardTools: Sendable {
         return lines.joined(separator: "\n")
     }
 
+    /// 長い題はサイドバーとタスクの見出しで折り返して読めなくなるので、会話が付ける題は上限で断る（経緯・範囲は note に書かせる）
+    static func agentTaskTitle(_ given: String) throws -> String {
+        let title = given.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard title.count <= TaskTitle.agentLimit, !title.contains(where: \.isNewline) else {
+            throw ToolError.invalid(Copy.text("agent.mcp.core.titleLimit", ["limit": "\(TaskTitle.agentLimit)", "count": "\(title.count)"]))
+        }
+        return title
+    }
+
     private func taskUpdate(_ args: [String: Value]) async throws -> String {
         let number = try await resolveTaskNumber(args)
         var request = TaskUpdateRequest()
-        request.title = args.string("title")
+        request.title = try args.string("title").map(Self.agentTaskTitle)
         request.columnID = args.string("column")
         request.note = args.string("note")
         if let due = args.string("due") {

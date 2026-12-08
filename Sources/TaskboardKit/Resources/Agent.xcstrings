@@ -2014,6 +2014,17 @@
         }
       }
     },
+    "agent.mcp.core.titleLimit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "題が {{count}} 字ある。改行なしの {{limit}} 字までにし、何が終われば完了かだけを残す。経緯・範囲・件数・日時・括弧の補足は note に記載する"
+          }
+        }
+      }
+    },
     "agent.mcp.core.unidentified" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10534,7 +10545,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "何が終われば完了かが読める題"
+            "value" : "何が終われば完了かが読める {{limit}} 字までの題（対象と成果物）。経緯・範囲・件数・日時は note に記載する"
           }
         }
       }
@@ -10656,6 +10667,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外すリンクの id（task_get のリンクの id）か URL"
+          }
+        }
+      }
+    },
+    "agent.tool.task_update.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "題を書き換える。{{limit}} 字まで（task_create の title と同じ決まり）"
           }
         }
       }
