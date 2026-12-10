@@ -21,6 +21,7 @@ daemon の HTTP と WebSocket の口の一覧。アプリ・MCP（`taskboard mcp
   - `DELETE /v1/devices/{id}`: 端末の token で他の端末を指すと 403
   - `POST /v1/watches`: コマンドの見張りを作れるのは daemon の token（MCP・CLI）だけで、端末の token は 403（コマンドはこのユーザーの権限で動くため）
   - `GET /v1/relay/attach`: Mac の端末の token だけ。daemon の token と iPhone・iPad の端末の token は close code 1008 で閉じる
+  - `GET /v1/tunnel/ssh`: daemon の token か Mac の端末の token。iPhone・iPad の端末の token は close code 1008 で閉じる
 
 認証の失敗:
 
@@ -293,6 +294,7 @@ daemon の HTTP と WebSocket の口の一覧。アプリ・MCP（`taskboard mcp
 | `DELETE /v1/devices/{id}` | 条件 | 端末を止める | [integrations.md](integrations.md) |
 | `GET /v1/relay/attach` | 条件 | 外から届かない Mac が中継の接続を張る（WebSocket） | [integrations.md](integrations.md) |
 | `* /relay/{端末の id}/...` | なし | その Mac の daemon へ要求を転送する（HTTP と WebSocket） | [integrations.md](integrations.md) |
+| `GET /v1/tunnel/ssh` | 条件 | この Mac の SSH（`127.0.0.1:22`）につなぐ（WebSocket） | [integrations.md](integrations.md) |
 | `PUT /v1/devices/current/push` | 端末 | APNs の登録 | [integrations.md](integrations.md) |
 | `DELETE /v1/devices/current/push` | 端末 | APNs の登録を外す | — |
 | `POST /v1/push/test` | daemon | 登録のある全端末にテストの通知を送る | — |

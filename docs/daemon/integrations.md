@@ -924,6 +924,19 @@ Mac のアプリが表示する QR のコードで、iPhone・iPad や別の Mac
 - 中身は暗号化せずに中継の daemon を通る。中継の daemon と、その手前の Cloudflare は中身を読める
 - `taskboard relay status` は設定（token と secret を除く）、`taskboard relay leave` は `relay.json` を削除する。中継の daemon の端末の一覧からは、中継の Mac のアプリで削除する
 
+#### 中継越しの SSH
+
+外から届かない Mac には、中継越しに SSH で接続できる。VNC（画面共有）は SSH のポート転送（`ssh -L 5901:localhost:5900 <ホスト>` の後に `localhost:5901`）で使う。
+
+- 接続先の Mac の daemon は `GET /v1/tunnel/ssh`（WebSocket）で、届いたバイナリの 1 通をそのまま `127.0.0.1:22` との TCP に流す。行き先は 22 番に固定する
+  - daemon の token か Mac の端末の token だけを通し、iPhone・iPad の端末の token は close code 1008 で閉じる
+  - sshd に接続できなければ（リモートログインが無効など）、1011 と理由の文で閉じる
+- 接続元の Mac で `taskboard ssh join <名前> --url <中継の URL>` を実行する
+  - 中継の URL は `<中継の daemon の URL>/relay/<接続先の端末の id>`。標準入力の 1 行目に接続先の Mac の daemon が発行したペアリングのコードを渡し、`--access-client-id` を渡すときは 2 行目に secret を渡す
+  - 接続先の daemon が発行した Mac の端末の token を、support ディレクトリの `ssh/<名前>.json`（600）に書き込む
+- `~/.ssh/config` の `ProxyCommand` に `taskboard ssh proxy <名前>` を書く。標準入出力を `/v1/tunnel/ssh` につなぎ、標準出力には SSH のバイト列だけを書く
+  - ホスト鍵は接続先の sshd の鍵なので、以前の経路の名前で記録した鍵を使うなら `HostKeyAlias` で指す
+
 ### 端末の一覧と取り消し
 
 - `GET /v1/devices` は端末の一覧を返す
