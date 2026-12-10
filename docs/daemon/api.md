@@ -15,11 +15,12 @@ daemon の HTTP と WebSocket の口の一覧。アプリ・MCP（`taskboard mcp
 - daemon: daemon の token だけ。端末の token は 403（`X-Taskboard-Auth: forbidden`）
   - `GET /v1/conversations/{id}/events` だけは、端末の token の接続を 4401 で閉じる
 - 端末: 端末の token だけ。daemon の token は 400
-- なし: 認証なし（`POST /v1/pair` は Cloudflare Access の内側に置く）
+- なし: 認証なし（`POST /v1/pair` と `/relay/...` は Cloudflare Access の内側に置く。`/relay/...` の認証は転送先の daemon が行う）
 - 条件: 次の条件で断る
   - `POST /v1/pairings`: iPhone・iPad の端末の token は 403。Mac の端末の token は通す（ペアリングで追加した接続先の設定から QR を出すため）
   - `DELETE /v1/devices/{id}`: 端末の token で他の端末を指すと 403
   - `POST /v1/watches`: コマンドの見張りを作れるのは daemon の token（MCP・CLI）だけで、端末の token は 403（コマンドはこのユーザーの権限で動くため）
+  - `GET /v1/relay/attach`: Mac の端末の token だけ。daemon の token と iPhone・iPad の端末の token は close code 1008 で閉じる
 
 認証の失敗:
 
@@ -290,6 +291,8 @@ daemon の HTTP と WebSocket の口の一覧。アプリ・MCP（`taskboard mcp
 | `POST /v1/pair` | なし | コードで端末の token を受け取る | [integrations.md](integrations.md) |
 | `GET /v1/devices` | 両方 | 端末の一覧 | [integrations.md](integrations.md) |
 | `DELETE /v1/devices/{id}` | 条件 | 端末を止める | [integrations.md](integrations.md) |
+| `GET /v1/relay/attach` | 条件 | 外から届かない Mac が中継の接続を張る（WebSocket） | [integrations.md](integrations.md) |
+| `* /relay/{端末の id}/...` | なし | その Mac の daemon へ要求を転送する（HTTP と WebSocket） | [integrations.md](integrations.md) |
 | `PUT /v1/devices/current/push` | 端末 | APNs の登録 | [integrations.md](integrations.md) |
 | `DELETE /v1/devices/current/push` | 端末 | APNs の登録を外す | — |
 | `POST /v1/push/test` | daemon | 登録のある全端末にテストの通知を送る | — |

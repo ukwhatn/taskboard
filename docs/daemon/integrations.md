@@ -900,6 +900,30 @@ Mac のアプリが表示する QR のコードで、iPhone・iPad や別の Mac
   - 5 分間に 10 回失敗すると、以後 5 分 429
   - 有効なコードは捨てない
 
+### 中継（外から届かない Mac）
+
+外から接続を受けられない Mac（業務の PC など）は、中継の daemon（Access の内側にある別の Mac の daemon）へ外向きの WebSocket を張る。アプリはその Mac に、中継の daemon を経由して接続する。
+
+- 繋ぐ側の Mac で `taskboard relay join --url <中継の daemon の URL>` を実行する
+  - 標準入力の 1 行目に、中継の Mac のアプリが表示するペアリングのコードを渡す。Access の service token を使うときは `--access-client-id` を渡し、2 行目に secret を渡す
+  - 中継の daemon が発行した Mac の端末の token を、support ディレクトリの `relay.json`（600）に書き込む
+  - アプリの接続先に保存する URL（`<中継の daemon の URL>/relay/<端末の id>`）を出力する
+- daemon は `relay.json` があれば `GET /v1/relay/attach` に接続し続ける
+  - 無ければ 30 秒ごとに置かれたかを確認する。中身が変わったら（`relay join` の再実行・`relay leave`）、接続を切って次の設定で張り直す
+  - 20 秒ごとに ping を送り、10 秒 pong が無ければ切る。張り直しの間隔は 1 秒から 60 秒まで倍にする
+- 中継の daemon は、端末の id ごとに接続を 1 本持つ。同じ端末が張り直したら、前の接続を閉じる
+  - 端末の登録を解除すると（`DELETE /v1/devices/{id}`）、その接続も閉じる
+- `/relay/<端末の id>/...` に届いた要求を、その接続の上のチャンネル（要求 1 つに 1 つ）に載せて転送する
+  - path と query は届いたまま渡す。`Authorization` もそのまま渡し、認証は転送先の daemon が行う
+  - Access の資格情報・Cookie・hop-by-hop のヘッダは渡さない
+  - HTTP は本文を受け取り終えてから転送し、応答を受け取り終えてから返す（本文は 64MB まで、応答は 300 秒まで待つ）
+  - WebSocket は両方向の 1 通ずつを転送し、転送先が閉じた close code（認証の 4401 など）をそのまま返す
+  - 本文と WebSocket の 1 通は 256KB の片に分けて送る（state の 1 通は数 MB になり、WebSocket の 1 通の上限の 1MB を超えるため）
+  - 接続が無ければ 502 と `X-Taskboard-Relay: offline` を返す。応答が 300 秒で返らなければ 504
+- 繋ぐ側の Mac は、届いた要求を自分の daemon（`127.0.0.1:<port>`）に送り直す
+- 中身は暗号化せずに中継の daemon を通る。中継の daemon と、その手前の Cloudflare は中身を読める
+- `taskboard relay status` は設定（token と secret を除く）、`taskboard relay leave` は `relay.json` を削除する。中継の daemon の端末の一覧からは、中継の Mac のアプリで削除する
+
 ### 端末の一覧と取り消し
 
 - `GET /v1/devices` は端末の一覧を返す

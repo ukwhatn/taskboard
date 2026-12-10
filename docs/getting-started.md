@@ -43,6 +43,7 @@ daemon の実行ファイルは `scripts/install-cli.sh` が署名する。証�
 
 - **別の Mac**：アプリの設定の「接続先」に、その Mac の daemon の URL と token を入れる
 - **iPhone と iPad**：繋ぐ先の Mac のアプリの設定（接続先）に出る QR コードを読む
+- **外から接続を受けられない Mac**：その Mac で `taskboard relay join --url <中継の Mac の daemon の URL>` を実行し、中継の Mac の daemon を経由して接続する。手順は [連携](daemon/integrations.md)「中継（外から届かない Mac）」
 
 daemon の token を持つ端末は、その Mac にセッションを作ってシェルに入力できる。
 daemon をインターネットに直接出さず、信頼できるネットワークか認証付きの proxy（作者は Cloudflare Access）の内側に置く。
