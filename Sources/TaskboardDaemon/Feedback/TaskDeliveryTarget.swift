@@ -3,6 +3,7 @@ import TaskboardKit
 
 /// タスクの lead（回答・レビュー・リンクの知らせの届け先）。タスクに結ばれた会話（`conversation.taskNumber`。止まっていてもよい）から、
 /// 定期起動の回の会話（`purpose == .schedule`）と委譲先（`MachineState.isDelegate`）を除き、残りで最後に結んだものを選ぶ。全部が委譲先なら全部から選ぶ。
+/// 終了していない会話があれば、終了した会話（`isClosed`）は選ばない（終了した lead を予定で起こすのは、ほかに会話が無いときだけ）。
 /// 会話が無ければ、最後に結んだ止まった TUI。それも無ければ（定期起動の回だけを束ねるタスク）、最後に結んだ定期起動の回
 enum TaskDeliveryTarget: Hashable, Sendable {
     /// host の会話（止まっていてもよい）
@@ -31,19 +32,21 @@ enum TaskDeliveryTarget: Hashable, Sendable {
         var owners: [String: String] = [:]
         for sessionID in linkedAt.keys { owners[sessionID] = await conversationOwning(sessionID) }
 
-        var candidates: [(target: TaskDeliveryTarget, linkedAt: Date, delegate: Bool)] = []
+        var candidates: [(target: TaskDeliveryTarget, linkedAt: Date, delegate: Bool, closed: Bool)] = []
         var scheduled: [(target: TaskDeliveryTarget, linkedAt: Date)] = []
         for conversation in machine.conversations(of: task) {
             let linked = linkedAt.filter { owners[$0.key] == conversation.id }.values.max() ?? conversation.createdAt
             if conversation.purpose == .schedule {
                 scheduled.append((.conversation(conversation.id), linked))
             } else {
-                candidates.append((.conversation(conversation.id), linked, machine.isDelegate(conversation)))
+                candidates.append((.conversation(conversation.id), linked, machine.isDelegate(conversation), conversation.isClosed))
             }
         }
         if !candidates.isEmpty {
             let roots = candidates.filter { !$0.delegate }
-            return latest((roots.isEmpty ? candidates : roots).map { ($0.target, $0.linkedAt) })
+            let pool = roots.isEmpty ? candidates : roots
+            let open = pool.filter { !$0.closed }
+            return latest((open.isEmpty ? pool : open).map { ($0.target, $0.linkedAt) })
         }
         // 会話の /clear の前の ID は、その会話がほかのタスクに移っていても止まった TUI ではない
         if let stopped = machine.stoppedSessions(of: task).first(where: { $0.agent == claude && owners[$0.sessionID] == nil }) {
