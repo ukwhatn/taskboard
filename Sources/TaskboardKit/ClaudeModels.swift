@@ -66,16 +66,22 @@ public struct ClaudeModels: Hashable, Sendable {
     /// 1M context の版で起こすモデル。CLI の別名がこの 2 つには `[1m]` を付けないので、taskboard が付ける（ほかは CLI の解決した名前のまま）
     static let oneMillion: Set<String> = ["claude-opus-5-5", "claude-fable-5-1"]
 
+    /// CLI の別名。`model(named:)` は、一覧に別名の行が無いとき解決した名前の系統（`claude-<別名>-`）で引く
+    static let aliases: Set<String> = ["opus", "sonnet", "haiku", "fable"]
+
     /// 別名（`opus` など。CLI の版が上がると指す先が新しいモデルに替わる）
     public var primary: [Model] { models.filter { !Self.isVersioned($0) } }
     /// 版つきの名前（`claude-opus-4-8` など）
     public var others: [Model] { models.filter(Self.isVersioned) }
 
-    /// 別名・版つきの名前・解決した名前（`[1m]` の有無を問わない）から引く
+    /// 別名・版つきの名前・解決した名前（`[1m]` の有無を問わない）から引く。
+    /// 別名の行が一覧に無ければ（CLI は起動のたびに一覧を返し、別名の行が版つきの名前で来ることがある）、その系統の一覧で先のものを引く
     public func model(named name: String) -> Model? {
         if let exact = models.first(where: { $0.value == name }) { return exact }
         let base = Self.base(name)
-        return models.first { Self.base($0.resolvedModel) == base }
+        if let resolved = models.first(where: { Self.base($0.resolvedModel) == base }) { return resolved }
+        guard Self.aliases.contains(name) else { return nil }
+        return models.first { Self.base($0.resolvedModel).hasPrefix("claude-\(name)-") }
     }
 
     /// `--model` に渡す値。一覧に無い名前は nil
