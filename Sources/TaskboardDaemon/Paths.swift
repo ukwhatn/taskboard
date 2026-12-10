@@ -38,6 +38,8 @@ public struct Paths: Sendable {
     public var attachmentsDirectory: URL { directory.appending(path: "attachments", directoryHint: .isDirectory) }
     /// 中継の daemon への接続（`RelayConfig`）。無ければ中継に繋がない
     public var relayConfigFile: URL { directory.appending(path: "relay.json") }
+    /// 中継越しに SSH する Mac の接続（`SSHRemote`、`taskboard ssh join` が作る）
+    public func sshRemoteFile(name: String) -> URL { directory.appending(path: "ssh/\(name).json") }
 
     /// bearer token。無ければ 32 バイトの乱数を hex にして 0600 で作る。
     public func loadOrCreateToken() throws -> String {

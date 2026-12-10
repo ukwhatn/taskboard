@@ -106,6 +106,11 @@ public final class DaemonClient: SessionSource, DaemonWriter, UsageHistorySource
         }
     }
 
+    /// `/v1/tunnel/ssh` の WebSocket（相手の Mac の SSH へのバイト列）。`taskboard ssh proxy` が使う
+    public func openSSHTunnel() -> URLSessionWebSocketTask {
+        session.webSocketTask(with: request(for: "/v1/tunnel/ssh", websocket: true))
+    }
+
     public func openTerminal(pane: PaneID, cols: Int, rows: Int) -> TerminalConnection {
         let req = request(
             for: "/v1/terminal/\(pane.rawValue)", websocket: true,

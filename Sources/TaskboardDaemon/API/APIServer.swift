@@ -119,6 +119,7 @@ public enum APIServer {
         registerPaneRoutes(v1: v1, daemonOnly: daemonOnly, state: state, dependencies: dependencies, encoder: encoder)
         registerSockets(sockets: sockets, state: state, dependencies: dependencies, encoder: encoder, logger: logger)
         registerRelayAttach(sockets: sockets, dependencies: dependencies, logger: logger)
+        registerSSHTunnel(sockets: sockets, dependencies: dependencies, logger: logger)
 
         return Application(
             router: router,

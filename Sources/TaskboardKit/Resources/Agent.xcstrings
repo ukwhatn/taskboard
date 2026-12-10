@@ -11562,6 +11562,116 @@
         }
       }
     },
+    "cli.ssh.configuration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外から届かない Mac に、中継の daemon を経由して SSH で接続する（ssh の ProxyCommand に使う）"
+          }
+        }
+      }
+    },
+    "cli.ssh.invalidName" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続先の名前は英数字と . _ - だけで、. で始めない"
+          }
+        }
+      }
+    },
+    "cli.ssh.join.configuration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続先の Mac の daemon とペアリングし、SSH の接続の設定を ssh/<名前>.json に書き込む"
+          }
+        }
+      }
+    },
+    "cli.ssh.join.discussion" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標準入力の 1 行目に、接続先の Mac の daemon が発行したペアリングのコードを渡す。--access-client-id を渡すときは、2 行目に Access の service token の secret を渡す"
+          }
+        }
+      }
+    },
+    "cli.ssh.join.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続先 {{name}} とペアリングした: {{path}}"
+          }
+        }
+      }
+    },
+    "cli.ssh.join.url" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続先の Mac の daemon の URL（中継の URL https://<中継>/relay/<端末の id>）"
+          }
+        }
+      }
+    },
+    "cli.ssh.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続先の名前（ssh/<名前>.json に保存する。英数字と . _ - だけ）"
+          }
+        }
+      }
+    },
+    "cli.ssh.proxy.closed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続先の daemon が接続を閉じた: {{reason}}"
+          }
+        }
+      }
+    },
+    "cli.ssh.proxy.configuration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標準入出力を接続先の Mac の SSH につなぐ（~/.ssh/config の ProxyCommand に書く）"
+          }
+        }
+      }
+    },
+    "cli.ssh.proxy.missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続の設定が無い: {{path}}（taskboard ssh join で作る）"
+          }
+        }
+      }
+    },
     "ui.slash.add_dir" : {
       "extractionState" : "manual",
       "localizations" : {

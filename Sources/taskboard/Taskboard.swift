@@ -12,7 +12,7 @@ struct TaskboardCLI: AsyncParsableCommand {
         version: Daemon.version,
         subcommands: [
             Serve.self, MCPCommand.self, Hook.self, InstallHooks.self, Cutover.self, Import.self, Backup.self, Restore.self, Debug.self,
-            InstallLaunchd.self, APNs.self, AgentHostCommand.self, ConversationCommand.self, Relay.self,
+            InstallLaunchd.self, APNs.self, AgentHostCommand.self, ConversationCommand.self, Relay.self, SSH.self,
         ]
     )
 }
