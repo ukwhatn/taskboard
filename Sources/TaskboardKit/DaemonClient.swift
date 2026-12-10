@@ -25,6 +25,18 @@ public struct DaemonEndpoint: Hashable, Sendable {
 
     public static let defaultPort = 5780
 
+    /// 要求の path の前に付ける部分（末尾の `/` を除く）。中継を通る接続先だけが持つ
+    public var basePath: String {
+        let path = baseURL.path(percentEncoded: true)
+        return path.hasSuffix("/") ? String(path.dropLast()) : path
+    }
+
+    /// 同じ daemon を指すか（中継を通る接続先は host と port が中継の daemon と同じで、path だけが違う）
+    public static func sameDaemon(_ a: URL, _ b: URL) -> Bool {
+        let x = DaemonEndpoint(baseURL: a, token: ""), y = DaemonEndpoint(baseURL: b, token: "")
+        return a.host() == b.host() && a.port == b.port && x.basePath == y.basePath
+    }
+
     public static func local(port: Int = defaultPort, token: String) -> DaemonEndpoint {
         DaemonEndpoint(baseURL: URL(string: "http://127.0.0.1:\(port)")!, token: token)
     }
@@ -997,7 +1009,8 @@ public final class DaemonClient: SessionSource, DaemonWriter, UsageHistorySource
 
     func request(for path: String, authorized: Bool = true, websocket: Bool = false, query: [URLQueryItem] = []) -> URLRequest {
         var components = URLComponents(url: endpoint.baseURL, resolvingAgainstBaseURL: false)!
-        components.path = path
+        // 中継を通る接続先は URL に path（`/relay/<端末の id>`）を持つので、その後ろに付ける
+        components.path = endpoint.basePath + path
         if !query.isEmpty { components.queryItems = query }
         if websocket {
             components.scheme = components.scheme == "https" ? "wss" : "ws"

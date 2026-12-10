@@ -64,7 +64,7 @@ extension AppModel {
     func pair(_ payload: PairingPayload, name: String) async throws {
         let request = PairRequest(code: payload.code, name: String(Self.deviceName.prefix(PairRequest.nameLimit)), platform: Self.devicePlatform)
         let response = try await DaemonClient.pair(request, url: payload.url, access: payload.access)
-        let existing = connections.first { $0.url.host() == payload.url.host() && $0.url.port == payload.url.port }
+        let existing = connections.first { DaemonEndpoint.sameDaemon($0.url, payload.url) }
         let connection = SavedConnection(
             id: existing?.id ?? UUID(), name: name, url: payload.url, token: response.token, access: payload.access, pairedDeviceID: response.deviceID)
         do {
