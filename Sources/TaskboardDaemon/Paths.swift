@@ -36,6 +36,8 @@ public struct Paths: Sendable {
     public var feedbackPendingDirectory: URL { directory.appending(path: FeedbackMarkers.directoryName, directoryHint: .isDirectory) }
     /// チャットで貼った画像（`AttachmentStore`）
     public var attachmentsDirectory: URL { directory.appending(path: "attachments", directoryHint: .isDirectory) }
+    /// 中継の daemon への接続（`RelayConfig`）。無ければ中継に繋がない
+    public var relayConfigFile: URL { directory.appending(path: "relay.json") }
 
     /// bearer token。無ければ 32 バイトの乱数を hex にして 0600 で作る。
     public func loadOrCreateToken() throws -> String {

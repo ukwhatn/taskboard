@@ -11353,6 +11353,215 @@
         }
       }
     },
+    "cli.relay.configuration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外から届かない Mac を、中継の daemon（Access の内側の Mac）を経由して外の端末から接続できるようにする"
+          }
+        }
+      }
+    },
+    "cli.relay.join.accessClientID" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Access の service token の client id"
+          }
+        }
+      }
+    },
+    "cli.relay.join.configuration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継の daemon とペアリングし、接続の設定を relay.json に書き込む（動いている daemon は 30 秒以内に接続する）"
+          }
+        }
+      }
+    },
+    "cli.relay.join.discussion" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標準入力の 1 行目に、中継の Mac のアプリが表示するペアリングのコードを渡す。--access-client-id を渡すときは、2 行目に Access の service token の secret を渡す"
+          }
+        }
+      }
+    },
+    "cli.relay.join.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継の daemon とペアリングした: {{path}}"
+          }
+        }
+      }
+    },
+    "cli.relay.join.missingCode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標準入力の 1 行目にペアリングのコードが無い"
+          }
+        }
+      }
+    },
+    "cli.relay.join.missingSecret" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "--access-client-id を渡したときは、標準入力の 2 行目に Access の secret が必要"
+          }
+        }
+      }
+    },
+    "cli.relay.join.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継の daemon の端末の一覧に表示する、この Mac の名前"
+          }
+        }
+      }
+    },
+    "cli.relay.join.url" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継の daemon の URL（アプリが接続する URL）"
+          }
+        }
+      }
+    },
+    "cli.relay.join.writeFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "{{path}} に書き込めない"
+          }
+        }
+      }
+    },
+    "cli.relay.leave.configuration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "relay.json を削除し、中継の接続を切断する（中継の daemon の端末の一覧からは、中継の Mac のアプリで削除する）"
+          }
+        }
+      }
+    },
+    "cli.relay.leave.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継の設定を削除した: {{path}}"
+          }
+        }
+      }
+    },
+    "cli.relay.relayedURL" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリの接続先に保存する URL: {{url}}"
+          }
+        }
+      }
+    },
+    "cli.relay.status.access" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Access の client id: {{id}}"
+          }
+        }
+      }
+    },
+    "cli.relay.status.configuration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継の接続の設定を出力する（token と secret は出力しない）"
+          }
+        }
+      }
+    },
+    "cli.relay.status.device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "端末の id: {{id}}"
+          }
+        }
+      }
+    },
+    "cli.relay.status.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継の設定は無い: {{path}}"
+          }
+        }
+      }
+    },
+    "cli.relay.status.url" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中継の daemon: {{url}}"
+          }
+        }
+      }
+    },
+    "cli.relay.supportDir" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "token と machine-id を置くディレクトリ（設定はその下の relay.json）"
+          }
+        }
+      }
+    },
     "ui.slash.add_dir" : {
       "extractionState" : "manual",
       "localizations" : {

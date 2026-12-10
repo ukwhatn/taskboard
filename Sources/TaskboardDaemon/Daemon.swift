@@ -175,6 +175,7 @@ public enum Daemon {
             group.addTask { await jira.run() }
             group.addTask { await devin.run() }
             group.addTask { await slack.run() }
+            group.addTask { await RelayClient(configFile: paths.relayConfigFile, localPort: config.port).run() }
             group.addTask { await prs.run() }
             group.addTask { await codex.run() }
             group.addTask { await scheduler.run() }

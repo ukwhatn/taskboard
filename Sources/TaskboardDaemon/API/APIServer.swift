@@ -51,6 +51,8 @@ public enum APIServer {
         /// 端末の token の認証と、端末の WebSocket の登録。起動時に `device` 表を `load` する
         var deviceAuth = DeviceAuth()
         var pairings = PairingRegistry()
+        /// 外から届かない Mac が繋いできた中継の接続（`/v1/relay/attach`・`/relay/...`）
+        var relay = RelayHub()
         /// 端末から届いた止まりの記録の重複と上限
         var diagnostics = AppDiagnosticsGate()
         /// テスト用: 端末の WebSocket が `register` を呼ぶ直前（upgrade の判定の後）に呼ぶ
@@ -76,6 +78,8 @@ public enum APIServer {
 
         // 認証の外（Access の内側）。一度きりのコードで端末の token を出す
         registerPairRoute(router, state: state, dependencies: dependencies, encoder: encoder, logger: logger)
+        // 認証の外（Access の内側）。認証は転送先の daemon が行う
+        registerRelayRoutes(router, dependencies: dependencies, logger: logger)
 
         let authenticator = Authenticator(token: token, devices: dependencies.deviceAuth, store: dependencies.store, logger: logger)
         let v1 = router.group("v1").add(middleware: authenticator)
@@ -114,6 +118,7 @@ public enum APIServer {
         registerPanelRoutes(v1: v1, state: state, dependencies: dependencies, encoder: encoder)
         registerPaneRoutes(v1: v1, daemonOnly: daemonOnly, state: state, dependencies: dependencies, encoder: encoder)
         registerSockets(sockets: sockets, state: state, dependencies: dependencies, encoder: encoder, logger: logger)
+        registerRelayAttach(sockets: sockets, dependencies: dependencies, logger: logger)
 
         return Application(
             router: router,
