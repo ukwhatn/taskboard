@@ -71,6 +71,22 @@ public struct MachineState: Hashable, Sendable {
         connected = true
     }
 
+    /// `apply(.stateSnapshot)` で今と同じ状態になる全体。マシンの情報をまだ受けていなければ nil。
+    /// ツールの札（`conversationActivities`）は入れない（ツールのたびに替わり、続きの出来事で届き直す）
+    func snapshot(usage: UsageSnapshot?, generatedAt: Date) -> StateSnapshot? {
+        guard let machine else { return nil }
+        var snap = StateSnapshot(
+            machine: machine, boards: Array(boards.values), tasks: Array(tasks.values), workItems: Array(workItems.values),
+            documents: Array(documents.values), asks: Array(asks.values), reviewRequests: Array(reviewRequests.values), prs: prs, usage: usage,
+            schedules: Array(schedules.values), links: Array(links.values), settings: settings, orchestrator: orchestrator, generatedAt: generatedAt)
+        snap.inboxDismissals = Array(inboxDismissals.values)
+        snap.conversations = Array(conversations.values)
+        snap.wakes = Array(wakes.values)
+        snap.watches = Array(watches.values)
+        snap.panels = Array(panels.values)
+        return snap
+    }
+
     public mutating func apply(_ event: DaemonEvent) {
         switch event {
         case .stateSnapshot(let snap):
@@ -344,6 +360,8 @@ public final class Fleet {
     private var sources: [String: any SessionSource] = [:]
     private var tasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var streams: [String: any StreamConnection] = [:]
+    /// 接続先ごとの、最後に受けた番号（繋ぎ直しても持ち越す。`savedStream` が状態と一緒に書き出す）
+    @ObservationIgnored private var cursors: [String: StreamCursor] = [:]
     @ObservationIgnored private var conversationListeners: [ConversationKey: ListenerEntry] = [:]
     /// 画面を離れても unsubscribe を送らない（debug の口。裏に入れたときに購読の数がいつ減るかを測る）
     @ObservationIgnored public var keepsSubscriptions = false
@@ -373,17 +391,31 @@ public final class Fleet {
     }
 
     /// 供給元を追加して購読を始める。`id` は接続設定ごとの識別子（マシン ID が分かる前から要るので文字列）。
-    /// daemon は 1 本の接続（`/v1/stream`）で受け、切れたか断られたら `reconnectDelay` の後に開き直す
-    public func add(id: String, source: any SessionSource, reconnectDelay: Duration = .seconds(3)) {
+    /// daemon は 1 本の接続（`/v1/stream`）で受け、切れたか断られたら開き直す。直前の接続が繋がっていれば `quickRetryDelay`、
+    /// 続けて失敗したら `reconnectDelay` 待つ（daemon の入れ替えのような短い停止で、長い待ちを重ねない）。
+    /// `saved` は前の起動で書き出した状態（`savedStream`）。繋がる前に表示し、その番号の続きから受ける（daemon が続きを返せなければ全体で置き換わる）
+    public func add(
+        id: String, source: any SessionSource, reconnectDelay: Duration = .seconds(3), quickRetryDelay: Duration = .milliseconds(500),
+        saved: SavedStream? = nil
+    ) {
         tasks[id]?.cancel()
         allMachines[id] = MachineState()
         identities.removeValue(forKey: id)
         toolActivity.removeValue(forKey: id)
+        usage.removeValue(forKey: id)
+        let cursor = StreamCursor()
+        cursors[id] = cursor
+        if let saved, source is any StreamSource {
+            update(id) { $0.apply(.stateSnapshot(saved.snapshot)) }
+            setUsage(id, saved.snapshot.usage)
+            cursor.epoch = saved.epoch
+            cursor.rev = saved.rev
+        }
         refreshCells()
         rebuildOverview()
         sources[id] = source
         tasks[id] = Task { [weak self] in
-            let cursor = StreamCursor()
+            var quickRetry = true
             while !Task.isCancelled {
                 let attempt = String(UUID().uuidString.prefix(8)).lowercased()
                 let started = ContinuousClock.now
@@ -418,9 +450,20 @@ public final class Fleet {
                         state.authFailure = failure == .unauthorized || failure == .forbidden ? failure : nil
                     }
                 }
-                try? await Task.sleep(for: reconnectDelay)
+                if cursor.established { quickRetry = true }
+                cursor.established = false
+                try? await Task.sleep(for: quickRetry ? min(quickRetryDelay, reconnectDelay) : reconnectDelay)
+                quickRetry = false
             }
         }
+    }
+
+    /// 次の起動で `add(saved:)` に渡す値。マシンの情報と続きの番号をまだ受けていなければ nil
+    public func savedStream(id: String) -> SavedStream? {
+        guard sources[id] is any StreamSource, let cursor = cursors[id], let epoch = cursor.epoch, let rev = cursor.rev,
+            let snapshot = allMachines[id]?.snapshot(usage: usage[id], generatedAt: now())
+        else { return nil }
+        return SavedStream(epoch: epoch, rev: rev, snapshot: snapshot)
     }
 
     /// fixtures とテスト。全体を取ってから出来事を読む
@@ -451,6 +494,7 @@ public final class Fleet {
                 applySnapshot(id, snapshot)
                 if streams[id] == nil {
                     mark("applied", nil)
+                    cursor.established = true
                     // 接続の途中の全体（daemon の stateSnapshot）では購読し直さない（同じ接続に 2 つ購読ができる）
                     streams[id] = connection
                     await resubscribe(id, connection)
@@ -465,6 +509,7 @@ public final class Fleet {
                     state.authFailure = nil
                 }
                 if streams[id] == nil {
+                    cursor.established = true
                     // 接続の途中の全体（daemon の stateSnapshot）では購読し直さない（同じ接続に 2 つ購読ができる）
                     streams[id] = connection
                     await resubscribe(id, connection)
@@ -596,6 +641,7 @@ public final class Fleet {
         tasks[id]?.cancel()
         streams.removeValue(forKey: id)?.close()
         tasks.removeValue(forKey: id)
+        cursors.removeValue(forKey: id)
         allMachines.removeValue(forKey: id)
         identities.removeValue(forKey: id)
         usage.removeValue(forKey: id)
@@ -938,6 +984,15 @@ public final class Fleet {
 private final class StreamCursor: @unchecked Sendable {
     var epoch: String?
     var rev: Int?
+    /// 今回の接続が全体か続きを受けて繋がった（次の再試行の待ちを短くする）
+    var established = false
+}
+
+/// 端末に書き出す、接続先の状態と続きの番号。`snapshot` は番号 `rev` の時点の状態
+public struct SavedStream: Codable, Sendable {
+    public var epoch: String
+    public var rev: Int
+    public var snapshot: StateSnapshot
 }
 
 private enum StreamRestart: Error {

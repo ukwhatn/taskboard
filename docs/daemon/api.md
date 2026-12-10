@@ -52,6 +52,11 @@ daemon の HTTP と WebSocket の口の一覧。アプリ・MCP（`taskboard mcp
 - 状態の出来事は `StreamJournal` に 2,000 件か 4MB まで控える
   - 上限より大きい 1 通は残さない。全体を配ったら空にする
 - `hello` の `epoch`（daemon の起動ごとの id）が同じで、`rev` の続きが控えに全部あれば `resume` と続きを送る。無ければ `state` を送る
+- アプリは接続先ごとの状態と `epoch`・`rev` を端末の Caches に書き出す（`StreamStateStore`）
+  - 書き出すのは、`state` を反映したとき、iPhone・iPad が背面に移るとき、Mac のアプリが終了するとき
+  - 次の起動では、繋がる前に書き出した状態を表示し、その `epoch`・`rev` で `hello` を送る。`state` が届けば表示を置き換える
+  - 接続先を削除・差し替えたら、書き出した状態も削除する
+- アプリは、起動した直後か繋がっていた接続が切れた後の 1 回目は 0.5 秒後に繋ぎ直し、続けて失敗したら 3 秒ごとに繋ぎ直す（`Fleet.add`）
 - 状態の出来事（`{"event": ..., "data": ...}`）は `board.*`・`task.*`・`conversation.*` のほかに `work.updated` / `work.removed` / `schedule.updated` / `schedule.removed` / `settings.updated` / `orchestrator.updated` / `devices.updated` / `inbox.dismissals_updated`
   - ほかの出来事は、その状態を扱う文書の節に書いてある
 - 会話の様子（`Conversation`）の変化は、購読でなく状態の出来事（`conversation.updated`・`conversation.removed`）で配る

@@ -243,6 +243,11 @@ final class AppModel {
     @ObservationIgnored let terminalShelf = TerminalShelf()
     /// 主スレッドの止まりなど、診断のイベントのログ
     @ObservationIgnored let eventLog = EventLog.standard()
+    /// 接続先の状態の書き出し先（`AppModel+StreamState`）。fixtures・test host は nil
+    @ObservationIgnored let streamStore = StreamStateStore.standard()
+    /// 書き出した状態を読んでいる途中の接続先
+    @ObservationIgnored var streamLoads: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored var streamSaveObservers: [NSObjectProtocol] = []
     /// 主スレッドの止まりを書き出す。ユーザーのアプリだけで見張る（fixtures・test host・snapshot test は `EventLog.standard` と同じく外す。`--watchdog` なら見張る）
     @ObservationIgnored private var watchdog: MainThreadWatchdog?
     #if os(iOS)
@@ -319,10 +324,12 @@ final class AppModel {
         startWatchdog(force: options.watchdog)
         let log = eventLog
         log.record(AppEvent(at: Date(), type: "app.launch", id: String(UUID().uuidString.prefix(8)).lowercased()))
-        fleet.onStreamStage = { stage in
+        fleet.onStreamStage = { [weak self] stage in
             log.record(AppEvent(
                 at: Date(), type: "stream.connect", id: stage.attempt, machine: stage.fleetID, mode: stage.detail, stage: stage.stage, totalMS: stage.ms))
+            if stage.stage == "applied" { self?.saveStream(stage.fleetID) }
         }
+        observeStreamSaving()
         if let scenario = options.scenario {
             load(scenario: scenario)
         } else if options.offline {
@@ -420,7 +427,7 @@ final class AppModel {
     private func connectSaved() {
         connections = ConnectionStore.load()
         for connection in connections {
-            fleet.add(id: connection.fleetID, source: DaemonClient(endpoint: connection.endpoint))
+            addDaemon(id: connection.fleetID, endpoint: connection.endpoint)
         }
     }
 
@@ -431,14 +438,15 @@ final class AppModel {
         connections.append(connection)
         connections.sort { $0.name < $1.name }
         if scenario == nil {
-            fleet.add(id: connection.fleetID, source: DaemonClient(endpoint: connection.endpoint))
+            removeDaemon(id: connection.fleetID)
+            addDaemon(id: connection.fleetID, endpoint: connection.endpoint)
         }
         applyOnlyMachine()
     }
 
     func deleteConnection(id: UUID) {
         ConnectionStore.delete(id: id)
-        if let connection = connections.first(where: { $0.id == id }) { fleet.remove(id: connection.fleetID) }
+        if let connection = connections.first(where: { $0.id == id }) { removeDaemon(id: connection.fleetID) }
         connections.removeAll { $0.id == id }
         applyOnlyMachine()
     }
@@ -447,7 +455,7 @@ final class AppModel {
     func connect(url: URL, tokenFile: URL) {
         do {
             let token = try String(contentsOf: tokenFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
-            fleet.add(id: url.absoluteString, source: DaemonClient(endpoint: DaemonEndpoint(baseURL: url, token: token)))
+            addDaemon(id: url.absoluteString, endpoint: DaemonEndpoint(baseURL: url, token: token))
             connectionNote = nil
         } catch {
             connectionNote = "token ファイルを読めない: \(error.localizedDescription)"  // ui-copy:ignore（画面に出ない。接続の記録と debug の口だけが読む）
@@ -462,7 +470,7 @@ final class AppModel {
                 for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
             let tokenFile = support.appending(path: "taskboard/token")
             let token = try String(contentsOf: tokenFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
-            fleet.add(id: "local", source: DaemonClient(endpoint: .local(token: token)))
+            addDaemon(id: "local", endpoint: .local(token: token))
             connectionNote = nil
         } catch {
             connectionNote = "daemon の token を読めない: \(error.localizedDescription)"  // ui-copy:ignore（画面に出ない。接続の記録と debug の口だけが読む）
