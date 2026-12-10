@@ -317,6 +317,12 @@ final class AppModel {
         TaskboardLinkText.title = { [weak self] in self?.linkTitle($0) }
         fleet.unreadConversations = unreadMarks.unread
         startWatchdog(force: options.watchdog)
+        let log = eventLog
+        log.record(AppEvent(at: Date(), type: "app.launch", id: String(UUID().uuidString.prefix(8)).lowercased()))
+        fleet.onStreamStage = { stage in
+            log.record(AppEvent(
+                at: Date(), type: "stream.connect", id: stage.attempt, machine: stage.fleetID, mode: stage.detail, stage: stage.stage, totalMS: stage.ms))
+        }
         if let scenario = options.scenario {
             load(scenario: scenario)
         } else if options.offline {
@@ -366,9 +372,13 @@ final class AppModel {
         // 背面ではプロセスごと止まるので、その間を止まりに数えない
         let center = NotificationCenter.default
         lifecycleObservers = [
-            center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in watchdog.pause() },
+            center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+                watchdog.pause()
+                log.record(AppEvent(at: Date(), type: "app.background", id: newID()))
+            },
             center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
                 watchdog.resume()
+                log.record(AppEvent(at: Date(), type: "app.foreground", id: newID()))
                 MainActor.assumeIsolated { self?.flushDiagnostics() }
             },
         ]

@@ -347,6 +347,20 @@ public final class Fleet {
     @ObservationIgnored private var conversationListeners: [ConversationKey: ListenerEntry] = [:]
     /// 画面を離れても unsubscribe を送らない（debug の口。裏に入れたときに購読の数がいつ減るかを測る）
     @ObservationIgnored public var keepsSubscriptions = false
+    /// 状態のストリームの 1 回の接続の段階。アプリが EventLog に書き、最初の接続の遅さを段階ごとに測る
+    @ObservationIgnored public var onStreamStage: (@MainActor (StreamStage) -> Void)?
+
+    public struct StreamStage: Sendable {
+        /// `open`（接続を始めた）・`first`（最初の frame を受けて decode した）・`applied`（状態に反映した）・`dropped`（切れた）
+        public let stage: String
+        public let fleetID: String
+        /// 1 回の接続の行を束ねる
+        public let attempt: String
+        /// `first` は `state`（全体）か `resume`（続き）、`dropped` は切れた理由
+        public let detail: String?
+        /// 接続を始めてからの ms
+        public let ms: Int
+    }
 
     private struct ListenerEntry {
         weak var listener: (any ConversationListener)?
@@ -371,11 +385,19 @@ public final class Fleet {
         tasks[id] = Task { [weak self] in
             let cursor = StreamCursor()
             while !Task.isCancelled {
+                let attempt = String(UUID().uuidString.prefix(8)).lowercased()
+                let started = ContinuousClock.now
+                let mark: @MainActor (String, String?) -> Void = { [weak self] stage, detail in
+                    let elapsed = ContinuousClock.now - started
+                    let ms = Int(elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000)
+                    self?.onStreamStage?(StreamStage(stage: stage, fleetID: id, attempt: attempt, detail: detail, ms: ms))
+                }
                 do {
                     switch source {
                     case let stream as any StreamSource:
+                        mark("open", cursor.rev == nil ? "state" : "resume")
                         do {
-                            try await self?.readStream(id, stream.openStateStream(), cursor: cursor)
+                            try await self?.readStream(id, stream.openStateStream(), cursor: cursor, mark: mark)
                         } catch StreamRestart.revisionSkipped {
                             // 番号が飛んだ。全体を受け直す（待たない）
                             continue
@@ -385,8 +407,10 @@ public final class Fleet {
                     default:
                         return
                     }
+                    mark("dropped", "ended")
                     self?.update(id) { $0.connected = false }
                 } catch {
+                    mark("dropped", String(describing: error).prefix(80).description)
                     self?.update(id) { state in
                         state.connected = false
                         state.lastError = String(describing: error)
@@ -409,7 +433,9 @@ public final class Fleet {
     }
 
     /// 1 本の接続。前に受けた番号で `hello` を送り、全体か続きを受ける。番号が 1 つ飛んだら、番号を捨てて繋ぎ直す
-    private func readStream(_ id: String, _ connection: any StreamConnection, cursor: StreamCursor) async throws {
+    private func readStream(
+        _ id: String, _ connection: any StreamConnection, cursor: StreamCursor, mark: @MainActor (String, String?) -> Void
+    ) async throws {
         defer {
             connection.close()
             disconnectStream(id)
@@ -419,15 +445,18 @@ public final class Fleet {
         for try await frame in connection.frames {
             switch frame {
             case .state(let epoch, let rev, let snapshot):
+                if streams[id] == nil { mark("first", "state") }
                 cursor.epoch = epoch
                 cursor.rev = rev
                 applySnapshot(id, snapshot)
                 if streams[id] == nil {
+                    mark("applied", nil)
                     // 接続の途中の全体（daemon の stateSnapshot）では購読し直さない（同じ接続に 2 つ購読ができる）
                     streams[id] = connection
                     await resubscribe(id, connection)
                 }
             case .resume(let epoch, let rev):
+                if streams[id] == nil { mark("first", "resume") }
                 cursor.epoch = epoch
                 cursor.rev = rev
                 update(id) { state in
