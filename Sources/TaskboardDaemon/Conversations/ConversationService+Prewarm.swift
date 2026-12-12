@@ -34,7 +34,7 @@ extension ConversationService {
     func prewarm(_ request: ConversationPrewarmRequest) async throws {
         var request = request
         if request.cwd.isEmpty { request.cwd = environment.home }
-        request.model = try validated(
+        request.model = try await validated(
             ConversationStartRequest(cwd: request.cwd, model: request.model, effort: request.effort, permissionMode: request.permissionMode)
         ).model
         if let current = prewarm, current.phase == .starting || current.phase == .parked, Self.matches(current.request, request) {

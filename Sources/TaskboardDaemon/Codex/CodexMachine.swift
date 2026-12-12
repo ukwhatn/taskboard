@@ -139,6 +139,13 @@ actor CodexMachine {
         session?.channel.terminate()
     }
 
+    /// 動いている子が `version` でなければ終わらせ、`run` に起こし直させる（会話で使う版が上がったら、モデルの一覧もその版のものにする）
+    func relaunch(unless version: String) {
+        guard let session, self.version != version else { return }
+        logger.notice("codex app-server relaunching", metadata: ["from": .string(self.version ?? "unknown"), "to": .string(version)])
+        session.channel.terminate()
+    }
+
     private func runSession(generation: Int) async {
         let channel: any CodexChannel
         do {

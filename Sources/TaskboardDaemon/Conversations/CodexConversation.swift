@@ -1660,12 +1660,11 @@ actor CodexConversation {
         }
         if record.notifyParent, seq > record.parentNoticeSeq { leaveNotice(turn: seq) }
         if failed {
-            // codex の誤りの文は英語で中身も内部の話なので画面に出さず、ログに残す
             if !replaying {
                 context.logger.warning(
                     "codex turn failed", metadata: ["conversation": .string(id), "turn": .string(turn.id), "error": .string(turn.error?.message ?? "")])
             }
-            emit(.messages([ChatMessage(id: "\(turn.id)#failed", role: .user, kind: .notice, text: Self.turnFailedNotice, at: context.now())], apiMessageID: nil))
+            emit(.messages([CodexItems.failure(turn, at: context.now())], apiMessageID: nil))
         }
         emit(
             .turn(
@@ -1686,8 +1685,6 @@ actor CodexConversation {
         if child.isRunning, pending.isEmpty { setPhase(.idle) }
         publishIfQueuePausedChanged()
     }
-
-    static let turnFailedNotice = "応答できませんでした。時間をおいて、やり直してください。"
 
     /// 費用は通知が無いので、ターンの後に `account/usage/read{threadId}` で取る（thread の累計）
     private func refreshCostSoon() {

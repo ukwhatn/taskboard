@@ -292,3 +292,22 @@ enum CodexItems {
             removed: hunks.reduce(0) { $0 + $1.removed }, offset: 0)
     }
 }
+
+extension CodexItems {
+    /// 失敗した turn の誤りを、Claude Code の API の誤りの文と同じ形（エラーの印の付いた返事）にする。id は turn ごとに決まり、生成中に出したものと履歴で重なる
+    static func failure(_ turn: CodexProtocol.Turn, at: Date?) -> ChatMessage {
+        ChatMessage(id: "\(turn.id)#failed", role: .assistant, kind: .text, text: failureText(turn.error?.message), isError: true, at: at)
+    }
+
+    /// codex の誤りの文は API の応答の JSON（`{"status":400,"error":{"code":…,"message":…}}`）のことが多いので、状態・code・文に分けて書く
+    static func failureText(_ message: String?) -> String {
+        guard let message, !message.isEmpty else { return "応答できませんでした。codex は理由を返しませんでした。" }
+        guard let object = message.data(using: .utf8).flatMap({ try? JSONSerialization.jsonObject(with: $0) }) as? [String: Any] else {
+            return "応答できませんでした（codex のエラー）: \(message)"
+        }
+        let error = object["error"] as? [String: Any]
+        let detail = [(object["status"] as? Int).map(String.init), error?["code"] as? String].compactMap { $0 }.joined(separator: " ")
+        let text = error?["message"] as? String ?? object["message"] as? String ?? message
+        return "応答できませんでした（codex のエラー" + (detail.isEmpty ? "" : " \(detail)") + "）: \(text)"
+    }
+}

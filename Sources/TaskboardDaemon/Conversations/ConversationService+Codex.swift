@@ -11,7 +11,15 @@ extension ConversationService {
         let page = try await codexRequest(record, "thread/items/list", CodexProtocol.ItemsList(threadId: record.agentSessionId, cursor: cursor, limit: limit))
             .result(CodexProtocol.ItemsPage.self)
         let entries = Array(page.data.reversed())
-        var messages = entries.flatMap { CodexItems.messages($0.item, at: $0.completedAt) }
+        let failures = await codexFailedTurns(record, Set(entries.compactMap(\.turnId)))
+        var messages: [ChatMessage] = []
+        for (index, entry) in entries.enumerated() {
+            messages += CodexItems.messages(entry.item, at: entry.completedAt)
+            // 失敗した turn の誤りは item に無いので、その turn の最後の item の後に置く
+            if let turn = entry.turnId, let failed = failures[turn], index + 1 == entries.count || entries[index + 1].turnId != turn {
+                messages.append(CodexItems.failure(failed, at: entry.completedAt))
+            }
+        }
         if subagents {
             var seen: Set<String> = [record.agentSessionId]
             messages += await codexSubagents(record, spawnedIn: entries, thread: nil, depth: 0, seen: &seen)
@@ -91,8 +99,34 @@ extension ConversationService {
             guard let next = page.nextCursor else { break }
             cursor = next
         }
-        return found.reversed()
+        var messages = Array(found.reversed())
+        if let target, let failed = await codexFailedTurns(record, [target])[target] { messages.append(CodexItems.failure(failed, at: nil)) }
+        return messages
     }
+
+    /// `turnIDs` のうち失敗した turn（誤りの文は `thread/turns/list` にだけある）。新しい側から `codexTurnPages` 頁まで読み、読めなければ空
+    func codexFailedTurns(_ record: ConversationRecord, _ turnIDs: Set<String>) async -> [String: CodexProtocol.Turn] {
+        guard !turnIDs.isEmpty, record.agentSessionId != record.id else { return [:] }
+        var remaining = turnIDs
+        var failed: [String: CodexProtocol.Turn] = [:]
+        var cursor: String?
+        do {
+            for _ in 0..<Self.codexTurnPages {
+                let page = try await codexRequest(
+                    record, "thread/turns/list", CodexProtocol.TurnsList(threadId: record.agentSessionId, cursor: cursor, limit: Self.codexTurnLimit)
+                ).result(CodexProtocol.TurnsPage.self)
+                for turn in page.data where remaining.remove(turn.id) != nil && turn.status == "failed" { failed[turn.id] = turn }
+                guard !remaining.isEmpty, let next = page.nextCursor else { break }
+                cursor = next
+            }
+        } catch {
+            environment.logger.info("codex turns unavailable", metadata: ["conversation": .string(record.id), "error": "\(error)"])
+        }
+        return failed
+    }
+
+    static let codexTurnPages = 5
+    static let codexTurnLimit = 100
 
     static let codexReplyPages = 5
     static let codexReplyLimit = 100

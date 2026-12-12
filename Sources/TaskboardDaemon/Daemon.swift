@@ -77,11 +77,14 @@ public enum Daemon {
         let attachments = AttachmentStore(directory: paths.attachmentsDirectory)
         attachments.purge()
         dependencies.attachments = attachments
+        let codex = CodexMachine(state: state, launch: CodexAppServerProcess.launcher(supportDirectory: paths.directory))
+        dependencies.codex = codex
         let conversations = ConversationService(
             .init(
                 machine: machineID, store: store, state: state, supportDirectory: paths.directory, reservations: reservations, hooks: dependencies.hooks,
                 attachments: attachments, accounts: accounts, daemon: DaemonLocation(port: config.port, supportDirectory: paths.directory.path),
-                polishDictation: { launch, request in try await ClaudeDictationPolish.run(launch, request, timeout: .seconds(20)) }))
+                polishDictation: { launch, request in try await ClaudeDictationPolish.run(launch, request, timeout: .seconds(20)) },
+                codexMachine: { await codex.info() }))
         dependencies.conversations = conversations
         dependencies.worktrees = .live(store: store, conversations: conversations)
         // transcript は、会話と同じくログインシェルの環境の CLAUDE_CONFIG_DIR で引く
@@ -104,9 +107,11 @@ public enum Daemon {
         let commandWatcher = CommandWatcher(store: store) { await conversations.loginShellEnvironment(forLaunch: true) }
         await commandWatcher.onEvents { [watchNotices] ids in await watchNotices.eventsRecorded(ids) }
         dependencies.commandWatcher = commandWatcher
-        let codex = CodexMachine(state: state, launch: CodexAppServerProcess.launcher())
-        dependencies.codex = codex
-        let versions = AgentKind.allCases.map { CLIVersionWatcher(engine: $0, supportDirectory: paths.directory, slots: conversations.slots, state: state) }
+        let versions = AgentKind.allCases.map { engine in
+            CLIVersionWatcher(
+                engine: engine, supportDirectory: paths.directory, slots: conversations.slots, state: state,
+                onVerified: { version in if engine == .codex { await codex.relaunch(unless: version) } })
+        }
         await feedback.setConversations(conversations)
         if let hooks = dependencies.hooks {
             let refresh = InstructionRefresh(conversations: conversations, hooks: hooks, state: state, logger: logger)

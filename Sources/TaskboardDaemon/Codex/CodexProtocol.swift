@@ -420,6 +420,20 @@ enum CodexProtocol {
 
     struct TurnError: Decodable { var message: String? }
 
+    /// `thread/turns/list`（失敗した turn の誤りを読む。item は読まない）
+    struct TurnsList: Encodable, Sendable {
+        var threadId: String
+        var cursor: String?
+        var limit: Int
+        var sortDirection = "desc"
+        var itemsView = "notLoaded"
+    }
+
+    struct TurnsPage: Decodable {
+        var data: [Turn]
+        var nextCursor: String?
+    }
+
     struct TurnOpened: Decodable { var turn: Turn }
 
     struct TurnNotice: Decodable {

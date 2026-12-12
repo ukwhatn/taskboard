@@ -38,6 +38,8 @@ public actor ConversationService {
         var networkReturns: @Sendable () -> Int = { NetworkPath.returns() }
         /// 音声入力の校正を回す口（確かめた版の Claude Code の起こし方を受ける）。nil なら校正しない
         var polishDictation: (@Sendable (_ launch: EngineLaunch, _ request: DictationPolishRequest) async throws -> String)?
+        /// このマシンの codex の版とモデルの一覧（`CodexMachine.info`）。nil なら codex の model を一覧で確かめない
+        var codexMachine: (@Sendable () async -> CodexMachineInfo)?
     }
 
     /// `DaemonState` に載せる会話の様子の変化。会話の actor から順に積み、1 つの Task が順に載せる
@@ -296,7 +298,7 @@ public actor ConversationService {
         var request = request
         // cwd を省いたらホーム。定期起動の cwd は `~` で書いてある
         request.cwd = request.cwd.isEmpty ? environment.home : (request.cwd as NSString).expandingTildeInPath
-        request = try validated(request)
+        request = try await validated(request)
         let extraArgs = request.extraArgs ?? []
         guard ConversationArguments.acceptsExtra(extraArgs) else { throw ConversationError.invalid("extra_args に会話へ渡せない引数がある") }
         let parent = try resolveParent(request.parent)
@@ -1396,14 +1398,17 @@ public actor ConversationService {
     }
 
     /// 確かめて、モデルを `ClaudeModels.argument` の名前にそろえた要求を返す
-    func validated(_ request: ConversationStartRequest) throws -> ConversationStartRequest {
+    func validated(_ request: ConversationStartRequest) async throws -> ConversationStartRequest {
         var request = request
         var isDirectory: ObjCBool = false
         guard request.cwd.hasPrefix("/"), FileManager.default.fileExists(atPath: request.cwd, isDirectory: &isDirectory), isDirectory.boolValue else {
             throw ConversationError.invalid("cwd は在るディレクトリの絶対パス")
         }
         if request.engine == .codex {
-            if let model = request.model, !ConversationInput.acceptsCodexName(model) { throw ConversationError.invalid("model が違う") }
+            if let model = request.model {
+                guard ConversationInput.acceptsCodexName(model) else { throw ConversationError.invalid("model が違う") }
+                if let rejection = await codexModelRejection(model) { throw ConversationError.invalid(rejection) }
+            }
             if let effort = request.effort, !ConversationInput.acceptsCodexName(effort) { throw ConversationError.invalid("effort が違う") }
             if request.extraArgs?.isEmpty == false { throw ConversationError.invalid("codex の会話には extra_args を渡せない") }
         } else {
@@ -1418,6 +1423,22 @@ public actor ConversationService {
         if let prompt = request.prompt, prompt.utf8.count > ConversationInput.textBytes { throw ConversationError.invalid("文は 1MB まで") }
         if let id = request.resumeAgentSessionID, UUID(uuidString: id) == nil { throw ConversationError.invalid("戻す会話 ID は UUID") }
         return request
+    }
+
+    /// 会話を起こす版の codex のモデルの一覧に `model` が無ければ、断る文。一覧を読み終えていない（起こし直した直後は前の版の一覧が残る）・
+    /// daemon の子が別の版で動いているときは確かめない
+    /// （モデルは codex の版ごとに出し分けられ、古い版で起こすと最初の turn が model_not_found で終わる）
+    func codexModelRejection(_ model: String) async -> String? {
+        guard let info = await environment.codexMachine?(), info.connected, let models = info.models, !models.isEmpty,
+            let using = VerifiedCLI.load(.codex, supportDirectory: environment.supportDirectory)?.newest(requiring: [])?.version, info.version == using,
+            !models.contains(where: { $0.id == model })
+        else { return nil }
+        var text = "model \(model) は codex \(using) のモデルの一覧に無い。使える値: " + models.map(\.id).joined(separator: ", ")
+        let installed = VerifiedCLI.installed(.codex, in: VerifiedCLI.versionsDirectory(.codex)).map(\.version).max(by: VerifiedCLI.precedes)
+        if let installed, VerifiedCLI.precedes(using, installed) {
+            text += "（codex \(installed) はまだ確かめていない。確かめが通ると会話はその版で起き、使えるモデルが変わる）"
+        }
+        return text
     }
 
     static func notFound(_ id: String) -> ConversationError {

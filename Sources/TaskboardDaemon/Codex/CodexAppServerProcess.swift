@@ -85,11 +85,13 @@ final class CodexAppServerProcess: CodexChannel, @unchecked Sendable {
         }
     }
 
-    /// ログインシェルの環境と、その PATH にある codex で子を起こす（launchd の daemon の PATH には codex が無い）
-    static func launcher(shell: String = LoginShell.path ?? "/bin/zsh") -> CodexMachine.Launch {
+    /// ログインシェルの環境で、会話と同じ確かめた版の codex（無ければ PATH にある codex）の子を起こす（launchd の daemon の PATH には codex が無い）。
+    /// モデルの一覧は版ごとに違うので、会話の model を確かめる一覧は会話と同じ版から読む
+    static func launcher(supportDirectory: URL, shell: String = LoginShell.path ?? "/bin/zsh") -> CodexMachine.Launch {
         {
             let install = try await CodexInstall.resolve(shell: shell)
-            return try CodexAppServerProcess(executable: install.executable, environment: install.environment)
+            let verified = VerifiedCLI.load(.codex, supportDirectory: supportDirectory)?.newest(requiring: []).map { URL(fileURLWithPath: $0.path) }
+            return try CodexAppServerProcess(executable: verified ?? install.executable, environment: install.environment)
         }
     }
 

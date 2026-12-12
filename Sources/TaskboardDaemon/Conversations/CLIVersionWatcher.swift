@@ -5,8 +5,9 @@ import TaskboardKit
 /// CLI（Claude Code・codex）の新しい版が入ったら、`ClaudeCheck`・`CodexCheck`（短い会話）で確かめて `VerifiedCLI` に足す。host の会話は確かめた版でだけ
 /// 起きるので、版が上がるたびに人が `taskboard conversation check` を回さなくてよくする。engine ごとに 1 つ動かす
 ///
-/// - daemon の起動の 2 分後と 1 時間ごとに、版ごとの実行ファイルの置き場（`VerifiedCLI.versionsDirectory`）の最も新しい版を見る。1 度に 1 本で、
-///   確かめる間は会話の枠を 1 つ使う（目安に空きが無ければ待つ）
+/// - daemon の起動の 2 分後と 1 時間ごと、それと版ごとの実行ファイルの置き場（`VerifiedCLI.versionsDirectory`）が変わって `settle` たったときに、
+///   置き場の最も新しい版を見る。1 度に 1 本で、確かめる間は会話の枠を 1 つ使う（目安に空きが無ければ待つ）
+/// - 確かめが通ったら `onVerified` に会話で使う版を渡す（daemon の子の codex を、その版で起こし直す）
 /// - 通らなかった版を試し直すのは 1 日 1 回まで（試した記録は support の `agent-host/check-attempts.json`・`check-attempts-codex.json`。0600）。
 ///   通った版が記録から落ちていれば試し直す
 actor CLIVersionWatcher {
@@ -27,16 +28,24 @@ actor CLIVersionWatcher {
     let check: @Sendable (_ executable: String) async throws -> EngineCheck.Report
     private let now: @Sendable () -> Date
     private var running = false
+    private let onVerified: @Sendable (_ version: String) async -> Void
+    /// 見回りを起こす口（時間の見回りと置き場の変化が入れる）
+    private var wake: AsyncStream<Void>.Continuation?
+    /// 置き場の変化から `settle` 待っている間の Task（続けて変われば待ち直す）
+    private var settling: Task<Void, Never>?
     private let logger = Logger(label: "uk.whatn.taskboardd.cli-check")
 
     static let firstDelay: Duration = .seconds(120)
     static let interval: Duration = .seconds(3600)
     static let retryAfter: TimeInterval = 24 * 3600
+    /// 置き場が変わってから確かめるまでの間（更新は展開と symlink の張り替えに分かれて書かれ、途中の実行ファイルを確かめると 1 日待つことになる）
+    static let settle: Duration = .seconds(30)
     var slotKey: String { "\(engine.rawValue)-version-check" }
 
     init(
         engine: AgentKind, supportDirectory: URL, versionsDirectory: URL? = nil, slots: ConversationSlots, state: DaemonState,
-        check: (@Sendable (String) async throws -> EngineCheck.Report)? = nil, now: @escaping @Sendable () -> Date = { Date() }
+        check: (@Sendable (String) async throws -> EngineCheck.Report)? = nil, now: @escaping @Sendable () -> Date = { Date() },
+        onVerified: @escaping @Sendable (_ version: String) async -> Void = { _ in }
     ) {
         self.engine = engine
         self.supportDirectory = supportDirectory
@@ -52,14 +61,41 @@ actor CLIVersionWatcher {
                 }
             }
         self.now = now
+        self.onVerified = onVerified
     }
 
     func run() async {
         await publish()
-        try? await Task.sleep(for: Self.firstDelay)
-        while !Task.isCancelled {
+        let (wakeups, wake) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        self.wake = wake
+        let directory = DirectoryWatch(versionsDirectory) { [weak self] in Task { await self?.installedChanged() } }
+        let ticker = Task {
+            try? await Task.sleep(for: Self.firstDelay)
+            while !Task.isCancelled {
+                wake.yield()
+                try? await Task.sleep(for: Self.interval)
+            }
+        }
+        defer {
+            ticker.cancel()
+            settling?.cancel()
+            directory?.cancel()
+            wake.finish()
+        }
+        for await _ in wakeups {
+            guard !Task.isCancelled else { break }
             await checkNewest()
-            try? await Task.sleep(for: Self.interval)
+        }
+    }
+
+    /// 置き場が変わった。health の様子をすぐ直し、変化が `settle` 止まったら確かめる
+    private func installedChanged() async {
+        await publish()
+        settling?.cancel()
+        settling = Task {
+            try? await Task.sleep(for: Self.settle)
+            guard !Task.isCancelled else { return }
+            wake?.yield()
         }
     }
 
@@ -87,7 +123,12 @@ actor CLIVersionWatcher {
             let report = try await check(newest.path)
             attempt.passed = report.passed
             attempt.failedStep = report.steps.first { !$0.passed }?.name
-            if report.passed { try EngineCheck.record(report, supportDirectory: supportDirectory) }
+            if report.passed {
+                try EngineCheck.record(report, supportDirectory: supportDirectory)
+                if let using = VerifiedCLI.load(engine, supportDirectory: supportDirectory)?.newest(requiring: Self.requiredCapabilities(engine))?.version {
+                    await onVerified(using)
+                }
+            }
         } catch {
             attempt.failedStep = "起動: \(error)"
         }
@@ -149,5 +190,23 @@ actor CLIVersionWatcher {
         let temporary = directory.appending(path: ".check-attempts.\(UUID().uuidString).json")
         guard FileManager.default.createFile(atPath: temporary.path, contents: data, attributes: [.posixPermissions: 0o600]) else { return }
         if rename(temporary.path, attemptsFile.path) != 0 { try? FileManager.default.removeItem(at: temporary) }
+    }
+}
+
+/// ディレクトリの中身が変わったら `changed` を呼ぶ（名前の追加・削除・rename。中のファイルの書き込みは拾わない）。ディレクトリが無ければ nil
+final class DirectoryWatch: Sendable {
+    private let source: any DispatchSourceFileSystemObject
+
+    init?(_ directory: URL, changed: @escaping @Sendable () -> Void) {
+        let descriptor = open(directory.path, O_EVTONLY)
+        guard descriptor >= 0 else { return nil }
+        source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .rename, .delete], queue: .global(qos: .utility))
+        source.setEventHandler(handler: changed)
+        source.setCancelHandler { close(descriptor) }
+        source.resume()
+    }
+
+    func cancel() {
+        source.cancel()
     }
 }

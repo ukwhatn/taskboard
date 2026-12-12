@@ -132,17 +132,29 @@ launchd から起動された daemon は host の job を、host は daemon の 
 - 作った thread は終わりに `thread/archive` する
 - 通した版が無ければ codex の会話を起動しない（409 `codex_unverified`）
 
+### codex の失敗したターン
+
+- ターンが `failed` で終わったら、エラーの文を返事の行（`isError`）として出す。Claude Code の API のエラーの行と同じ形
+  - 文は「応答できませんでした（codex のエラー <status> <code>）: <message>」。codex の `error.message` が API の応答の JSON なら、status・code・message に分ける
+  - 行の id は `<turn の id>#failed`。生成中に出した行と履歴の行は同じ id になる
+- 履歴（`thread/items/list`）にはエラーが無いので、頁に出た turn の状態とエラーを `thread/turns/list`（`itemsView: notLoaded`）で読み、失敗した turn の最後の item の後に置く
+  - 新しい側から 100 件ずつ 5 頁まで読む。読めなければエラーの行を置かずに頁を返す
+- 起動した側への通知の最後の返事も同じ行から取るので、通知にエラーの文が載る
+
 ### 版の自動の確認
 
 daemon は CLI の新しい版を見つけると、人が check を回さなくても自分で確認する（`CLIVersionWatcher`。engine ごとに 1 つ）。
 
-- 起動の 2 分後と 1 時間ごとに、版ごとの実行ファイルの置き場で、実行できる最も新しい版を見る
+- 版ごとの実行ファイルの置き場で、実行できる最も新しい版を見る
   - Claude Code は `~/.local/share/claude/versions/`、codex は上の `releases/`
+  - 見るのは、起動の 2 分後、1 時間ごと、置き場の中身が変わって 30 秒たったとき（`DirectoryWatch`。続けて変われば待ち直す）
+  - 自動の更新で入った版も、数十秒で確認が済み、次に起動する会話からその版になる。置き場が変わったときに `health` の「新しい版」もすぐ更新する
 - 確認した版の記録に無ければ同じ check を回し、通れば記録に追加する
 - 1 度に engine ごとに 1 本だけ回す。確認する間は会話の枠の目安を 1 つ使い、空きが無ければ次の見回りまで待つ
 - 通らなかった版を試し直すのは 1 日 1 回まで
   - 試した版・時刻・通らなかった最初の段は `agent-host/check-attempts.json`・`check-attempts-codex.json`（600）に書く
 - 通った版が記録から落ちていれば（手で回した check の書き込みと重なったとき）、次の見回りで試し直す
+- codex の版が通ったら、daemon の子の codex（`CodexMachine`）を、会話で使う版で起動し直す（モデルの一覧を会話と同じ版から読むため）
 - `MachineInfo.claudeCLI`・`codexCLI` を state と MCP の `health` に載せる
   - 中身は会話が使う版、入っている最も新しい版、通らなかった版と段
   - codex が入っていないマシンでは `codexCLI` を載せない
@@ -174,6 +186,9 @@ daemon は CLI の新しい版を見つけると、人が check を回さなく�
   - 起動の引数の名前（`ClaudeModels.argument`）に統一して、記録と `--model` に設定する。引数の名前は一覧の `resolvedModel` で、`claude-opus-5-5`・`claude-fable-5-1` には `[1m]` を付ける（`opus` は `claude-opus-5-5[1m]`）
   - 一覧に無い名前は 400
   - `control` の `set_model`、事前起動、定期起動などの引数を会話に読み替えるとき（`ConversationArguments`）も同じ一覧で確認する
+  - codex の会話は、daemon の子の codex（`CodexMachine`）の `model/list`（隠すものも含む）で確認する。子が会話で使う版と同じ版で動いているときだけ確認し、一覧に無い名前は 400
+    - 断る文には、使える名前と、確認がまだ済んでいない新しい版があればその版を書く
+    - codex はクライアントの版ごとに使えるモデルを出し分ける。古い版で起動すると、最初のターンが `model_not_found` で終わる
 - `permissionMode`: アプリの欄で選べるのは `default`・`acceptEdits`・`plan`・`auto`・`bypassPermissions`
   - daemon は `dontAsk`・`manual` も受ける
   - 省くと `bypassPermissions`

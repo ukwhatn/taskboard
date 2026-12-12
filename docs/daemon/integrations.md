@@ -710,7 +710,9 @@ Claude Code と Codex の利用枠と、セッションごとの context を集�
 
 ### Codex の枠とマシンの情報
 
-daemon は、thread の無い `codex app-server` を子として 1 本持ち、Codex の枠とマシンの情報を読む（`CodexMachine`）。codex はログインシェルの PATH から探す。
+daemon は、thread の無い `codex app-server` を子として 1 本持ち、Codex の枠とマシンの情報を読む（`CodexMachine`）。codex は会話と同じ確認した版（`agent-host/verified-codex.json` の最も新しい版）を使い、無ければログインシェルの PATH から探す。環境はログインシェルから取る。
+
+- 版の確認が新しい版を通したら、子を止めて新しい版で起動し直す（モデルの一覧が会話の版のものになる）
 
 - 枠は `account/rateLimits/read` を、起こしたときと 5 分ごとに読む
   - 従量の契約の `individualLimit` は `monthly` にする（使用率は used / limit、読めなければ 100 − remainingPercent）
