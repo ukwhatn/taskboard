@@ -17,7 +17,9 @@ struct JudgmentSheet: View {
                 bar(deck)
                 Divider()
                 if let key = deck.current {
+                    // 文書ごとに作り直す（TaskPanel と同じ）。使い回すと、最初に開いた文書の質問・文面のまま本文の欄の答えを送っていた
                     DocumentScreen(key: key, switchTo: { model.showJudgment($0) }, modalClose: { model.closeJudgment() })
+                        .id(key)
                 } else {
                     EmptyState(title: "判断待ちの文書はありません", symbol: "checkmark.circle") {
                         Button("閉じる") { model.closeJudgment() }

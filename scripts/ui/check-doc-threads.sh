@@ -85,14 +85,14 @@ sleep 0.5
 js "__tbThreads.compose(__tb.selection())" >/dev/null
 sleep 0.5
 check "入力欄は選んだ段落の直後" "$(js "String(document.querySelector('[data-tb-composer]').closest('[data-tb-ui=threads]').previousElementSibling.textContent.includes('毎月ランクが動く'))")" true
-# Esc: 空の入力欄は欄だけ閉じ、書きかけがあれば閉じない（どちらも文書は開いたまま）
-ui_post /key '{"key": "escape"}' >/dev/null
+# Esc: 空の入力欄は欄だけ閉じ、書きかけがあれば閉じない（どちらも文書は開いたまま）。前面に出さずに起動したアプリには /key が届かないので、本文の窓に直に渡す /doc/key で送る
+ui_post /doc/key '{"key": "escape"}' >/dev/null
 check "Esc で空の入力欄を閉じる" "$(wait_for "String(!document.querySelector('[data-tb-composer]'))" true 6)" true
 ui_post /doc/select '{"text": "毎月ランクが動く"}' >/dev/null
 js "__tbThreads.compose(__tb.selection())" >/dev/null
 sleep 0.5
 js "(() => { const a = document.querySelector('[data-tb-composer-text]'); a.value = '下がる人への案内の文面も計画に入れてください。'; a.dispatchEvent(new Event('input')); return 'ok'; })()" >/dev/null
-ui_post /key '{"key": "escape"}' >/dev/null
+ui_post /doc/key '{"key": "escape"}' >/dev/null
 sleep 1
 check "Esc は書きかけの入力欄を閉じない" "$(js "String(!!document.querySelector('[data-tb-composer]'))")" true
 shot composer

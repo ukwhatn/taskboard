@@ -73,6 +73,12 @@ check "計画書から開く" "$(judgment '{"action":"open","doc":1}' 'f"{j["pos
 shot doc-open 4
 body_shot doc-open
 check "次の文書で相談へ" "$(judgment '{"action":"next"}' 'f"{j["position"]}/{j["count"]}:{j["current"]}"')" "2/2:$machine/doc/$doc"
+# 本文にフォーカスがあり入力欄が無いときの Esc でモーダルを閉じる（前面に出さずに起動したので、本文の窓に直に渡す /doc/key で送る）。同じ文書で開き直す
+sleep 3
+ui_post /doc/key '{"key": "escape"}' >/dev/null
+sleep 0.5
+check "本文で Esc を押すとモーダルを閉じる" "$(home 'h.get("judgment")')" None
+check "同じ文書で開き直す" "$(judgment '{"action":"open","doc":'"$doc"'}' 'f"{j["position"]}/{j["count"]}:{j["current"]}"')" "2/2:$machine/doc/$doc"
 sleep 3
 ui_post /ask/answer "{\"askID\": $ask, \"answers\": [{\"questionID\": \"q1\", \"selected\": [\"する\"]}]}" >/dev/null
 sleep 2

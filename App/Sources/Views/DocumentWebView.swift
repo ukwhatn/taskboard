@@ -66,14 +66,17 @@ final class DocumentWebController: NSObject {
     /// 文書の中の `taskboard://` を押したときの開き先（`AppModel.open(_:)`）。チャットと PR の本文と同じくアプリの中で開く
     var openInApp: (@MainActor (URL) -> Void)?
 
-    /// 最後に作られた文書ビュー（DebugServer の `/doc/text` `/doc/screenshot` が読む）
+    /// 最後に作られたか、最後に文書を読み込んだ文書ビュー（DebugServer の `/doc/*` が読む）。SwiftUI は `@State` の初期値を view を作り直すたびに
+    /// 評価し、使われない controller も作るので、文書を読み込んだときにも付け直す（シートを閉じて開き直すと、捨てられる controller が後から作られていた）
     static weak var current: DocumentWebController?
+    private let tracksCurrent: Bool
 
     /// `tracksCurrent` が false なら debug の `/doc/*` の対象にしない（質問の選択肢の見本）
     init(tracksCurrent: Bool = true) {
         let config = WKWebViewConfiguration()
         config.preferences.isFraudulentWebsiteWarningEnabled = false
         webView = WKWebView(frame: .zero, configuration: config)
+        self.tracksCurrent = tracksCurrent
         super.init()
         if tracksCurrent { Self.current = self }
         config.userContentController.add(MessageProxy(owner: self), name: "tb")
@@ -121,6 +124,7 @@ final class DocumentWebController: NSObject {
 
     /// `allowsRemote` は利用者がこの文書のリモートコンテンツを許したときだけ true（外部の読み込みを止める規則を外す）
     func load(content: DocContent, highlights: [HighlightItem], textSize: Double, forms: Bool = true, allowsRemote: Bool = false) {
+        if tracksCurrent { Self.current = self }
         load(html: Self.html(for: content, textSize: textSize, forms: forms), highlights: highlights, allowsRemote: allowsRemote)
     }
 

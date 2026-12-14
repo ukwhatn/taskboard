@@ -35,6 +35,19 @@ extension DebugServer {
             guard let web = DocumentWebController.current else { return .json(404, ["error": "文書が開いていない"]) }
             let result = await web.debugEvaluate(script)
             return .json(200, ["result": result.map { "\($0)" } as Any, "pendingInput": web.formsPendingInput])
+        case ("POST", "/doc/key"):
+            // {"key": "escape"}。本文の web view を窓の first responder にしてから、その窓にキーを直に渡す。
+            // /key は前面のアプリの key window に流すので、前面に出さずに起動した確かめ方のアプリには届かない
+            #if os(macOS)
+            guard let name = request.jsonBody?["key"] as? String, let key = DebugKey(name) else { return .json(400, ["error": "key が要る（/key と同じ名前）"]) }
+            guard let web = DocumentWebController.current, let window = web.webView.window else { return .json(404, ["error": "文書が開いていない"]) }
+            window.makeFirstResponder(web.webView)
+            for event in key.events(modifiers: request.jsonBody?["modifiers"] as? [String] ?? [], windowNumber: window.windowNumber) { window.sendEvent(event) }
+            try? await Task.sleep(for: .milliseconds(300))
+            return .json(200, ["ok": true, "firstResponder": window.firstResponder.map { String(describing: type(of: $0)) } as Any])
+            #else
+            return .json(404, ["error": "macOS だけ"])
+            #endif
         case ("POST", "/doc/close"):
             model.closeDoc()
             return .json(200, ["ok": true])
