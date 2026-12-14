@@ -344,8 +344,8 @@ final class ChatSymbolView: ChatFlippedView, ChatFitting {
 
 /// 1 行の文の札。字をそのまま描き、入らなければ切り詰める（NSTextField の cell は字の左右に余白を足し、SwiftUI の Text と並びがずれた）
 final class ChatLabelView: ChatFlippedView, ChatFitting {
-    /// 字の色以外（字・検索の一致の地）
-    private var text: NSAttributedString
+    /// 字の色以外（字・検索の一致の地）。debug の /chat/selection が見出しの字を読む
+    private(set) var text: NSAttributedString
     var color: PlatformColor {
         didSet { needsDisplay = true }
     }

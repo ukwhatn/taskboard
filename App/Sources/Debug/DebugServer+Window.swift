@@ -143,7 +143,10 @@ extension DebugServer {
                 let rect = window.convertToScreen(text.convert(text.bounds, to: nil))
                 return ["text": String(text.string.prefix(20)), "x": rect.minX, "y": top - rect.maxY, "width": rect.width, "height": rect.height]
             }
-            return .json(200, ["lists": found.count, "selections": found.map { $0.selectedText() }, "frames": frames, "texts": placed])
+            // labels は置いている見出し・札の字（ChatLabelView。畳んだ行の見出しなど、選べない字）
+            func labels(_ view: NSView) -> [ChatLabelView] { ((view as? ChatLabelView).map { [$0] } ?? []) + view.subviews.flatMap(labels) }
+            let headers = found.flatMap(labels).map { String($0.text.string.prefix(40)) }
+            return .json(200, ["lists": found.count, "selections": found.map { $0.selectedText() }, "frames": frames, "texts": placed, "labels": headers])
             #else
             return .json(404, ["error": "macOS だけ"])
             #endif

@@ -34,6 +34,10 @@ check "開いたときは下端" "$(at_bottom)" True
 read -r wx wy ww wh < <(ui_get /windows | field '" ".join(str(w["frame"][k]) for w in d["windows"] if w["main"] for k in "xywh")')
 check "入力欄が窓の中" "$(ui_get /fields | field "any(f['name'] == 'メッセージ' and f['frame']['height'] > 0 and $wx <= f['frame']['x'] and f['frame']['x'] + f['frame']['width'] <= $((wx + ww)) and $wy <= f['frame']['y'] and f['frame']['y'] + f['frame']['height'] <= $((wy + wh)) for f in d['fields'])")" True
 check "入力欄にフォーカスがある" "$(ui_get /conversation/composer | field 'd["firstResponder"]')" True
+# taskboard がまとめて入れた知らせ（印 batch）は、人の吹き出しでなく「まとめた連絡」の 1 行に畳み、件数と種類を添える
+check "まとめた連絡を 1 行に畳む" "$(ui_get /chat/selection | field '"まとめた連絡" in d["labels"]')" True
+check "まとめた連絡に件数と種類" "$(ui_get /chat/selection | field '"2件：委譲先の報告" in d["labels"]')" True
+check "まとめた連絡の中身は畳んだまま" "$(ui_get /chat/selection | field 'any(t["text"].startswith("taskboard がまだ") for t in d["texts"])')" False
 shot open
 
 # 会話がマシンを書かずに書いたタスクのリンク（taskboard://task/131）は、押すと会話のマシンのタスクが開く。

@@ -40,6 +40,10 @@ ui_launch() {
 # 1 度だけ前面に出して窓を作らせ、前面を元のアプリに返す。lsappinfo の出力は "CFBundleIdentifier"="…" と bundleID="…" の 2 つの形がある
 # （macOS 27.2 では後者。終了したアプリが前面として返ることもある）ので両方から取り、返せなくても止まらない
 ui_raise_once() {
+    # まず前面に出さずに開き直しの知らせだけを送り、窓ができれば前面を奪わずに済ませる（12/14、確かめ方がユーザーの作業中に前面を 3 回取った）
+    open -g -a "$app"
+    for _ in $(seq 25); do [ "$(ui_windows)" -gt 0 ] && { echo "ui: 前面に出さずに窓ができた" >&2; return 0; }; sleep 0.2; done
+    echo "ui: 前面に出さずには窓ができず、1 度前面に出す" >&2
     local front
     front=$(lsappinfo info -only bundleID "$(lsappinfo front)" 2>/dev/null | sed -nE 's/.*("CFBundleIdentifier"=|bundleID=)"([^"]+)".*/\2/p' | head -1)
     open -a "$app"
