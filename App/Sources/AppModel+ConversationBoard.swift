@@ -244,13 +244,14 @@ extension AppModel {
 
     /// ⌥⌘A をホームの会話の形で押した: 開かずに、次の対応待ちの会話を選ぶ（古い順に 1 つずつ、最後なら先頭）
     func selectNextWaitingTile() {
-        let waiting = homeTiles.waiting.map(\.id)
+        // 判断待ちの文書の札も、会話の札と同じ並び（待ち始めの古い順）で回る
+        let waiting = homeTiles.waitingTiles.map(\.id)
         guard !waiting.isEmpty else {
             inform(String(localized: "対応待ちの会話はありません"))
             return
         }
-        let next = cursorTile?.conversation.flatMap { waiting.firstIndex(of: $0) }.map { waiting[($0 + 1) % waiting.count] } ?? waiting[0]
-        cursorTile = .conversation(next)
+        let next = cursorTile.flatMap { waiting.firstIndex(of: $0) }.map { waiting[($0 + 1) % waiting.count] } ?? waiting[0]
+        cursorTile = next
     }
 
     /// ⌘B
