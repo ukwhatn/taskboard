@@ -45,7 +45,7 @@
 
 - `board_overview` の `board` は、その案件の行だけを返す。省くと全部の案件（下の「案件の引数の解き方」の既定は当てない）
 - `session_list` の `board` はその案件のタスクの会話だけ、`state` は `starting`・`idle`・`running`・`waiting`・`stopped` のどれかの会話だけを返す
-- `task_get` の `hide_done_items` は、完了と見送りの作業項目を数だけにする
+- `task_get` と `work_list` の `hide_done_items` は、完了と見送りの作業項目を数だけにする
 - `watch_list` の `all` は、有効な監視の全部と、終えた・取り消した監視を新しい順に合わせて 20 件まで返し、残りは数だけ書く
 
 ## 案件とタスク

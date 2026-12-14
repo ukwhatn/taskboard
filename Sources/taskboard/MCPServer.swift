@@ -237,7 +237,10 @@ struct TaskboardTools: Sendable {
             ], required: ["text"])) { tools, args in try await tools.taskStatus(args) },
         ToolEntry(
             name: "work_list", description: Copy.text("agent.tool.work_list"),
-            inputSchema: currentTaskOnlySchema) { tools, args in try await tools.workList(args) },
+            inputSchema: schema([
+                "task_id": currentTaskIDProperty,
+                "hide_done_items": property("boolean", Copy.text("agent.tool.task_get.hide_done_items")),
+            ])) { tools, args in try await tools.workList(args) },
         ToolEntry(
             name: "work_add", description: Copy.text("agent.tool.work_add"),
             inputSchema: schema([
@@ -607,7 +610,7 @@ struct TaskboardTools: Sendable {
         guard let task = snapshot.tasks.first(where: { $0.number == number }) else { throw ToolError.invalid(Copy.text("agent.mcp.core.snapshot", ["number": "\(number)"])) }
         var header = Copy.text("agent.mcp.core.header", ["number": "\(number)"])
         if let count = await linkNoticeCount(task) { header += "\n" + Self.linkNoticeLine(count) }
-        return header + "\n" + Self.describeWork(snapshot.workItems.filter { $0.taskNumber == number })
+        return header + "\n" + Self.describeWork(snapshot.workItems.filter { $0.taskNumber == number }, hideDone: args.bool("hide_done_items") == true)
     }
 
     private func workAdd(_ args: [String: Value]) async throws -> String {
