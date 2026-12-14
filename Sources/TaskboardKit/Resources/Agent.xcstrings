@@ -199,13 +199,24 @@
         }
       }
     },
+    "agent.guidance.ask.boardLead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- lead: この案件の lead はタスク #{{number}}。別のタスクとの取り持ち・新しいタスクの切り出し・タスクをまたぐ方針の問いが必要なときだけ、task_get {{number}} で lead の会話を確認して session_prompt で送る（判断の問いと完了の報告は送らず、自分のタスクの文書と作業項目に残す）"
+          }
+        }
+      }
+    },
     "agent.guidance.ask.delegate" : {
       "extractionState" : "manual",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "- 人への問い: この会話は lead の委譲先。問い・文案・手作業の依頼は ask_user・doc_publish の questions・work_update の blocker_kind manual で出さず、session_prompt で lead の会話（conversation_id: {{parent}}）に送る"
+            "value" : "- 人への問い: この会話は lead（conversation_id: {{parent}}）が起動した。判断は自分のタスクの文書に doc_publish の questions を付けて自分で問い、回答も自分で受けて進める（AskUserQuestion は使わない）。手作業の依頼は work_update の blocker_kind manual。lead に session_prompt で送るのは、別のタスクとの取り持ち・新しいタスクの切り出し・タスクをまたぐ方針の問いが必要なときだけ"
           }
         }
       }

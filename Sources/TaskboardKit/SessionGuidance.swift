@@ -45,7 +45,8 @@ public enum SessionGuidance {
     /// 今の列と、案件の全部の列の id・名前・説明つきの案内。`machineName` は daemon が動く Mac の呼び名（hook は同じ Mac で動くので「この Mac」）。
     /// SessionStart hook と MCP の `session_guide` が同じ文を返す
     /// `role` は lead の印のあるタスクでの会話の役割（`MachineState.leadRole`）。lead には既定の文と案件の追加の文を、lead の委譲先には問いの送り先を案内する
-    public static func text(task: BoardTask, board: Board?, machineName: String, role: LeadRole = .none) -> String {
+    /// `boardLead` は同じ案件の lead のタスクの番号（`MachineState.boardLead`）。lead でも lead の委譲先でもない会話に、lead が必要なときの送り方を案内する
+    public static func text(task: BoardTask, board: Board?, machineName: String, role: LeadRole = .none, boardLead: Int? = nil) -> String {
         var lines = [Copy.text("agent.guidance.linked", ["number": "\(task.number)", "title": task.title]), Copy.text("agent.guidance.machine", ["machine": machineName])]
         if let board { lines.append(Copy.text("agent.guidance.board", ["board": board.name])) }
         if let current = board?.orderedColumns.first(where: { $0.id == task.columnID }) {
@@ -56,6 +57,7 @@ public enum SessionGuidance {
             lines.append(Copy.text("agent.guidance.ask.delegate", ["parent": parent]))
         } else {
             lines.append(Copy.text("agent.guidance.ask"))
+            if role == .none, let boardLead { lines.append(Copy.text("agent.guidance.ask.boardLead", ["number": "\(boardLead)"])) }
         }
         if task.title == untitledTaskTitle {
             lines.append(Copy.text("agent.guidance.untitled"))

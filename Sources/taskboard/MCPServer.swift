@@ -501,7 +501,7 @@ struct TaskboardTools: Sendable {
         let own = ownConversation(in: snapshot).flatMap { $0.taskNumber == number ? $0 : nil }
         return SessionGuidance.text(
             task: task, board: snapshot.boards.first { $0.id == task.boardID }, machineName: Copy.text("agent.mcp.core.snapshot.2"),
-            role: state.leadRole(task: task, conversation: own))
+            role: state.leadRole(task: task, conversation: own), boardLead: state.boardLead(of: task)?.number)
     }
 
     private func taskCreate(_ args: [String: Value]) async throws -> String {

@@ -24,6 +24,13 @@ extension MachineState {
         return task.isLead ? .lead : .none
     }
 
+    /// 同じ案件の lead の印のあるタスク（そのタスク自身は除く。複数あれば印を付けたのが新しいもの）。
+    /// lead が起こしていない会話にも、lead が必要なときの送り先を案内する（`SessionGuidance.text` の `boardLead`）
+    public func boardLead(of task: BoardTask) -> BoardTask? {
+        tasks.values.filter { $0.machine == task.machine && $0.boardID == task.boardID && $0.isLead && $0.number != task.number }
+            .max { ($0.leadAt ?? .distantPast) < ($1.leadAt ?? .distantPast) }
+    }
+
     /// その会話が起こした会話（lead の［状態］に並べる）。作った順
     public func delegates(of conversation: Conversation) -> [Conversation] {
         conversations.values.filter { $0.machine == conversation.machine && $0.parentConversationID == conversation.id && $0.id != conversation.id }

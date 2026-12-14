@@ -1317,7 +1317,7 @@ public actor ConversationService {
                 let conversation = machine.conversations[ConversationKey(machine: task.machine, id: conversationID)]
                 return SessionGuidance.text(
                     task: task, board: await state.allBoards().first { $0.id == task.boardID }, machineName: "この Mac",
-                    role: machine.leadRole(task: task, conversation: conversation))
+                    role: machine.leadRole(task: task, conversation: conversation), boardLead: machine.boardLead(of: task)?.number)
             },
             becameIdle: { [weak self] id in await self?.becameIdle(id) }, logger: logger)
         context.reservations = environment.reservations
