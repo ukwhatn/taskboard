@@ -35,7 +35,7 @@ private struct HomeLayoutBar: View {
                 }
             }
             MetaLine(items: [
-                String(localized: "対応待ち\(tiles.waiting.count)"), String(localized: "実行中\(tiles.running.count)"),
+                String(localized: "対応待ち\(tiles.waiting.count + tiles.documents.count)"), String(localized: "実行中\(tiles.running.count)"),
                 String(localized: "未読\(tiles.unread.count)"), String(localized: "待機\(tiles.idle.count)"),
             ])
             Spacer(minLength: 0)
@@ -73,7 +73,7 @@ struct ConversationBoardSurface: View {
         let width = max(0, viewport.width - inset * 2)
         let columns = AppModel.tileColumns(width: width)
         let layout = AppModel.conversationBoardLayout(tiles, viewport: CGSize(width: width, height: viewport.height))
-        let empty = tiles.waiting.isEmpty && tiles.running.isEmpty && tiles.unread.isEmpty && tiles.idle.isEmpty
+        let empty = tiles.waiting.isEmpty && tiles.documents.isEmpty && tiles.running.isEmpty && tiles.unread.isEmpty && tiles.idle.isEmpty
         ScrollViewReader { proxy in
             ScrollView {
                 if empty {
@@ -135,15 +135,20 @@ struct ConversationBoardSurface: View {
     }
 
     /// LazyVGrid にしない: 広げた札がメッセージを読み込んで伸びても行の高さを測り直さず、下の節に重なった。並ぶのは対応待ちと、画面に収まると判定した実行中だけなので遅延は要らない
-    private func grid(_ list: [ConversationTile], columns: Int) -> some View {
+    private func grid(_ list: [WaitingTile], columns: Int) -> some View {
         let count = max(1, columns)
         let width = max(0, (viewport.width - inset * 2 - Space.block * CGFloat(count - 1)) / CGFloat(count))
         let rows = stride(from: 0, to: list.count, by: count).map { Array(list[$0..<min(list.count, $0 + count)]) }
         return VStack(alignment: .leading, spacing: Space.block) {
             ForEach(rows, id: \.first?.id) { row in
                 HStack(alignment: .top, spacing: Space.block) {
-                    ForEach(row) { tile in
-                        ConversationTileView(tile: tile, detail: detail(tile, links: true)).equatable().frame(width: width).id(tile.id)
+                    ForEach(row) { entry in
+                        switch entry {
+                        case .conversation(let tile):
+                            ConversationTileView(tile: tile, detail: detail(tile, links: true)).equatable().frame(width: width).id(entry.id)
+                        case .document(let tile):
+                            DocumentTileView(tile: tile, machineName: model.machineName(tile.id.machine)).equatable().frame(width: width).id(entry.id)
+                        }
                     }
                 }
             }
@@ -153,7 +158,7 @@ struct ConversationBoardSurface: View {
     @ViewBuilder
     private func running(_ running: ConversationBoardLayout.Running, columns: Int) -> some View {
         switch running {
-        case .tiles(let list): grid(list, columns: columns)
+        case .tiles(let list): grid(list.map(WaitingTile.conversation), columns: columns)
         case .lines(let list): lines(list, kind: .running)
         case .boards(let groups):
             VStack(alignment: .leading, spacing: Space.block) {
@@ -189,7 +194,7 @@ struct ConversationBoardSurface: View {
     private func lines(_ list: [ConversationTile], kind: ConversationLineRow.Kind) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(list) { tile in
-                ConversationLineRow(tile: tile, kind: kind, detail: detail(tile, links: false)).equatable().id(tile.id)
+                ConversationLineRow(tile: tile, kind: kind, detail: detail(tile, links: false)).equatable().id(TileKey.conversation(tile.id))
             }
         }
     }
@@ -310,7 +315,7 @@ struct ConversationLineRow: View, @MainActor Equatable {
         .padding(.horizontal, Space.row)
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay { TileCursorRing(key: tile.id, cornerRadius: Radius.control) }
+        .overlay { TileCursorRing(key: .conversation(tile.id), cornerRadius: Radius.control) }
         .contentShape(Rectangle())
         .onTapGesture { model.openTile(tile.id) }
         .accessibilityElement(children: .combine)

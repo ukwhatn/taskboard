@@ -58,7 +58,8 @@ extension AppModel {
     /// 面の大きさでの並べ方（実行中を札にするか 1 行にするか）
     static func conversationBoardLayout(_ tiles: ConversationTiles, viewport: CGSize) -> ConversationBoardLayout {
         ConversationBoardLayout(
-            tiles, windowHeight: viewport.height, columns: tileColumns(width: viewport.width), lineHeight: Metrics.lineHeight, perBoard: Metrics.perBoard
+            tiles, windowHeight: viewport.height, columns: tileColumns(width: viewport.width), lineHeight: Metrics.lineHeight, perBoard: Metrics.perBoard,
+            documentHeight: Metrics.documentTileHeight
         ) { tile in
             tile.group == .waiting ? Metrics.waitingTileHeight : Metrics.runningTileHeight
         }
@@ -71,27 +72,28 @@ extension AppModel {
     }
 
     /// キーで送る順の段。画面と同じ並びで、札は横に `columns` 枚ずつ、1 行は 1 段ずつ。閉じている待機は入れない
-    func tileRows(_ layout: ConversationBoardLayout, tiles: ConversationTiles, columns: Int) -> [[ConversationKey]] {
-        var rows: [[ConversationKey]] = []
-        func grid(_ list: [ConversationTile]) {
+    func tileRows(_ layout: ConversationBoardLayout, tiles: ConversationTiles, columns: Int) -> [[TileKey]] {
+        var rows: [[TileKey]] = []
+        func grid(_ list: [TileKey]) {
             for start in stride(from: 0, to: list.count, by: max(1, columns)) {
-                rows.append(list[start..<min(list.count, start + max(1, columns))].map(\.id))
+                rows.append(Array(list[start..<min(list.count, start + max(1, columns))]))
             }
         }
-        grid(layout.waiting)
+        func line(_ list: [ConversationTile]) -> [[TileKey]] { list.map { [.conversation($0.id)] } }
+        grid(layout.waiting.map(\.id))
         switch layout.running {
-        case .tiles(let list): grid(list)
-        case .lines(let list): rows += list.map { [$0.id] }
+        case .tiles(let list): grid(list.map { .conversation($0.id) })
+        case .lines(let list): rows += line(list)
         case .boards(let groups):
-            for group in groups { rows += runningLines(group, in: tiles).map { [$0.id] } }
+            for group in groups { rows += line(runningLines(group, in: tiles)) }
         }
-        rows += layout.unread.map { [$0.id] }
-        if idleTilesExpanded { rows += layout.idle.map { [$0.id] } }
+        rows += line(layout.unread)
+        if idleTilesExpanded { rows += line(layout.idle) }
         return rows
     }
 
     /// ↑↓ は段を移り（横の位置は段の幅に収める）、←→ は並びの前後へ。選んでいなければ先頭
-    static func moveTile(in rows: [[ConversationKey]], from current: ConversationKey?, _ direction: BoardCursorGrid.Direction) -> ConversationKey? {
+    static func moveTile(in rows: [[TileKey]], from current: TileKey?, _ direction: BoardCursorGrid.Direction) -> TileKey? {
         guard let first = rows.first?.first else { return nil }
         guard let current, let row = rows.firstIndex(where: { $0.contains(current) }), let column = rows[row].firstIndex(of: current) else { return first }
         switch direction {
@@ -114,23 +116,34 @@ extension AppModel {
         cursorTile = Self.moveTile(in: tileRows(layout, tiles: tiles, columns: Self.tileColumns(width: tileViewport.width)), from: cursorTile, direction)
     }
 
-    /// 選んでいる会話のタスク（キーで操作する相手。⌘↩・⌥⌘← →）
+    /// 選んでいる札のタスク（キーで操作する相手。⌘↩・⌥⌘← →）
     var cursorTileTask: TaskKey? {
-        guard let key = cursorTile, let number = fleet.conversation(for: key)?.taskNumber else { return nil }
-        return TaskKey(machine: key.machine, number: number)
+        switch cursorTile {
+        case .conversation(let key)?:
+            guard let number = fleet.conversation(for: key)?.taskNumber else { return nil }
+            return TaskKey(machine: key.machine, number: number)
+        case .document(let key)?:
+            return fleet.document(for: key).map { TaskKey(machine: $0.machine, number: $0.taskNumber) }
+        case nil:
+            return nil
+        }
     }
 
     /// 会話を開く（タスクの会話はそのタスクの画面で選ぶ）。選んだ会話はホームに戻っても選んだまま
     func openTile(_ key: ConversationKey) {
-        cursorTile = key
+        cursorTile = .conversation(key)
         markTileRead(key)
         navigate(to: .conversation(key), from: .board)
     }
 
+    /// ↩: 選んでいる札を開く（文書の札はモーダル）。選んでいなければ先頭の札
     func openCursorTile() {
         let tiles = homeTiles
-        guard let key = cursorTile ?? (tiles.waiting + tiles.running + tiles.unread).first?.id else { return }
-        openTile(key)
+        guard let key = cursorTile ?? tiles.waitingTiles.first?.id ?? (tiles.running + tiles.unread).first.map({ .conversation($0.id) }) else { return }
+        switch key {
+        case .conversation(let key): openTile(key)
+        case .document(let key): openJudgment(key)
+        }
     }
 
     private func markTileRead(_ key: ConversationKey) {
@@ -141,8 +154,8 @@ extension AppModel {
     /// Space: 選んでいる会話を広げ、最後の発言を取得する。もう一度押すか別の会話を広げると閉じ、閉じた会話を既読にする
     /// （広げたときに既読にすると、未読の組から待機へ移って、広げた中身ごと隠れる）
     func toggleTileExpansion(_ key: ConversationKey? = nil) {
-        guard let key = key ?? cursorTile else { return }
-        cursorTile = key
+        guard let key = key ?? cursorTile?.conversation else { return }
+        cursorTile = .conversation(key)
         let previous = expandedTile?.key
         if let previous { markTileRead(previous) }
         guard previous != key else {
@@ -202,7 +215,7 @@ extension AppModel {
 
     /// ⌘Y: 選んでいる会話の権限の確認を許可する。ほかの問いは会話を開いて答える
     func confirmCursorTile() {
-        guard let key = cursorTile, let tile = homeTiles.waiting.first(where: { $0.id == key }), case .request(let request) = tile.state,
+        guard let key = cursorTile?.conversation, let tile = homeTiles.waiting.first(where: { $0.id == key }), case .request(let request) = tile.state,
             request.kind == .permission
         else { return }
         answerTile(key, Self.allowAnswer(request), failure: "許可できませんでした")
@@ -236,7 +249,8 @@ extension AppModel {
             inform(String(localized: "対応待ちの会話はありません"))
             return
         }
-        cursorTile = cursorTile.flatMap { waiting.firstIndex(of: $0) }.map { waiting[($0 + 1) % waiting.count] } ?? waiting[0]
+        let next = cursorTile?.conversation.flatMap { waiting.firstIndex(of: $0) }.map { waiting[($0 + 1) % waiting.count] } ?? waiting[0]
+        cursorTile = .conversation(next)
     }
 
     /// ⌘B
@@ -247,7 +261,7 @@ extension AppModel {
     /// ⌘1〜9 で案件を選んだ後に選ぶ会話（その案件の先頭）
     func selectFirstTile() {
         let tiles = homeTiles
-        cursorTile = (tiles.waiting + tiles.running + tiles.unread).first?.id
+        cursorTile = tiles.waitingTiles.first?.id ?? (tiles.running + tiles.unread).first.map { .conversation($0.id) }
     }
 
     /// DebugServer の `/state` の `home`
@@ -265,8 +279,15 @@ extension AppModel {
             "failures": tileFailures.map { ["key": $0.key.description, "text": $0.value.text] },
             "idleExpanded": idleTilesExpanded,
             "viewport": [tileViewport.width, tileViewport.height], "columns": Self.tileColumns(width: tileViewport.width), "running": running,
-            "counts": ["waiting": tiles.waiting.count, "running": tiles.running.count, "unread": tiles.unread.count, "idle": tiles.idle.count],
-            "waiting": tiles.waiting.map(\.id.description),
+            "counts": [
+                "waiting": tiles.waiting.count, "documents": tiles.documents.count, "running": tiles.running.count, "unread": tiles.unread.count,
+                "idle": tiles.idle.count,
+            ],
+            "waiting": layout.waiting.map(\.id.description),
+            "documents": tiles.documents.map { ["key": $0.id.description, "task": $0.task?.number as Any, "title": $0.document.displayTitle,
+                                                 "questions": $0.questions, "drafts": $0.drafts, "slot": $0.firstSlot as Any] },
+            "judgment": judgmentDebugDescription as Any,
+            "badge": inboxWaitingCount,
         ]
     }
 }

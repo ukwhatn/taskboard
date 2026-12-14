@@ -731,7 +731,8 @@ public final class Fleet {
         let all = Self.sortedInbox(entries.flatMap(\.items))
         if all != inboxIncludingHidden { inboxIncludingHidden = all }
         // 札も受信箱の非表示を効かせる（対応待ちの数をバッジと揃える）
-        let tiles = ConversationTiles(visible.values, unread: unreadConversations, dismissed: ConversationTiles.dismissedRequests(contents.dismissed), now: at)
+        let tiles = ConversationTiles(
+            visible.values, unread: unreadConversations, dismissed: ConversationTiles.dismissedRequests(contents.dismissed), inbox: contents.items, now: at)
         if tiles != conversationTiles { conversationTiles = tiles }
         scheduleOverviewExpiry(min(entries.map(\.validUntil).min() ?? .distantFuture, tiles.validUntil ?? .distantFuture), from: at)
     }

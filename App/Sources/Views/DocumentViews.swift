@@ -190,6 +190,8 @@ struct DocumentScreen: View {
     var inPane = false
     /// 同じタスクの別の文書へ切り替える。nil はパネルとシートの既定（開いている文書を差し替える）。別ウィンドウはウィンドウの値を差し替える
     var switchTo: ((DocKey) -> Void)?
+    /// 見張り盤の判断待ちの文書のモーダル（`JudgmentSheet`）に置いているときの閉じ方。［戻る］を出さず、Esc はこれで閉じる（書きかけがあれば閉じない）
+    var modalClose: (() -> Void)?
 
     /// 本文の文字の大きさ。アプリの設定（範囲内に収める）に OS の倍率を掛ける
     private var bodyTextSize: Double { (SessionTextSize.clamp(textSize) * dynamicScale / 100).rounded() }
@@ -224,7 +226,9 @@ struct DocumentScreen: View {
             screen(doc)
         } else {
             EmptyState(title: "この文書はありません", symbol: "doc.text", message: "削除されました。一覧から別の文書を開いてください。") {
-                if inSheet || inWindow {
+                if let modalClose {
+                    Button("閉じる") { modalClose() }
+                } else if inSheet || inWindow {
                     Button("閉じる") { close() }
                 } else {
                     Button(inPane ? "閉じる" : "戻る") { model.closeDoc() }
@@ -389,7 +393,7 @@ struct DocumentScreen: View {
     /// 上の帯。戻る・前と次の文書・題（押すと同じタスクの文書を選べる）・版・コメントの追加・その他
     private func bar(_ doc: Document) -> some View {
         HStack(spacing: Space.row) {
-            if !inWindow, !inPane {
+            if !inWindow, !inPane, modalClose == nil {
                 Button("戻る", systemImage: "chevron.left") { model.closeDoc() }
                     .buttonStyle(.borderless)
                     .hitTarget()
@@ -623,7 +627,7 @@ struct DocumentScreen: View {
         case .keep:
             break
         case .closeDocument:
-            if inSheet { close() } else { model.closeDoc() }
+            if let modalClose { modalClose() } else if inSheet { close() } else { model.closeDoc() }
         }
     }
 

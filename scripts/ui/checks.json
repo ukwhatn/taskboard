@@ -7,6 +7,7 @@
     {"paths": ["App/Sources/Views/Overview/OverviewSidebar*", "App/Sources/Views/Overview/Sidebar*"], "checks": ["check-sidebar"], "sections": ["AppKit・UIKit との境目", "選択の形"]},
     {"paths": ["App/Sources/Views/Overview/OverviewSidebar*", "App/Sources/Views/Overview/Sidebar*", "App/Sources/Design/ListRowMetrics.swift"], "checks": ["check-ipad-sidebar"], "platform": "ios", "sections": ["AppKit・UIKit との境目", "端末ごとの作法"]},
     {"paths": ["App/Sources/Views/Overview/*", "App/Sources/Views/Board/*"], "checks": ["check-board"], "sections": ["重さ", "幅と並べ方"]},
+    {"paths": ["App/Sources/Views/Overview/ConversationBoard.swift", "App/Sources/Views/Overview/ConversationTileView.swift", "App/Sources/AppModel+ConversationBoard.swift", "App/Sources/AppModel+Judgment.swift", "App/Sources/Views/DocumentJudgmentSheet.swift", "App/Sources/Views/DocumentViews.swift"], "checks": ["check-judgment"], "sections": ["端末ごとの作法", "幅と並べ方"]},
     {"paths": ["App/Sources/Views/Task/*", "App/Sources/Views/TaskPanel*"], "checks": ["check-panel"], "sections": ["画面の枠と帯", "配置と大きさ"]},
     {"paths": ["App/Sources/Views/Document*"], "checks": ["check-doc-threads", "check-doc-forms", "check-panel"], "sections": ["入力欄"]},
     {"paths": ["App/Sources/Views/ChatComposer.swift", "App/Sources/Views/ComposerInput.swift", "App/Sources/Views/MentionSuggestions.swift", "App/Sources/Views/Conversation/ConversationComposerArea.swift"], "checks": ["check-composer"], "sections": ["入力欄"]},

@@ -59,6 +59,8 @@ enum ConversationBoardMetrics {
     /// 書き込めない接続先の文、実行中は最後の応答の 2 行と下の段）に段の間を足した値。小さく見積もると札が窓からはみ出す
     static let waitingTileHeight: Double = 200
     static let runningTileHeight: Double = 140
+    /// 判断待ちの文書の札（タスク・題・状態・数・ボタン）
+    static let documentTileHeight: Double = 150
     /// 1 行で出す会話の高さ（行の間を含む）
     static let lineHeight: Double = 28
     /// 実行中を案件で分けたとき、案件ごとに出す新しい会話の数
@@ -282,6 +284,10 @@ enum SheetMetrics {
     static let shortcutsIdealHeight: CGFloat = 600
     /// コマンドパレット
     static let palette = CGSize(width: 640, height: 440)
+    /// 判断待ちの文書のモーダル（見張り盤から開く）の最小・開いたとき・上限。最小の幅は文書の本文の最小の幅に余白を足したもの
+    static let judgment = CGSize(width: DocumentMetrics.bodyMinWidth + 80, height: 560)
+    static let judgmentIdeal = CGSize(width: 960, height: 820)
+    static let judgmentMax = CGSize(width: 1_200, height: 1_100)
 }
 
 extension EnvironmentValues {

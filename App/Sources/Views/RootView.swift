@@ -36,6 +36,9 @@ struct RootView: View {
         .sheet(isPresented: $model.shortcutsOpen) { ShortcutOverlay() }
         .sheet(item: $model.scheduleSheet) { draft in ScheduleForm(draft: draft) }
         #if os(macOS)
+        .sheet(item: $model.judgmentDeck) { _ in JudgmentSheet() }
+        #endif
+        #if os(macOS)
         .onAppear { MenuCheckmarks.start(model: model) }
         .onChange(of: model.settingsWindowRequests) { _, _ in openSettings() }
         .onChange(of: model.taskWindowRequest) { _, key in

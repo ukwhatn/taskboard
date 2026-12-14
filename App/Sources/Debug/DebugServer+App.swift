@@ -173,6 +173,23 @@ extension DebugServer {
             guard let raw = request.jsonBody?["layout"] as? String, let layout = HomeLayout(rawValue: raw) else { return .json(400, ["error": "layout が違う"]) }
             model.homeLayout = layout
             return .json(200, ["layout": layout.rawValue])
+        case ("POST", "/home/judgment"):
+            // {"action": "open"|"next"|"previous"|"close"|"task", "doc"?: 文書の id（open。省くと対応待ちの先頭の文書）}。
+            // シートの中のボタンは /click で押せないので、帯のボタンと同じ関数を呼ぶ
+            let body = request.jsonBody ?? [:]
+            switch body["action"] as? String {
+            case "open":
+                let documents = model.homeTiles.documents
+                let tile = (body["doc"] as? Int).flatMap { id in documents.first { $0.id.id == Int64(id) } } ?? documents.first
+                guard let tile else { return .json(404, ["error": "判断待ちの文書が無い"]) }
+                model.openJudgment(tile.id)
+            case "next": model.stepJudgment(forward: true)
+            case "previous": model.stepJudgment(forward: false)
+            case "close": model.closeJudgment()
+            case "task": model.openJudgmentInTask()
+            default: return .json(400, ["error": "action が違う"])
+            }
+            return .json(200, ["judgment": model.judgmentDebugDescription as Any, "selectedTask": model.selectedTask?.description as Any])
         case ("POST", "/sidebar/pin"):
             // {"number": 131, "machine"?, "pinned": true}。タスクの行の右クリックの［ピン留め］［ピン留めを外す］と同じ
             guard let task = taskFor(request.jsonBody ?? [:], model), let pinned = request.jsonBody?["pinned"] as? Bool else {

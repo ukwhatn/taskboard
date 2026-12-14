@@ -48,7 +48,7 @@ struct ConversationTileView: View, @MainActor Equatable {
         .padding(Space.card)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(background)
-        .overlay { TileCursorRing(key: key, cornerRadius: Radius.card) }
+        .overlay { TileCursorRing(key: .conversation(key), cornerRadius: Radius.card) }
         .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         .onTapGesture { model.openTile(key) }
         .accessibilityElement(children: .contain)
@@ -438,7 +438,7 @@ private struct TileButtons<Content: View>: View {
 /// キーで選んでいる会話の枠（列の形のカードの選択と同じ破線）。選択を読むのはこの view だけ
 struct TileCursorRing: View {
     @Environment(AppModel.self) private var model
-    let key: ConversationKey
+    let key: TileKey
     let cornerRadius: CGFloat
 
     var body: some View {
@@ -447,5 +447,64 @@ struct TileCursorRing: View {
                 .strokeBorder(.tint.opacity(0.5), style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
                 .accessibilityHidden(true)
         }
+    }
+}
+
+/// 判断待ちの文書の札（対応待ちの組）。上の行にタスクとマシン、文書の題、状態と経過、質問と文面の数、［文書を開く］。
+/// 札の上では答えない。押すと文書だけのモーダル（`JudgmentSheet`）を開き、本文の中の欄で答える
+struct DocumentTileView: View, @MainActor Equatable {
+    @Environment(AppModel.self) private var model
+    let tile: DocumentTile
+    let machineName: String
+
+    static func == (lhs: DocumentTileView, rhs: DocumentTileView) -> Bool {
+        lhs.tile == rhs.tile && lhs.machineName == rhs.machineName
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.inline) {
+            HStack(spacing: Space.inline) {
+                if let task = tile.task {
+                    Text("#\(task.number) \(task.title)").lineLimit(1).truncationMode(.tail)
+                }
+                Spacer(minLength: 0)
+                Text(machineName).lineLimit(1).layoutPriority(1)
+            }
+            .font(.caption)
+            .foregroundStyle(.tertiary)
+            Text(tile.document.displayTitle).font(.callout.weight(.medium)).lineLimit(2)
+            HStack(alignment: .firstTextBaseline, spacing: Space.inline) {
+                let appearance = StatusAppearance.of(.waiting)
+                StatusGlyph(appearance: appearance).accessibilityHidden(true)
+                Text("判断待ち").foregroundStyle(appearance.color)
+                TileElapsed(since: tile.since).foregroundStyle(.secondary)
+            }
+            .font(.caption)
+            Text(Self.counts(tile)).font(.callout).foregroundStyle(.secondary)
+            HStack(spacing: Space.row) {
+                Spacer(minLength: 0)
+                Button("文書を開く") { model.openJudgment(tile.id) }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(Space.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+            shape.fill(Color.orange.opacity(0.07)).overlay(shape.strokeBorder(Color.orange.opacity(0.35)))
+        }
+        .overlay { TileCursorRing(key: .document(tile.id), cornerRadius: Radius.card) }
+        .contentShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .onTapGesture { model.openJudgment(tile.id) }
+        .accessibilityElement(children: .contain)
+        .accessibilityAction(named: Text("文書を開く")) { model.openJudgment(tile.id) }
+    }
+
+    /// 「質問2・文面1」。無い方は出さない
+    static func counts(_ tile: DocumentTile) -> String {
+        var parts: [String] = []
+        if tile.questions > 0 { parts.append(String(localized: "質問\(tile.questions)")) }
+        if tile.drafts > 0 { parts.append(String(localized: "文面\(tile.drafts)")) }
+        return parts.joined(separator: "・")
     }
 }

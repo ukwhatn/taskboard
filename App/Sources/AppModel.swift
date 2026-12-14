@@ -170,8 +170,10 @@ final class AppModel {
     var homeLayout: HomeLayout = DevicePrefs().homeLayout {
         didSet { prefs.homeLayout = homeLayout }
     }
-    /// ホームの会話の形でキーで選んでいる会話（↑↓←→ / hjkl）。開いた後も残し、戻ったときに同じ会話を選んでおく
-    var cursorTile: ConversationKey?
+    /// ホームの会話の形でキーで選んでいる札（会話か判断待ちの文書。↑↓←→ / hjkl）。開いた後も残し、戻ったときに同じ札を選んでおく
+    var cursorTile: TileKey?
+    /// 見張り盤から開いた判断待ちの文書のモーダル（Mac）。nil は閉じている
+    var judgmentDeck: JudgmentDeck?
     /// Space で広げた会話と、取得した最後の発言
     var expandedTile: TileExpansion?
     /// ホームの会話から答えを送っている途中の会話と、送れなかった会話
