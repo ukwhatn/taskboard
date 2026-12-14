@@ -131,8 +131,8 @@ extension TaskboardTools {
         "#\(number)" + (snapshot.tasks.first { $0.number == number }.map { " \($0.title)" } ?? "")
     }
 
-    func conversationLines(_ snapshot: StateSnapshot) -> [String] {
-        let conversations = snapshot.conversations.filter { !$0.isClosed }.sorted { ($0.phase == .stopped ? 1 : 0, $1.updatedAt) < ($1.phase == .stopped ? 1 : 0, $0.updatedAt) }
+    func conversationLines(_ snapshot: StateSnapshot, matching: (Conversation) -> Bool = { _ in true }) -> [String] {
+        let conversations = snapshot.conversations.filter { !$0.isClosed && matching($0) }.sorted { ($0.phase == .stopped ? 1 : 0, $1.updatedAt) < ($1.phase == .stopped ? 1 : 0, $0.updatedAt) }
         return conversations.map { "- " + Self.describe(conversation: $0, tasks: snapshot.tasks, own: conversationID) + " ・ \(TaskboardLink.conversation($0.key).url.absoluteString)" }
     }
 

@@ -281,6 +281,8 @@ extension ConversationShell {
         guard let state = accepted[uuid] else { return false }
         return state != "cancelled"
     }
+
+    func knows(_ uuid: String) -> Bool { accepted[uuid] != nil }
 }
 
 // MARK: 止める・名前・制御

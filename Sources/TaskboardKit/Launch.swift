@@ -183,51 +183,91 @@ public struct MachineSettings: Codable, Hashable, Sendable {
         public static let percentRange = 1...100
     }
 
+    /// taskboard が会話に入れる知らせ（委譲先の報告・リンク・監視・予定）を、届け先の会話ごとにまとめて 1 つの発言で届ける。
+    /// まとめる種類は、最初の知らせから `waitSeconds` 待ってから、その間に届いた分と一緒に届ける。人の回答・承認・手作業の完了は常にすぐ届け、待っている知らせも同じ発言に入れる
+    public struct NoticeBatching: Codable, Hashable, Sendable {
+        public var waitSeconds: Int
+        /// 待たずに届ける種類。ここに無い種類は待ってまとめる
+        public var immediate: Set<NoticeKind>
+
+        public init(waitSeconds: Int, immediate: Set<NoticeKind>) {
+            self.waitSeconds = waitSeconds
+            self.immediate = immediate
+        }
+
+        public func waits(_ kind: NoticeKind) -> Bool { waitSeconds > 0 && !immediate.contains(kind) }
+
+        /// 入れられる待ちの秒
+        public static let waitRange = 0...900
+    }
+
+    /// まとめ方を選べる知らせの種類
+    public enum NoticeKind: String, Codable, Hashable, Sendable, CaseIterable {
+        /// 委譲先の会話のターンの終わり・回答待ち
+        case delegate
+        /// リンクした PR・issue の動き
+        case link
+        /// 監視の出来事
+        case watch
+        /// 予定の時刻
+        case wake
+    }
+
     public var orchestrator: Orchestrator
     /// idle のセッションを止めるまでの分。0 は止めない
     public var idleStopMinutes: Int
     public var usagePause: UsagePause
+    public var noticeBatching: NoticeBatching
 
     /// `idleStopMinutes` に入れられる値
     public static let idleStopChoices = [0, 30, 60, 120, 240]
     public static let defaults = MachineSettings(
         orchestrator: Orchestrator(enabled: true, agentArgs: LaunchChoice.standard.args), idleStopMinutes: 120,
-        usagePause: UsagePause(fiveHourPercent: 90, sevenDayPercent: 99))
+        usagePause: UsagePause(fiveHourPercent: 90, sevenDayPercent: 99), noticeBatching: NoticeBatching(waitSeconds: 180, immediate: [.wake]))
 
-    public init(orchestrator: Orchestrator, idleStopMinutes: Int, usagePause: UsagePause = MachineSettings.defaults.usagePause) {
+    public init(
+        orchestrator: Orchestrator, idleStopMinutes: Int, usagePause: UsagePause = MachineSettings.defaults.usagePause,
+        noticeBatching: NoticeBatching = MachineSettings.defaults.noticeBatching
+    ) {
         self.orchestrator = orchestrator
         self.idleStopMinutes = idleStopMinutes
         self.usagePause = usagePause
+        self.noticeBatching = noticeBatching
     }
 
-    private enum CodingKeys: String, CodingKey { case orchestrator, idleStopMinutes, usagePause }
+    private enum CodingKeys: String, CodingKey { case orchestrator, idleStopMinutes, usagePause, noticeBatching }
 
-    /// 前の daemon は `usagePause` を返さない
+    /// 前の daemon は `usagePause`・`noticeBatching` を返さない
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         orchestrator = try c.decode(Orchestrator.self, forKey: .orchestrator)
         idleStopMinutes = try c.decode(Int.self, forKey: .idleStopMinutes)
         usagePause = try c.decodeIfPresent(UsagePause.self, forKey: .usagePause) ?? Self.defaults.usagePause
+        noticeBatching = try c.decodeIfPresent(NoticeBatching.self, forKey: .noticeBatching) ?? Self.defaults.noticeBatching
     }
 }
 
-/// `PATCH /v1/settings`。省略した項目は変えない。`idleStopMinutes` が `idleStopChoices` に無いか、区切る使用率が `UsagePause.percentRange` の外なら 400
+/// `PATCH /v1/settings`。省略した項目は変えない。`idleStopMinutes` が `idleStopChoices` に無いか、区切る使用率が `UsagePause.percentRange` の外か、知らせを待つ秒が `NoticeBatching.waitRange` の外なら 400
 public struct MachineSettingsUpdate: Codable, Hashable, Sendable {
     public var orchestratorEnabled: Bool?
     public var orchestratorAgentArgs: [String]?
     public var idleStopMinutes: Int?
     public var usagePauseFiveHourPercent: Int?
     public var usagePauseSevenDayPercent: Int?
+    public var noticeWaitSeconds: Int?
+    public var noticeImmediateKinds: Set<MachineSettings.NoticeKind>?
 
     public init(
         orchestratorEnabled: Bool? = nil, orchestratorAgentArgs: [String]? = nil, idleStopMinutes: Int? = nil, usagePauseFiveHourPercent: Int? = nil,
-        usagePauseSevenDayPercent: Int? = nil
+        usagePauseSevenDayPercent: Int? = nil, noticeWaitSeconds: Int? = nil, noticeImmediateKinds: Set<MachineSettings.NoticeKind>? = nil
     ) {
         self.orchestratorEnabled = orchestratorEnabled
         self.orchestratorAgentArgs = orchestratorAgentArgs
         self.idleStopMinutes = idleStopMinutes
         self.usagePauseFiveHourPercent = usagePauseFiveHourPercent
         self.usagePauseSevenDayPercent = usagePauseSevenDayPercent
+        self.noticeWaitSeconds = noticeWaitSeconds
+        self.noticeImmediateKinds = noticeImmediateKinds
     }
 }
 

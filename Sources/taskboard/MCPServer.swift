@@ -189,11 +189,14 @@ struct TaskboardTools: Sendable {
     static let boardTools: [ToolEntry] = [
         ToolEntry(
             name: "board_overview", description: Copy.text("agent.tool.board_overview"),
-            inputSchema: schema([:])) { tools, _ in try await tools.boardOverview() },
+            inputSchema: schema(["board": property("string", Copy.text("agent.tool.board_overview.board"))])) { tools, args in try await tools.boardOverview(args) },
         ToolEntry(
             name: "task_get",
             description: Copy.text("agent.tool.task_get"),
-            inputSchema: currentTaskOnlySchema) { tools, args in try await tools.taskGet(args) },
+            inputSchema: schema([
+                "task_id": currentTaskIDProperty,
+                "hide_done_items": property("boolean", Copy.text("agent.tool.task_get.hide_done_items")),
+            ])) { tools, args in try await tools.taskGet(args) },
         ToolEntry(
             name: "session_guide",
             description: Copy.text("agent.tool.session_guide"),
@@ -332,10 +335,16 @@ struct TaskboardTools: Sendable {
 
     // MARK: tools
 
-    private func boardOverview() async throws -> String {
+    private func boardOverview(_ args: [String: Value]) async throws -> String {
         let snapshot = try await client.snapshot()
         var lines = [Copy.text("agent.mcp.core.lines", ["boards": "\(snapshot.boards.count)"])]
-        for board in snapshot.boards {
+        var boards = snapshot.boards
+        if let value = args.string("board"), !value.isEmpty {
+            let board = try Self.board(value, in: snapshot.boards)
+            boards = [board]
+            lines[0] += Copy.text("agent.mcp.core.lines.only", ["name": board.name])
+        }
+        for board in boards {
             lines.append("## \(board.name) (\(board.id))" + (board.archived ? Copy.text("agent.mcp.core.lines.2") : "") + " ・ \(TaskboardLink.board(machine: board.machine, id: board.id).url.absoluteString)")
             lines.append(Self.describe(launchDefaults: board.launchDefaults))
             let tasks = snapshot.tasks.filter { $0.boardID == board.id }
@@ -393,7 +402,9 @@ struct TaskboardTools: Sendable {
         let items = snapshot.workItems.filter { $0.taskNumber == number }
         var state = MachineState()
         state.apply(.stateSnapshot(snapshot))
-        return Self.describe(task, board: snapshot.boards.first { $0.id == task.boardID }, items: items, state: state, linkNotices: await linkNoticeCount(task))
+        return Self.describe(
+            task, board: snapshot.boards.first { $0.id == task.boardID }, items: items, state: state, linkNotices: await linkNoticeCount(task),
+            hideDoneItems: args.bool("hide_done_items") == true)
     }
 
     /// GitHub の PR・issue をリンクしたタスクの、未通知のリンクの動きの数。読めなければ（前の版の daemon）nil で、行を出さない
@@ -407,7 +418,7 @@ struct TaskboardTools: Sendable {
     }
 
     /// タスクの会話・止まったセッションは、アプリのタスクの画面と同じ `MachineState` の見分けで出す
-    static func describe(_ task: BoardTask, board: Board?, items: [WorkItem], state: MachineState, linkNotices: Int? = nil) -> String {
+    static func describe(_ task: BoardTask, board: Board?, items: [WorkItem], state: MachineState, linkNotices: Int? = nil, hideDoneItems: Bool = false) -> String {
         var lines = [Copy.text("agent.mcp.core.lines.3", ["number": "\(task.number)", "title": "\(task.title)"]) + " ・ \(TaskboardLink.task(task.id).url.absoluteString)"]
         if let board, let column = board.columns.first(where: { $0.id == task.columnID }) {
             lines.append(Copy.text("agent.mcp.core.lines.4", ["name": "\(board.name)", "id": "\(board.id)"]))
@@ -442,7 +453,7 @@ struct TaskboardTools: Sendable {
         if !conversations.isEmpty { operations.append(Copy.text("agent.mcp.core.operations")) }
         if !stopped.isEmpty { operations.append(Copy.text("agent.mcp.core.operations.2")) }
         if !operations.isEmpty { lines.append(Copy.text("agent.mcp.core.operations.3") + operations.joined(separator: "。")) }
-        lines.append(describeWork(items))
+        lines.append(describeWork(items, hideDone: hideDoneItems))
         if let panel = state.panels[task.id] {
             lines.append(Copy.text("agent.mcp.panel.summary", ["count": "\(panel.parts.count)", "turn": "\(panel.turn)"]))
             lines += panelSummary(panel).map { "  " + $0 }
@@ -452,12 +463,15 @@ struct TaskboardTools: Sendable {
         return lines.joined(separator: "\n")
     }
 
-    private static func describeWork(_ items: [WorkItem]) -> String {
+    /// `hideDone` なら完了・取り下げの項目を数だけにする
+    private static func describeWork(_ items: [WorkItem], hideDone: Bool = false) -> String {
         guard let progress = TaskProgress.derive(items) else { return Copy.text("agent.mcp.core.describeWork") }
         var lines = [Copy.text("agent.mcp.core.lines.10", ["fractionLabel": "\(progress.fractionLabel)", "ready": "\(progress.ready)", "current": "\(progress.current.count)", "waiting": "\(progress.waiting.count)"])]
         let ordered = items.sorted { ($0.position, $0.itemID) < ($1.position, $1.itemID) }
         let states = WorkItem.effectiveStates(of: ordered)
-        for item in ordered {
+        let hidden = hideDone ? ordered.filter { [.done, .drop].contains(states[$0.itemID] ?? .todo) } : []
+        if !hidden.isEmpty { lines.append(Copy.text("agent.mcp.core.hiddenDone", ["count": "\(hidden.count)"])) }
+        for item in ordered where !hidden.contains(where: { $0.itemID == item.itemID }) {
             let state = states[item.itemID] ?? .todo
             lines.append("- [\(item.itemID)] \(state.label): \(item.codedTitle)")
             var assignment: [String] = []

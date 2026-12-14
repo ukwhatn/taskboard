@@ -7,7 +7,10 @@ import TaskboardKit
 extension TaskboardTools {
     static let sessionListTool = ToolEntry(
         name: "session_list", description: Copy.text("agent.tool.session_list"),
-        inputSchema: schema([:])) { tools, _ in try await tools.sessionList() }
+        inputSchema: schema([
+            "board": property("string", Copy.text("agent.tool.session_list.board")),
+            "state": property("string", Copy.text("agent.tool.session_list.state"), enum: ["starting", "idle", "running", "waiting", "stopped"]),
+        ])) { tools, args in try await tools.sessionList(args) }
 
     static let sessionStartTool = ToolEntry(
         name: "session_start",
@@ -73,8 +76,20 @@ extension TaskboardTools {
             ])
     }
 
-    func sessionList() async throws -> String {
-        let conversations = conversationLines(try await client.snapshot())
+    func sessionList(_ args: [String: Value]) async throws -> String {
+        let snapshot = try await client.snapshot()
+        var tasks: Set<Int>?
+        if let value = args.string("board"), !value.isEmpty {
+            let board = try Self.board(value, in: snapshot.boards)
+            tasks = Set(snapshot.tasks.filter { $0.boardID == board.id }.map(\.number))
+        }
+        let phase = try args.string("state").map { raw in
+            guard let phase = Conversation.Phase(rawValue: raw) else { throw ToolError.invalid(Copy.text("agent.mcp.sessions.state", ["value": raw])) }
+            return phase
+        }
+        let conversations = conversationLines(snapshot) { conversation in
+            (tasks.map { conversation.taskNumber.map($0.contains) ?? false } ?? true) && (phase.map { conversation.phase == $0 } ?? true)
+        }
         return conversations.isEmpty ? Copy.text("agent.mcp.sessions.conversations") : ([Copy.text("agent.mcp.sessions.conversations.2", ["conversations": "\(conversations.count)"])] + conversations).joined(separator: "\n")
     }
 

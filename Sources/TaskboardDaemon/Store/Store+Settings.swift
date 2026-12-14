@@ -24,13 +24,15 @@ extension Store {
         static let orchestrator = "orchestrator"
         static let idleStopMinutes = "idleStopMinutes"
         static let usagePause = "usagePause"
+        static let noticeBatching = "noticeBatching"
     }
 
     public func settings() throws -> MachineSettings {
         try database.read { db in try Self.fetchSettings(db) }
     }
 
-    /// 省略した項目は変えない。`idleStopMinutes` が `MachineSettings.idleStopChoices` に無いか、区切る使用率が `UsagePause.percentRange` の外なら `.invalid`
+    /// 省略した項目は変えない。`idleStopMinutes` が `MachineSettings.idleStopChoices` に無いか、区切る使用率が `UsagePause.percentRange` の外か、
+    /// 知らせを待つ秒が `NoticeBatching.waitRange` の外なら `.invalid`
     public func updateSettings(_ update: MachineSettingsUpdate) throws -> MachineSettings {
         if let minutes = update.idleStopMinutes, !MachineSettings.idleStopChoices.contains(minutes) {
             let choices = MachineSettings.idleStopChoices.map(String.init).joined(separator: " / ")
@@ -42,6 +44,10 @@ extension Store {
                 throw StoreError.invalid("\(name) は \(range.lowerBound)〜\(range.upperBound): \(percent)")
             }
         }
+        let waitRange = MachineSettings.NoticeBatching.waitRange
+        if let seconds = update.noticeWaitSeconds, !waitRange.contains(seconds) {
+            throw StoreError.invalid("noticeWaitSeconds は \(waitRange.lowerBound)〜\(waitRange.upperBound): \(seconds)")
+        }
         let settings = try database.write { db in
             var settings = try Self.fetchSettings(db)
             if let enabled = update.orchestratorEnabled { settings.orchestrator.enabled = enabled }
@@ -49,9 +55,12 @@ extension Store {
             if let minutes = update.idleStopMinutes { settings.idleStopMinutes = minutes }
             if let percent = update.usagePauseFiveHourPercent { settings.usagePause.fiveHourPercent = percent }
             if let percent = update.usagePauseSevenDayPercent { settings.usagePause.sevenDayPercent = percent }
+            if let seconds = update.noticeWaitSeconds { settings.noticeBatching.waitSeconds = seconds }
+            if let kinds = update.noticeImmediateKinds { settings.noticeBatching.immediate = kinds }
             try Self.saveSetting(db, key: SettingKey.orchestrator, value: settings.orchestrator)
             try Self.saveSetting(db, key: SettingKey.idleStopMinutes, value: settings.idleStopMinutes)
             try Self.saveSetting(db, key: SettingKey.usagePause, value: settings.usagePause)
+            try Self.saveSetting(db, key: SettingKey.noticeBatching, value: settings.noticeBatching)
             return settings
         }
         changed(.settings)
@@ -65,6 +74,7 @@ extension Store {
         }
         if let minutes = try fetchSetting(db, key: SettingKey.idleStopMinutes, as: Int.self) { settings.idleStopMinutes = minutes }
         if let pause = try fetchSetting(db, key: SettingKey.usagePause, as: MachineSettings.UsagePause.self) { settings.usagePause = pause }
+        if let batching = try fetchSetting(db, key: SettingKey.noticeBatching, as: MachineSettings.NoticeBatching.self) { settings.noticeBatching = batching }
         return settings
     }
 

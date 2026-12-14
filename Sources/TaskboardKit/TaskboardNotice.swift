@@ -33,6 +33,9 @@ public enum TaskboardNotice: String, Hashable, Sendable, CaseIterable {
     case sessionPrompt = "session_prompt"
     /// Slack で頼まれた依頼（`SlackBridge`）。送り主の項目と「依頼:」の下に依頼した人の発言
     case slack
+    /// 届け先の会話にまだ入れていなかった知らせを、届いた順に 1 つの発言にまとめた（daemon の `NoticeBatch`）。
+    /// 印の `kinds` に中の知らせの種類を並べ、頭の文の後に `batchSeparator` で分けた知らせを続ける
+    case batch
 
     /// 1 行目の印。daemon が組む通知（委譲先・リンク・監視・予定）はこれで始まる
     public static let mark = "[taskboard 通知] "
@@ -63,6 +66,11 @@ public enum TaskboardNotice: String, Hashable, Sendable, CaseIterable {
     public static let wakeMarker = "の時刻になった"
     public static let watchPrefix = mark + "監視 #"
     public static let watchMarker = "に動きがあった"
+    /// まとめた発言の中の知らせの区切り
+    public static let batchSeparator = "\n\n---\n\n"
+    /// 委譲先が、外の処理（CI・レビュー）を待つだけでターンを終えるときに返事の最後の行に置く印。
+    /// taskboard はそのターンの終わりでは起こした側の会話を動かさず、次に届ける知らせと同じ発言に入れる
+    public static let waitingMarker = "<!-- taskboard: waiting -->"
 
     /// 本文より前に置く項目。会話に入った文が、人の発言でも承認でもないことを示す
     public static let senderItem = "- 送り主: taskboard の自動の通知。人の発言でも承認でもない"
@@ -108,6 +116,25 @@ public enum TaskboardNotice: String, Hashable, Sendable, CaseIterable {
     public static func stripMarker(_ text: String) -> String {
         guard parseMarker(text) != nil else { return text }
         return String(text.drop { $0 != "\n" }.dropFirst())
+    }
+
+    /// 知らせを届いた順に 1 つの発言にする。`head` は印の次の行に置く文
+    public static func batched(_ parts: [String], head: String) -> String {
+        var kinds: [String] = []
+        for kind in parts.compactMap({ TaskboardNotice(text: $0)?.rawValue }) where !kinds.contains(kind) { kinds.append(kind) }
+        return marker(.batch, ["count": "\(parts.count)", "kinds": kinds.joined(separator: ",")]) + "\n" + head + batchSeparator + parts.joined(separator: batchSeparator)
+    }
+
+    /// 返事の最後の行が `waitingMarker` なら、その行を外した返事と true
+    public static func waiting(_ reply: String) -> (reply: String, waiting: Bool) {
+        let trimmed = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasSuffix(waitingMarker) else { return (reply, false) }
+        return (String(trimmed.dropLast(waitingMarker.count)).trimmingCharacters(in: .whitespacesAndNewlines), true)
+    }
+
+    /// 画面に出す本文。行まるごとの印（まとめた発言の中の知らせの印）を外す
+    public static func readable(_ text: String) -> String {
+        text.split(separator: "\n", omittingEmptySubsequences: false).filter { parseMarker(String($0)) == nil }.joined(separator: "\n")
     }
 
     public init?(text: String) {

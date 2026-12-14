@@ -121,6 +121,8 @@ extension TaskboardTools {
         return lines.joined(separator: "\n")
     }
 
+    static let allLimit = 20
+
     private func watchList(_ args: [String: Value]) async throws -> String {
         let snapshot = try await client.snapshot()
         var watches = try await client.watches()
@@ -134,7 +136,16 @@ extension TaskboardTools {
             }
         }
         guard !watches.isEmpty else { return args.bool("all") == true ? Copy.text("agent.mcp.watches.conversationTask") : Copy.text("agent.mcp.watches.conversationTask.2") }
-        return ([Copy.text("agent.mcp.watches.conversationTask.3", ["watches": "\(watches.count)"])] + watches.map { "- " + Self.describe(watch: $0, snapshot: snapshot, own: conversationID) }).joined(separator: "\n")
+        var lines = [Copy.text("agent.mcp.watches.conversationTask.3", ["watches": "\(watches.count)"])]
+        // all は有効な監視を全部と、終えた・取り消した監視を新しい順に `allLimit` 件まで
+        if args.bool("all") == true {
+            let active = watches.filter { $0.state == .active }
+            let ended = watches.filter { $0.state != .active }.sorted { $0.updatedAt > $1.updatedAt }
+            let shownEnded = Array(ended.prefix(max(0, Self.allLimit - active.count)))
+            if shownEnded.count < ended.count { lines.append(Copy.text("agent.mcp.watches.omitted", ["count": "\(ended.count - shownEnded.count)"])) }
+            watches = active + shownEnded
+        }
+        return (lines + watches.map { "- " + Self.describe(watch: $0, snapshot: snapshot, own: conversationID) }).joined(separator: "\n")
     }
 
     private func watchCancel(_ args: [String: Value]) async throws -> String {

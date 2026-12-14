@@ -8,8 +8,9 @@ protocol FeedbackConversations: Sendable {
     func conversationID(owning agentSessionID: String) async -> String?
     /// 空いている（生成中でも問い待ちでもない）host の会話と、結ばれたタスク
     func idleConversations() async -> [(id: String, task: Int)]
-    /// 発言として入れる。止まっている会話は `kind.wake` が起こすなら起こしてから入れ、会話が無いか起こせなければ nil
-    func deliver(conversationID: String, text: String, uuid: String, kind: DeliveryKind) async -> ConversationDeliveryOutcome?
+    /// 発言として入れる。止まっている会話は `kind.wake` が起こすなら起こしてから入れ、会話が無いか起こせなければ nil。
+    /// 届け先ごとにまとめて入れるので、まとめる種類は待ちの間 `busy`（`ConversationService.deliver`）。`source` は知らせの出どころ
+    func deliver(conversationID: String, text: String, uuid: String, kind: DeliveryKind, source: String) async -> ConversationDeliveryOutcome?
     /// 止まった TUI の lead を、`kind` が戻すものなら会話で戻す。戻した会話が入力待ちに入ったら（`conversationIdle`）そこへ入れる
     func resumeStoppedLead(task number: Int, agentSessionID: String, for kind: DeliveryKind) async
 }
@@ -229,7 +230,8 @@ public actor FeedbackService {
         claims[claimID] = Claim(taskNumber: number, items: included.items, createdAt: now(), delivering: true)
         deliveringConversations.insert(id)
         defer { deliveringConversations.remove(id) }
-        let outcome = await conversations.deliver(conversationID: id, text: prompt.text, uuid: Self.messageID(included), kind: Self.deliveryKind(included.bundle))
+        let outcome = await conversations.deliver(
+            conversationID: id, text: prompt.text, uuid: Self.messageID(included), kind: Self.deliveryKind(included.bundle), source: "feedback:\(number)")
         let metadata: Logger.Metadata = [
             "task": .stringConvertible(number), "conversation": .string(id), "reviews": .stringConvertible(included.bundle.reviews.count),
             "asks": .stringConvertible(included.bundle.answeredAsks.count), "finished": .stringConvertible(included.bundle.finishedWork.count),

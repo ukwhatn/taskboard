@@ -599,6 +599,10 @@ actor ClaudeConversation {
         return Self.outcome(await waitForLifecycle(uuid, states: Self.reachedModel))
     }
 
+    func adoptDelivered(_ uuids: [String]) {
+        for uuid in uuids where accepted[uuid] == nil { remember(uuid, state: Self.recorded) }
+    }
+
     /// 前に届けた uuid の今の状態（daemon が起き直した後の受け取りの確かめ）
     func deliveryState(_ uuid: String) async -> ConversationDeliveryOutcome {
         guard let state = accepted[uuid] else { return .unknown }

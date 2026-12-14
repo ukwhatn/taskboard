@@ -73,6 +73,7 @@ extension TaskboardNotice {
         case .explain: "questionmark.circle"
         case .sessionPrompt: "arrow.left.arrow.right"
         case .slack: "number"
+        case .batch: "square.stack"
         }
     }
 }

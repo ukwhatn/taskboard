@@ -1541,6 +1541,17 @@
         }
       }
     },
+    "agent.mcp.core.hiddenDone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- 完了・見送りの {{count}} 件は数だけにした（hide_done_items）"
+          }
+        }
+      }
+    },
     "agent.mcp.core.inColumn" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1889,6 +1900,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "- 備考: {{note}}"
+          }
+        }
+      }
+    },
+    "agent.mcp.core.lines.only" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（{{name}} だけを出す。board を省くと全部）"
           }
         }
       }
@@ -3429,6 +3451,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "段の記録なし"
+          }
+        }
+      }
+    },
+    "agent.mcp.health.noticeBatching" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- 知らせをまとめて届けるまでの待ち: {{waitSeconds}} 秒（待たずに届ける種類: {{immediate}}）"
+          }
+        }
+      }
+    },
+    "agent.mcp.health.noticeKinds" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "notice_immediate_kinds の値は {{kinds}} のどれか"
           }
         }
       }
@@ -5369,6 +5413,17 @@
         }
       }
     },
+    "agent.mcp.sessions.state" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "state の値が違う: {{value}}（starting・idle・running・waiting・stopped のどれか）"
+          }
+        }
+      }
+    },
     "agent.mcp.sessions.switched" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6909,6 +6964,17 @@
         }
       }
     },
+    "agent.mcp.watches.omitted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- 終えた・取り消した監視のうち、古い {{count}} 件は省いた"
+          }
+        }
+      }
+    },
     "agent.mcp.watches.others" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7686,6 +7752,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "タグ {{detail}} に含まれた"
+          }
+        }
+      }
+    },
+    "agent.notice.noticeBatch.head" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "taskboard がまだ入れていなかった {{count}} 件を、届いた順に 1 つの発言にまとめた。区切り線（---）で分けた各部分は、それぞれの 1 行目の種類のとおりに扱う（「taskboard で質問に答えました」などは利用者の判断と報告、「[taskboard 通知]」で始まるものは自動の通知）"
           }
         }
       }
@@ -8544,6 +8621,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "案件の id と名前、列ごとのタスク数、進行中の列のタスク（進捗・待ち・PR・期日）を返す。このセッションに紐づくタスクも返す"
+          }
+        }
+      }
+    },
+    "agent.tool.board_overview.board" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "案件の id か名前。渡すとその案件だけを返す。省くと全部の案件"
           }
         }
       }
@@ -10231,6 +10319,28 @@
         }
       }
     },
+    "agent.tool.session_list.board" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "案件の id か名前。渡すとその案件のタスクの会話だけを返す"
+          }
+        }
+      }
+    },
+    "agent.tool.session_list.state" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この状態の会話だけを返す（starting は起動中、idle は入力待ち、running は生成中、waiting は問い待ち、stopped は止まっている）"
+          }
+        }
+      }
+    },
     "agent.tool.session_prompt" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10473,6 +10583,28 @@
         }
       }
     },
+    "agent.tool.settings_update.notice_immediate_kinds" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待たずに届ける知らせの種類（delegate は委譲先の報告、link はリンクした PR・issue、watch は監視、wake は予定）。渡した一覧で置き換え、ほかの種類は待ってまとめる"
+          }
+        }
+      }
+    },
+    "agent.tool.settings_update.notice_wait_seconds" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "taskboard が会話に入れる知らせ（委譲先の報告・リンク・監視・予定）を、最初の知らせから何秒待ってまとめて届けるか。0 は待たない（空いていればすぐ届ける）。人の回答・承認・手作業の完了は待たずに届け、待っている知らせも同じ発言に入れる"
+          }
+        }
+      }
+    },
     "agent.tool.settings_update.orchestrator_agent_args" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10623,6 +10755,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "タスク 1 件の題・列とその説明・リンク・紐づくセッション・会話・作業項目を返す"
+          }
+        }
+      }
+    },
+    "agent.tool.task_get.hide_done_items" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "true なら、完了と見送りの作業項目を数だけにする"
           }
         }
       }
@@ -11051,7 +11194,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "監視の一覧（最後に取得した時刻・取得できなかった理由つき）。省くとこのセッション（この会話かこのタスク）宛ての有効な監視。all: true でこのマシンの全部（終えた・取り消した監視も 7 日まで）"
+            "value" : "監視の一覧（最後に取得した時刻・取得できなかった理由つき）。省くとこのセッション（この会話かこのタスク）宛ての有効な監視。all: true でこのマシンの全部（有効な監視と、終えた・取り消した監視を新しい順に合わせて 20 件まで。終えた監視は 7 日まで残る）"
           }
         }
       }

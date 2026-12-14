@@ -134,6 +134,8 @@ daemon は、終端列以外の全タスクのリンクの PR を `gh pr view` �
 - 利用枠の後の続きは起こす
 - 戻すのは `ConversationService.resumeStoppedLead`（Claude の会話 ID ごとに 5 分に 1 回）
 
+会話に入れるときは、同じ会話に届くほかの知らせ（委譲先の知らせ・監視・予定）とまとめる（[conversations.md](conversations.md)「知らせをまとめる」）。既定ではリンクの知らせは最初の知らせから 180 秒待って入る。
+
 lead への振り分け、会話・止まった TUI への入れ方、uuid と取り消された回数は `NoticeDelivery` にある。見張り（`WatchNotices`）と起こす予定（`WakeService`）も同じものを使う（[自動実行](automation.md)）。
 
 #### 届ける文

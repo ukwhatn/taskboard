@@ -68,6 +68,10 @@ public actor ConversationService {
     private var noticeHandler: (@Sendable (String) async -> Void)?
     /// 記録を消している途中の会話（起こす・送る・答える・購読を断る）
     private var deleting: Set<String> = []
+    /// 届け先の会話ごとの、まだ入れていない知らせ（`deliver`）と、待ちが明けたら入れる Task。入れている途中の会話
+    private var noticeBatches: [String: NoticeBatch] = [:]
+    private var noticeTimers: [String: Task<Void, Never>] = [:]
+    private var noticeFlushing: Set<String> = []
     /// ターンを終えたら終了する会話（`closeAfterTurn`）。
     /// shortcut: daemon が落ちると印が消え、会話は終了せず入力待ちで残る。自分を終了する会話の取りこぼしが問題になったら記録に持つ
     private var closingAfterTurn: Set<String> = []
@@ -821,6 +825,8 @@ public actor ConversationService {
             throw error
         }
         conversations.removeValue(forKey: id)
+        noticeBatches.removeValue(forKey: id)
+        noticeTimers.removeValue(forKey: id)?.cancel()
         changes.yield(.remove(id))
         environment.logger.info("conversation deleted", metadata: ["conversation": .string(id)])
         if let pane = record.shellId { await closeShell(PaneID(rawValue: pane)) }
@@ -907,11 +913,78 @@ public actor ConversationService {
     }
 
     /// 回答・レビュー・知らせを発言として入れる。止まっている会話は `kind.wake` が起こすなら起こしてから入れ（起こせなければ nil。未受領のまま残る）、
-    /// 起こさないなら `busy`
-    func deliver(conversationID: String, text: String, uuid: String, kind: DeliveryKind) async -> ConversationDeliveryOutcome? {
+    /// 起こさないなら `busy`。
+    ///
+    /// 届け先の会話ごとにまとめて入れる（`NoticeBatch`）。まとめる種類（`MachineSettings.NoticeBatching`）は、最初の知らせから待ちが明けるまで `busy` を返し、
+    /// 明けたら（会話が生成中なら空いたときに）その間に届いた知らせと届いた順に 1 つの発言で入れる。待たない種類を入れるときも、待っている知らせを同じ発言に入れる。
+    /// 届けた側は今までどおり、`busy` なら次に空いたときか見直しで同じ uuid で呼び直し、受けたかをその uuid で知る。`source` は知らせの出どころ（`NoticeBatch.Item.source`）
+    func deliver(conversationID: String, text: String, uuid: String, kind: DeliveryKind, source: String) async -> ConversationDeliveryOutcome? {
         guard !deleting.contains(conversationID), let conversation = try? find(conversationID) else { return nil }
+        // 前に入れた uuid（まとめた発言の中を含む）は、会話が受けた状態を返す
+        if await conversation.knows(uuid) {
+            noticeBatches[conversationID]?.remove([uuid])
+            return await deliverNow(conversation, conversationID: conversationID, text: text, uuid: uuid, wake: kind.wake)
+        }
+        noticeBatches[conversationID, default: NoticeBatch()].put(.init(source: source, uuid: uuid, text: text, kind: kind, at: environment.now()))
+        return await flushNotices(conversationID, for: uuid)
+    }
+
+    /// 待ちが明けていれば、届け先の会話に待っている知らせを入れる。`uuid` は呼んだ知らせで、その知らせの結果を返す（入れなかったら `busy`）。
+    /// 明けていなければ明ける時刻に入れ直す。会話が生成中で入れられなければ、空いたとき（`becameIdle`）に入れる
+    @discardableResult
+    private func flushNotices(_ id: String, for uuid: String? = nil) async -> ConversationDeliveryOutcome? {
+        guard let batch = noticeBatches[id], !batch.isEmpty else { return .busy }
+        let batching = ((try? environment.store.settings()) ?? .defaults).noticeBatching
+        guard let due = batch.due(batching) else { return .busy }
+        guard due <= environment.now() else {
+            scheduleNoticeFlush(id, at: due)
+            return .busy
+        }
+        guard !noticeFlushing.contains(id) else { return .busy }
+        guard !deleting.contains(id), let conversation = try? find(id) else {
+            noticeBatches.removeValue(forKey: id)
+            return nil
+        }
+        noticeFlushing.insert(id)
+        defer { noticeFlushing.remove(id) }
+        noticeTimers.removeValue(forKey: id)?.cancel()
+        let sent = batch.items
+        let uuids = Set(sent.map(\.uuid))
+        let message = batch.message(conversation: id) { Copy.text("agent.notice.noticeBatch.head", ["count": "\($0)"]) }
+        let outcome = await deliverNow(conversation, conversationID: id, text: message.text, uuid: message.uuid, wake: batch.wake)
+        switch outcome {
+        case .delivered:
+            if sent.count > 1 {
+                await conversation.adoptDelivered(sent.map(\.uuid))
+                environment.logger.info("notices delivered together", metadata: ["conversation": .string(id), "count": .stringConvertible(sent.count)])
+            }
+            noticeBatches[id]?.remove(uuids)
+        case .cancelled:
+            // 1 件なら届けた側が回数を進めて別の uuid で呼び直す。2 件以上はここで別の uuid にして入れ直す
+            if sent.count > 1 { noticeBatches[id]?.cancelled() } else { noticeBatches[id]?.remove(uuids) }
+        case .busy, .unknown, nil:
+            break
+        }
+        if noticeBatches[id]?.isEmpty == true { noticeBatches.removeValue(forKey: id) }
+        guard let uuid, uuids.contains(uuid) else { return .busy }
+        return sent.count > 1 && outcome == .cancelled ? .busy : outcome
+    }
+
+    private func scheduleNoticeFlush(_ id: String, at due: Date) {
+        noticeTimers[id]?.cancel()
+        let delay = max(0, due.timeIntervalSince(environment.now()))
+        noticeTimers[id] = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled else { return }
+            await self?.flushNotices(id)
+        }
+    }
+
+    private func deliverNow(
+        _ conversation: any LiveConversation, conversationID: String, text: String, uuid: String, wake: ConversationWakePolicy
+    ) async -> ConversationDeliveryOutcome? {
         do {
-            return try await conversation.deliver(text: text, uuid: uuid, wake: kind.wake)
+            return try await conversation.deliver(text: text, uuid: uuid, wake: wake)
         } catch {
             environment.logger.warning("feedback delivery to conversation failed", metadata: ["conversation": .string(conversationID), "error": "\(error)"])
             return nil
@@ -1351,6 +1424,8 @@ public actor ConversationService {
     /// 受け手を回してから、ターンの後の終了を待つ会話を終了する（受け手が回答を入れて動き出したら、次に入力待ちに入るまで待つ）
     private func becameIdle(_ id: String) async {
         for handler in idleHandlers { await handler(id) }
+        // 生成中に待ちが明けた知らせ（届けた側が空いたときに呼び直さなかった分）
+        await flushNotices(id)
         if closingAfterTurn.contains(id) { _ = await closeIfResting(id) }
     }
 

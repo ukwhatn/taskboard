@@ -17,6 +17,7 @@ extension TaskboardNotice {
         case .limitResume: String(localized: "利用枠の回復")
         case .networkResume: String(localized: "ネットワークの回復")
         case .wake: String(localized: "再開の予定")
+        case .batch: String(localized: "まとめた連絡")
         }
     }
 
@@ -25,6 +26,14 @@ extension TaskboardNotice {
         let text = Self.stripMarker(marked)
         let firstLine = String(text.prefix { $0 != "\n" })
         switch self {
+        case .batch:
+            // 件数と、中の知らせの種類の名前（件数は印から読む。中の返事にも区切り線がありうる）
+            let attributes = Self.parseMarker(marked)?.attributes ?? [:]
+            guard let count = attributes["count"].flatMap({ Int($0) }), count > 0 else { return nil }
+            var labels: [String] = []
+            for kind in (attributes["kinds"] ?? "").split(separator: ",").compactMap({ TaskboardNotice(rawValue: String($0)) })
+            where !labels.contains(kind.label) { labels.append(kind.label) }
+            return labels.isEmpty ? String(localized: "\(count)件") : String(localized: "\(count)件：\(labels.joined(separator: "、"))")
         case .sessionPrompt:
             // 送り主の呼び名と、送った文の頭の 1 行
             let name = Self.item("送り主", in: text).map { Self.senderName($0) }

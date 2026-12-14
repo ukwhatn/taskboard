@@ -431,6 +431,13 @@ actor CodexConversation {
         return .delivered
     }
 
+    func adoptDelivered(_ uuids: [String]) {
+        for uuid in uuids where accepted[uuid] == nil {
+            accepted[uuid] = Self.recorded
+            updateRecord { $0.remember(message: uuid) }
+        }
+    }
+
     func deliveryState(_ uuid: String) async -> ConversationDeliveryOutcome {
         guard let state = accepted[uuid] else { return .unknown }
         return state == "cancelled" ? .cancelled : .delivered

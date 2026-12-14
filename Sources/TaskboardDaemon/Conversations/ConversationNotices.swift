@@ -3,7 +3,8 @@ import Logging
 import TaskboardKit
 
 /// 委譲先の会話（`notifyParent`）のターンの終わりと回答待ちを、起こした側の host の会話に発言として届ける。
-/// 残っている知らせは委譲先の会話の記録（`parentNoticeTurns`・`parentNoticeAt`）が持つので、daemon が起き直しても落とさない
+/// 残っている知らせは委譲先の会話の記録（`parentNoticeTurns`・`parentNoticeAt`）が持つので、daemon が起き直しても落とさない。
+/// 最後の返事が待ちの印（`TaskboardNotice.waitingMarker`）で終わるターンは、起こした側を動かさず、次に届ける知らせと同じ発言に入れる
 actor ConversationNotices {
     let conversations: ConversationService
     let state: DaemonState
@@ -47,8 +48,9 @@ actor ConversationNotices {
             await conversations.noticeDelivered(child, at: at)
             return
         }
-        let reply = record.parentNoticeTurns > 0 ? await conversations.latestReply(child) : nil
-        let text = Self.text(record: record, reply: reply, requests: current.requests)
+        let latest = record.parentNoticeTurns > 0 ? await conversations.latestReply(child).map(TaskboardNotice.waiting) : nil
+        let text = Self.text(record: record, reply: latest?.reply, requests: current.requests)
+        let kind = DeliveryKind.delegateNotice(waiting: latest?.waiting == true && current.requests.isEmpty)
         if let parent = record.parentConversationId {
             guard await conversations.noticeState(parent) != nil else {
                 logger.info("notice dropped: parent conversation removed", metadata: ["conversation": .string(child), "parent": .string(parent)])
@@ -57,7 +59,7 @@ actor ConversationNotices {
             }
             let uuid = StableUUID.make("taskboard-notice:\(child):\(Int((at.timeIntervalSince1970 * 1000).rounded()))")
             // 人が止めた親は起こさない。人が戻したとき（`conversationIdle`）に届ける
-            switch await conversations.deliver(conversationID: parent, text: text, uuid: uuid, kind: .delegateNotice) {
+            switch await conversations.deliver(conversationID: parent, text: text, uuid: uuid, kind: kind, source: "delegate:\(child)") {
             case .delivered:
                 logger.info("notice delivered to conversation", metadata: ["conversation": .string(child), "parent": .string(parent)])
                 await conversations.noticeDelivered(child, at: at)

@@ -445,7 +445,7 @@ struct ChatRowFactory {
         let open = (state.open[key] ?? look.expandedTools.contains(message.id)) || current == message.id
         let summary = notice.summary(of: message.text)
         // 見出しの 1 行の後ろ。1 行だけの知らせ（利用枠の続き）は開く中身が無い
-        let rest = TaskboardNotice.stripMarker(message.text).drop { $0 != "\n" }.dropFirst().trimmingCharacters(in: .whitespacesAndNewlines)
+        let rest = TaskboardNotice.readable(String(TaskboardNotice.stripMarker(message.text).drop { $0 != "\n" }.dropFirst())).trimmingCharacters(in: .whitespacesAndNewlines)
         let toggle = rest.isEmpty ? nil : toggle(key, open)
         if notice == .answer || notice == .finished {
             // 吹き出しは中身の幅に合わせるので、見出しの行は伸ばさない

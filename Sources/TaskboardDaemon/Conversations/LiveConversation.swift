@@ -27,6 +27,10 @@ protocol LiveConversation: Actor {
     func deliver(text: String, uuid: String, wake: ConversationWakePolicy) async throws -> ConversationDeliveryOutcome
     func deliveryState(_ uuid: String) async -> ConversationDeliveryOutcome
     func received(_ uuid: String) -> Bool
+    /// その uuid の発言の状態を持っているか（取り消されたものも）
+    func knows(_ uuid: String) -> Bool
+    /// まとめて入れた発言（`NoticeBatch`）の中の知らせの uuid を、受けたものとして記録にも残す（届けた側がその uuid で入れ直しても入らない）
+    func adoptDelivered(_ uuids: [String])
     func answer(_ request: ConversationAnswerRequest) async throws
     func control(_ request: ConversationControlRequest) async throws -> ConversationControlResponse
     func rename(_ title: String) async throws

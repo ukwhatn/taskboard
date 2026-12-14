@@ -66,7 +66,8 @@ actor NoticeDelivery<Key: Hashable & Sendable> {
     func deliver(_ text: String, toConversation id: String, key: Key, uuidSeed: String, kind: DeliveryKind) async -> Outcome {
         guard let conversations else { return .unavailable }
         let attempt = attempts[key] ?? 0
-        switch await conversations.deliver(conversationID: id, text: text, uuid: Self.uuid(uuidSeed, attempt: attempt), kind: kind) {
+        let source = "\(kind.noticeKind?.rawValue ?? "notice"):\(key)"
+        switch await conversations.deliver(conversationID: id, text: text, uuid: Self.uuid(uuidSeed, attempt: attempt), kind: kind, source: source) {
         case .delivered:
             attempts.removeValue(forKey: key)
             return .delivered(to: id)

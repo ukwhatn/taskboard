@@ -39,6 +39,15 @@
 - 受信箱の対応待ちの数
 - Slack の、案件ごとの接続の様子・受け付ける人の数・対応表の数
 
+### 一覧の絞り込み
+
+会話が一覧の tool の応答を読むたびに文脈が増えるので、必要な分だけを返す引数を持つ。
+
+- `board_overview` の `board` は、その案件の行だけを返す。省くと全部の案件（下の「案件の引数の解き方」の既定は当てない）
+- `session_list` の `board` はその案件のタスクの会話だけ、`state` は `starting`・`idle`・`running`・`waiting`・`stopped` のどれかの会話だけを返す
+- `task_get` の `hide_done_items` は、完了と見送りの作業項目を数だけにする
+- `watch_list` の `all` は、有効な監視の全部と、終えた・取り消した監視を新しい順に合わせて 20 件まで返し、残りは数だけ書く
+
 ## 案件とタスク
 
 | tool | 何をするか | 確認 |
@@ -123,7 +132,7 @@
 - `watch_create` が返す文
   - リンクしたら、そう書く
   - 基準にした状態（open・draft・CI・conflict）を添える
-- `watch_list` の既定はこのセッション宛ての有効な監視で、`all` で全部。最後に取得した時刻と、取得できなかった理由も返す
+- `watch_list` の既定はこのセッション宛ての有効な監視で、`all` でこのマシンの監視（上の「一覧の絞り込み」の 20 件まで）。最後に取得した時刻と、取得できなかった理由も返す
 - 監視の動きは [automation.md](automation.md)
 
 ## Devin
@@ -225,6 +234,7 @@
 | `inbox_restore` | 非表示・既読を戻す | 不要 |
 | `prs_refresh` | PR 一覧を取り直す | 不要 |
 
+- `settings_update` の `notice_wait_seconds`（0〜900）と `notice_immediate_kinds` で、知らせをまとめて届けるまでの待ちと、待たない種類を変える（[conversations.md](conversations.md)「知らせをまとめる」）。`settings_get` はその値も返す
 - `orchestrator_start` は設定の引数で起こし、プロンプトは daemon が入れる
 - `orchestrator_status` は会話の id を返す
 - `board_slack_update` は、受け付ける人とチャンネルの対応、token、`remove`（連携を外す）を受ける

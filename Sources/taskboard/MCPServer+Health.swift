@@ -83,6 +83,14 @@ extension TaskboardTools {
                 ]),
                 "usage_pause_five_hour_percent": usagePauseProperty(Copy.text("agent.mcp.health.text.3")),
                 "usage_pause_seven_day_percent": usagePauseProperty(Copy.text("agent.mcp.health.text.4")),
+                "notice_wait_seconds": .object([
+                    "type": .string("integer"), "minimum": .int(MachineSettings.NoticeBatching.waitRange.lowerBound),
+                    "maximum": .int(MachineSettings.NoticeBatching.waitRange.upperBound),
+                    "description": .string(Copy.text("agent.tool.settings_update.notice_wait_seconds")),
+                ]),
+                "notice_immediate_kinds": property(
+                    "array", Copy.text("agent.tool.settings_update.notice_immediate_kinds"),
+                    items: property("string", enum: MachineSettings.NoticeKind.allCases.map(\.rawValue))),
             ])) { tools, args in try await tools.settingsUpdate(args) },
         ToolEntry(
             name: "inbox_list", description: Copy.text("agent.tool.inbox_list"),
@@ -408,6 +416,12 @@ extension TaskboardTools {
             Copy.text("agent.mcp.health.settingsOrchestrator", ["standing": Copy.text(settings.orchestrator.enabled ? "agent.mcp.health.on" : "agent.mcp.health.off"), "choice": choice.summary(models), "args": settings.orchestrator.agentArgs.joined(separator: " ")]),
             Copy.text("agent.mcp.health.choice") + (settings.idleStopMinutes == 0 ? Copy.text("agent.mcp.health.choice.2") : Copy.text("agent.mcp.health.choice.3", ["idleStopMinutes": "\(settings.idleStopMinutes)"])),
             Copy.text("agent.mcp.health.choice.4", ["fiveHourPercent": "\(settings.usagePause.fiveHourPercent)", "sevenDayPercent": "\(settings.usagePause.sevenDayPercent)"]),
+            Copy.text(
+                "agent.mcp.health.noticeBatching",
+                [
+                    "waitSeconds": "\(settings.noticeBatching.waitSeconds)",
+                    "immediate": MachineSettings.NoticeKind.allCases.filter { settings.noticeBatching.immediate.contains($0) }.map(\.rawValue).joined(separator: ", "),
+                ]),
         ].joined(separator: "\n")
     }
 
@@ -428,6 +442,21 @@ extension TaskboardTools {
         }
         update.usagePauseFiveHourPercent = args.int("usage_pause_five_hour_percent")
         update.usagePauseSevenDayPercent = args.int("usage_pause_seven_day_percent")
+        let waitRange = MachineSettings.NoticeBatching.waitRange
+        if let seconds = args.int("notice_wait_seconds") {
+            guard waitRange.contains(seconds) else {
+                throw ToolError.invalid(Copy.text("agent.mcp.health.range.2", ["key": "notice_wait_seconds", "lowerBound": "\(waitRange.lowerBound)", "upperBound": "\(waitRange.upperBound)"]))
+            }
+            update.noticeWaitSeconds = seconds
+        }
+        if let raw = args.array("notice_immediate_kinds") {
+            let names = raw.compactMap(\.stringValue)
+            let kinds = names.compactMap(MachineSettings.NoticeKind.init(rawValue:))
+            guard kinds.count == names.count else {
+                throw ToolError.invalid(Copy.text("agent.mcp.health.noticeKinds", ["kinds": MachineSettings.NoticeKind.allCases.map(\.rawValue).joined(separator: " / ")]))
+            }
+            update.noticeImmediateKinds = Set(kinds)
+        }
         let model = args.string("orchestrator_model")
         let effort = args.string("orchestrator_effort")
         if let raw = args.array("orchestrator_agent_args") {
