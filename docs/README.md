@@ -20,7 +20,7 @@
 
 ## 作る
 
-- [development.md](development.md): ビルド、snapshot test、debug の口を使った動作確認、ログ、依存の版
+- [development.md](development.md): ビルド、snapshot test、debug の口を使った動作確認、ログ、プラグインのスキル、依存の版
 - [ux-principles.md](ux-principles.md): 画面に出す情報の種類（依頼・状況・お知らせ）と、出し方・鳴らし方・閉じ方
 - [ui-system.md](ui-system.md): 画面の余白・幅の部品、使わない書き方、端末ごとの作法、確かめ方
 - [ui-copy.md](ui-copy.md): 画面の文言の文体・表記・用語

@@ -1,0 +1,48 @@
+# ukwhatn/.claude（スキルの真実源）から taskboard のスキルと、それが指す文書を plugin/ に写す。
+# plugin/ は scripts/plugin/sync-skills.py が作るので、手で直さない（docs/development.md「プラグインのスキル」）
+name: sync-skills
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-skills
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: ukwhatn/.claude
+          path: .source/claude
+          sparse-checkout: |
+            skills
+            context
+            bin
+      - name: copy the skills
+        run: python3 -I scripts/plugin/sync-skills.py .source/claude plugin
+      - name: commit and push
+        run: |
+          git add plugin
+          if git diff --cached --quiet; then
+            echo "plugin/ is up to date"
+            exit 0
+          fi
+          source_sha="$(git -C .source/claude rev-parse --short HEAD)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: plugin/ のスキルを ukwhatn/.claude の ${source_sha} に揃える"
+          # 実行の間に main が進んでいたら、その上に載せ直してから送る（plugin/ はこの workflow しか書かない）
+          for attempt in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main
+          done
+          exit 1

@@ -311,6 +311,24 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
   - 止まりは 1 時間に 10 件・溜まりは 50 件まで、7 日で捨てる
   - fixtures・test host・snapshot test は見張らないが、`--watchdog` を付けると fixtures でも見張る（`ios-hang-check.sh` が使う）
 
+## プラグインのスキル
+
+taskboard の会話が使うスキルは、Claude Code のプラグインで配る（`/plugin marketplace add ukwhatn/taskboard`）。marketplace は根の `.claude-plugin/marketplace.json`、プラグインは `plugin/`。
+
+- スキルの真実源は `ukwhatn/.claude`（作者の `~/.claude`）。`plugin/` の中身は `scripts/plugin/sync-skills.py` が写して作るので、手で直さない。直すときは `~/.claude` の側を直して push する
+- 写すのは、スキルの `taskboard`・`lead`・`taskboard-adopt`・`session-restart` と、それが指す `context/delegation.md`・`context/decision-docs.md`・`bin/taskboard-delegate.sh`。足すときはスクリプトの `SKILLS`・`FILES` を直す
+- 写しの中の `~/.claude` の道は書き換える
+  - SKILL.md は `${CLAUDE_PLUGIN_ROOT}/...` にする。Claude Code がスキルの本文を読み込むときに置き換える（Bash の環境には入らない）
+  - ほかの文書はプラグインの根からの道にし、冒頭にそう書き添える
+  - `bin/` の実行ファイルは名前だけにする。プラグインが有効な間、Bash の PATH に入る
+  - 行き先の無い参照（写さない文書・hook・スキル）はそのまま残し、標準出力に `unresolved:` で出す
+- `.github/workflows/sync-skills.yml` が毎時と手動で写し、変わっていれば `github-actions[bot]` が main に commit する
+  - 手元の main が古いと次の push が断られるので、`git pull --rebase` してから push する
+  - GITHUB_TOKEN の push は他の workflow を起こさないので、この commit では公開の workflow が動かない
+- `plugin.json` に `version` を書かない。書くと、その値を変えるまで入れた人のプラグインが更新されない（`claude plugin validate` は書くよう警告するが、従わない）
+- 手元で写すときは `python3 -I scripts/plugin/sync-skills.py ~/.claude plugin`
+- 確かめ方: `claude plugin validate .` と、プラグインを読み込んだ使い捨ての会話（`claude -p --plugin-dir plugin --strict-mcp-config --settings '{"disableAllHooks":true}'`）で、スキルの道が写した文書に届くかを見る。hook と MCP を外すのは、確かめの会話を taskboard に結ばないため。終わったら `~/.claude/projects/` に残る transcript を消す
+
 ## 依存の版
 
 版は 2 つの Package.resolved に分けて固定する。

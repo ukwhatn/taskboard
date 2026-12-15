@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "taskboard",
+  "description": "Skills for running Claude Code and Codex conversations on taskboard",
+  "owner": {
+    "name": "Yuki Watanabe",
+    "url": "https://github.com/ukwhatn"
+  },
+  "plugins": [
+    {
+      "name": "taskboard",
+      "source": "./plugin",
+      "description": "Skills for taskboard: linking conversations to tasks, delegation, the lead role, adopting existing sessions, and handing a task over to a new conversation",
+      "category": "productivity"
+    }
+  ]
+}

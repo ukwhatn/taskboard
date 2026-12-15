@@ -1,0 +1,13 @@
+{
+  "name": "taskboard",
+  "displayName": "taskboard",
+  "description": "Skills for taskboard: linking conversations to tasks, delegation, the lead role, adopting existing sessions, and handing a task over to a new conversation",
+  "author": {
+    "name": "Yuki Watanabe",
+    "url": "https://github.com/ukwhatn"
+  },
+  "homepage": "https://github.com/ukwhatn/taskboard",
+  "repository": "https://github.com/ukwhatn/taskboard",
+  "license": "MIT",
+  "keywords": ["taskboard", "delegation", "codex"]
+}
