@@ -94,26 +94,29 @@ struct SidebarItemRow<Content: View>: View {
     }
 }
 
-/// マシンの見出しの行の中身。名前・対応待ちの数・未接続の印と、右にオーケストレーターの印と今の利用枠
+/// マシンの見出しの行の中身。名前・対応待ちの数・未接続の印と、右にオーケストレーターの印と今の利用枠。
+/// マシンの状態（`MachineState`）は渡さない。描き直しのたびに前の入力と比べるので、会話の辞書を丸ごと比べることになる
 struct MachineHeaderLabel: View {
     @Environment(AppModel.self) private var model
     let fleetID: String
-    let state: MachineState
-    let waiting: [TaskKey: [InboxItem]]
+    let machine: MachineInfo?
+    let connected: Bool
+    /// 対応待ちのあるタスクの数
+    let waiting: Int
 
     var body: some View {
-        let name = model.machineName(fleetID: fleetID, state: state)
+        let name = model.machineName(fleetID: fleetID, fixtureName: machine?.name)
         HStack(spacing: Space.inline) {
             Text(name).fontWeight(.semibold).lineLimit(1)
-            SidebarWaitingMark(count: waiting.keys.filter { $0.machine == state.machine?.id }.count)
-            if !state.connected {
+            SidebarWaitingMark(count: waiting)
+            if !connected {
                 Image(systemName: "bolt.horizontal.circle").foregroundStyle(.secondary).help("未接続").accessibilityLabel("未接続")
             }
             Spacer(minLength: Space.row)
-            if let machine = state.machine?.id, let row = model.orchestratorRow(on: machine) {
+            if let machine = machine?.id, let row = model.orchestratorRow(on: machine) {
                 OrchestratorMark(row: row)
             }
-            MachineUsageBars(state: state, name: name)
+            MachineUsageBars(machine: machine?.id, name: name)
         }
     }
 }
@@ -143,7 +146,7 @@ private struct OrchestratorMark: View {
 struct MachineMenuItems: View {
     @Environment(AppModel.self) private var model
     let fleetID: String
-    let state: MachineState
+    let machine: MachineID?
 
     var body: some View {
         let machines = model.orderedMachines.map(\.id)
@@ -151,7 +154,7 @@ struct MachineMenuItems: View {
             Button("上へ移動") { model.moveMachines(from: [index], to: index - 1) }.disabled(index == 0)
             Button("下へ移動") { model.moveMachines(from: [index], to: index + 2) }.disabled(index == machines.count - 1)
         }
-        if let machine = state.machine?.id {
+        if let machine {
             Divider()
             Button("オーケストレーターを開く", systemImage: "text.bubble") { model.navigate(to: .orchestrator(machine), from: .sidebar) }
             if let row = model.orchestratorRow(on: machine) {
@@ -188,14 +191,14 @@ struct OrchestratorGlyph: View {
 /// 案件の行の中身（印・名前・対応待ちの数）。数の札は置き場（サイドバーの木の `SidebarCount`）が付ける
 struct BoardRowLabel: View {
     let board: Board
-    let state: MachineState
-    let waiting: [TaskKey: [InboxItem]]
+    /// 対応待ちのあるタスクの数
+    let waiting: Int
 
     var body: some View {
         Label {
             HStack(spacing: Space.inline) {
                 Text(board.name).lineLimit(1)
-                SidebarWaitingMark(count: waiting.keys.filter { $0.machine == board.machine && state.tasks[$0]?.boardID == board.id }.count)
+                SidebarWaitingMark(count: waiting)
             }
         } icon: {
             Image(systemName: "rectangle.grid.2x2")

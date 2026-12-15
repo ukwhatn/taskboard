@@ -336,6 +336,14 @@ public final class Fleet {
     @ObservationIgnored private let now: @MainActor () -> Date
     /// 受信箱の中身が時刻で変わる（お知らせが窓から出る・日付が替わる）ときに組み直す
     @ObservationIgnored private var overviewExpiry: Task<Void, Never>?
+    /// 状態のストリームで受けて、まだ `allMachines` に書いていない状態（接続先の id → 溜めた出来事を当てた写し。`stage`）
+    @ObservationIgnored private var pendingStates: [String: MachineState] = [:]
+    /// 溜めた状態を書く予約。予約の間に届いた出来事は同じ写しに重ねる
+    @ObservationIgnored private var pendingFlush: Task<Void, Never>?
+    /// マシンの状態を最後に書いた時刻（溜めた分もすぐ書いた分も）
+    @ObservationIgnored private var lastFlush: ContinuousClock.Instant?
+    /// 溜めた状態を書く間隔。出来事が続けて届いても、マシンの状態を書くのはこの間隔に 1 回まで
+    static let stageInterval: Duration = .milliseconds(200)
     /// 画面に出すマシン。1 台だけ表示の間は `onlyMachine` だけ（そのマシンが無ければ空。他のマシンを見せないため）。それ以外は非表示のマシンを除く
     public var machines: [String: MachineState] {
         if onlyMachine == nil, hiddenMachines.isEmpty { return allMachines }
@@ -399,6 +407,7 @@ public final class Fleet {
         saved: SavedStream? = nil
     ) {
         tasks[id]?.cancel()
+        pendingStates.removeValue(forKey: id)
         allMachines[id] = MachineState()
         identities.removeValue(forKey: id)
         toolActivity.removeValue(forKey: id)
@@ -458,10 +467,11 @@ public final class Fleet {
         }
     }
 
-    /// 次の起動で `add(saved:)` に渡す値。マシンの情報と続きの番号をまだ受けていなければ nil
+    /// 次の起動で `add(saved:)` に渡す値。マシンの情報と続きの番号をまだ受けていなければ nil。
+    /// 番号は溜めた出来事まで進んでいるので、状態も溜めた写しから書き出す（書いた分からでは、溜めていた出来事が次の起動で抜ける）
     public func savedStream(id: String) -> SavedStream? {
         guard sources[id] is any StreamSource, let cursor = cursors[id], let epoch = cursor.epoch, let rev = cursor.rev,
-            let snapshot = allMachines[id]?.snapshot(usage: usage[id], generatedAt: now())
+            let snapshot = (pendingStates[id] ?? allMachines[id])?.snapshot(usage: usage[id], generatedAt: now())
         else { return nil }
         return SavedStream(epoch: epoch, rev: rev, snapshot: snapshot)
     }
@@ -524,7 +534,7 @@ public final class Fleet {
                     }
                 }
                 cursor.rev = rev
-                if let event { apply(id, event) }
+                if let event { apply(id, event, staged: true) }
             case .subscribed(let conversation, let epoch, let through):
                 listener(id, conversation)?.streamSubscribed(epoch: epoch, through: through)
             case .conversation(let event):
@@ -552,7 +562,8 @@ public final class Fleet {
         setToolActivity(id, snap)
     }
 
-    private func apply(_ id: String, _ event: DaemonEvent) {
+    /// `staged` は状態のストリームの出来事。マシンの状態に当てた写しを溜め、まとめて書く（`stage`）
+    private func apply(_ id: String, _ event: DaemonEvent, staged: Bool = false) {
         switch event {
         case .usageUpdated(let snapshot):
             setUsage(id, snapshot)
@@ -564,10 +575,10 @@ public final class Fleet {
         case .conversationActivity(let activity):
             setToolActivity(id, activity)
         case .conversationRemoved(let key):
-            update(id) { $0.apply(event) }
+            write(id, staged: staged) { $0.apply(event) }
             setToolActivity(id, ConversationToolActivity(conversation: key, toolName: nil))
         default:
-            update(id) { $0.apply(event) }
+            write(id, staged: staged) { $0.apply(event) }
         }
     }
 
@@ -642,6 +653,7 @@ public final class Fleet {
         streams.removeValue(forKey: id)?.close()
         tasks.removeValue(forKey: id)
         cursors.removeValue(forKey: id)
+        pendingStates.removeValue(forKey: id)
         allMachines.removeValue(forKey: id)
         identities.removeValue(forKey: id)
         usage.removeValue(forKey: id)
@@ -918,14 +930,49 @@ public final class Fleet {
         usage[fleetID]
     }
 
-    /// 変わらない値は書かない（書くだけで、そのプロパティを読む画面がすべて描き直される）
+    /// 今すぐ書く。溜めている状態（`stage`）があれば、その上に重ねて一緒に書く（後から書いた値を、溜めた古い写しで上書きしない）
     private func update(_ id: String, _ body: (inout MachineState) -> Void) {
-        guard let current = allMachines[id] else { return }
-        var state = current
+        guard var state = pendingStates.removeValue(forKey: id) ?? allMachines[id] else { return }
         body(&state)
+        commit(id, state)
+    }
+
+    private func write(_ id: String, staged: Bool, _ body: (inout MachineState) -> Void) {
+        if staged { stage(id, body) } else { update(id, body) }
+    }
+
+    /// 状態のストリームの出来事を写しに当てて溜め、前に書いてから `stageInterval` 経った所でまとめて書く。
+    /// daemon の起き直しの引き継ぎや、スリープの後の繋ぎ直しで出来事が続けて届くと、1 件ごとに書いていたときは
+    /// 比較・箱・受信箱の組み直し・画面の描き直しが 1 件ごとに走り、主スレッドが数秒止まった（2026-12-15 の hang の記録）。
+    /// 写しは溜めている間だけ自分で持つ（`allMachines` と分け合ったまま当てると、会話の辞書を 1 件ごとに丸ごと写す）
+    private func stage(_ id: String, _ body: (inout MachineState) -> Void) {
+        guard var state = pendingStates.removeValue(forKey: id) ?? allMachines[id] else { return }
+        body(&state)
+        pendingStates[id] = state
+        guard pendingFlush == nil else { return }
+        let wait = lastFlush.map { Self.stageInterval - (ContinuousClock.now - $0) } ?? .zero
+        pendingFlush = Task { [weak self] in
+            if wait > .zero { try? await Task.sleep(for: wait) }
+            self?.flushStaged()
+        }
+    }
+
+    private func flushStaged() {
+        pendingFlush = nil
+        let staged = pendingStates
+        pendingStates = [:]
+        for (id, state) in staged { commit(id, state) }
+    }
+
+    /// 変わらない値は書かない（書くだけで、そのプロパティを読む画面がすべて描き直される）
+    private func commit(_ id: String, _ next: MachineState) {
+        guard let current = allMachines[id] else { return }
+        var state = next
         state.usage = nil
         guard state != current else { return }
         allMachines[id] = state
+        // すぐ書いた分（`update`）も数え、続けて届いた出来事をその直後にもう 1 回書かない
+        lastFlush = .now
         let identity = state.machine.map { MachineIdentity(id: $0.id, name: $0.name) }
         if identities[id] != identity { identities[id] = identity }
         // マシンの ID が替わったら、前の ID の会話の箱も入れ直す

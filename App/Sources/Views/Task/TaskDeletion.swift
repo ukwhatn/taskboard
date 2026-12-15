@@ -37,7 +37,7 @@ private struct TaskDeleteDialog: ViewModifier {
             Button("削除", role: .destructive) { model.deleteTask(task) }
             Button("キャンセル", role: .cancel) {}
         } message: { task in
-            Text(verbatim: TaskDeletion.message(task, hasRunningSessions: model.taskSessions(for: task).conversations.contains { $0.phase != .stopped }))
+            Text(verbatim: TaskDeletion.message(task, hasRunningSessions: model.taskConversations(for: task).contains { $0.phase != .stopped }))
         }
     }
 }

@@ -46,7 +46,7 @@ private struct TaskPanelBody: View {
     @State private var keyboardShown = false
 
     var body: some View {
-        let conversations = model.fleet.task(for: key).map { model.taskSessions(for: $0).conversations.map(\.key) } ?? []
+        let conversations = model.fleet.task(for: key).map { model.taskConversations(for: $0).map(\.key) } ?? []
         Group {
             if let task = model.fleet.task(for: key) {
                 content(task)

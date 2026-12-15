@@ -42,7 +42,7 @@ struct TaskDetailBody: View {
     @State private var editing: TaskEditSheet?
 
     var body: some View {
-        let conversations = model.taskSessions(for: task).conversations
+        let conversations = model.taskConversations(for: task)
         let canEdit = model.canWrite(task.machine)
         ScrollView {
             VStack(alignment: .leading, spacing: Space.section) {

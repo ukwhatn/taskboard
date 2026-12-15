@@ -173,6 +173,10 @@ actor ClaudeConversation {
     private var acceptWaiters: [String: [(states: Set<String>, waiter: CheckedContinuation<String?, Never>)]] = [:]
     /// 読み直しを待っている（daemon が起き直したとき、同じ key を起こす前に控えを終わりまで読む）
     var replayWaiters: [CheckedContinuation<Void, Never>] = []
+    /// 引き取った子の控えを読み直している間は様子を配らず、配る分があった印だけ付ける（`publishState`）。読み終えたら 1 回だけ配る。
+    /// 読み直しの途中の phase の往復を 1 件ずつ配ると、daemon の起き直しで 700 余りの会話の分がアプリへ続けて届き、アプリの主スレッドが止まった
+    private var holdsPublish = false
+    private var heldPublish = false
     private var controlWaiters: [String: CheckedContinuation<ClaudeControlResponse, any Error>] = [:]
     private var controlCounter = 0
     /// `/login` の流れ。URL とコードは持たない。`loginState` は貼ったコードを照らし合わせるためだけに持ち、ログに出さない
@@ -395,6 +399,8 @@ actor ClaudeConversation {
         // 起こしてすぐ止まった会話は transcript がまだ無く、`--resume` は「No conversation found」で終わる。同じ ID で始め直す
         let argv = Self.arguments(record: record, executable: launch.executable, resume: resume && hasTranscript, fork: fork)
         let env = Self.environment(launch.environment, conversationID: id)
+        // 前の子の控えの読み直しを待たずに起こす。新しい子の様子は待たせずに配る
+        releaseHeldPublish()
         replayThrough = appliedSeq
         setChild(.none)
         reportedPhase = nil
@@ -459,14 +465,18 @@ actor ClaudeConversation {
             }
         }
         setPhase(process.alive ? .idle : .stopped)
+        holdsPublish = process.lastSeq > 0
         do {
             try await context.host.subscribe(key: id, after: 0)
         } catch {
+            releaseHeldPublish()
             context.logger.warning("conversation attach failed", metadata: ["conversation": .string(id), "error": "\(error)"])
             return
         }
         if process.lastSeq == 0, process.alive { await reconcileSoon() }
         await waitForReplay(alive: process.alive, timeout: context.timing.replay)
+        // 読み終えたか、待ちが切れた（読み終えていなければ、ここから先は 1 件ずつ配る）
+        releaseHeldPublish()
         // 答えた後の行が控えから捨てられていると、読み直しでは答えを見ない
         if let toolUseID = deferredQuestion?.request.toolUseID, context.answeredInTranscript(record.agentSessionId, toolUseID, launchEnvironment) {
             clearDeferred(answered: toolUseID)
@@ -492,6 +502,7 @@ actor ClaudeConversation {
 
     /// host が起き直した（前の host の子は止まっている）。番号は 1 から振り直される
     func hostRestarted() async {
+        releaseHeldPublish()
         appliedSeq = 0
         replayThrough = 0
         await helper?.hostGone()
@@ -1861,12 +1872,23 @@ actor ClaudeConversation {
         await context.reportUsage(ClaudeUsageReport(context: session, fiveHour: fiveHour, sevenDay: sevenDay))
     }
 
-    /// 会話の様子を `DaemonState` に載せ、E1 の購読にも流す（控えには入れない）
+    /// 会話の様子を `DaemonState` に載せ、E1 の購読にも流す（控えには入れない）。引き取りの読み直しの間は配らない（`holdsPublish`）
     func publishState() {
+        if holdsPublish {
+            heldPublish = true
+            return
+        }
         let current = snapshot()
         publishedDetachableTools = current.detachableTools ?? 0
         context.publish(current)
         log.publish(current, at: context.now())
+    }
+
+    private func releaseHeldPublish() {
+        holdsPublish = false
+        guard heldPublish else { return }
+        heldPublish = false
+        publishState()
     }
 
     private func publishIfDetachableToolsChanged() {

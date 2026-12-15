@@ -172,9 +172,9 @@ private struct PhoneMachineSections: View {
                     Image(systemName: "bolt.horizontal.circle").accessibilityLabel("未接続")
                 }
                 Spacer(minLength: Space.row)
-                MachineUsageBars(state: state, name: name)
+                MachineUsageBars(machine: state.machine?.id, name: name)
             }
-            .contextMenu { MachineMenuItems(fleetID: fleetID, state: state) }
+            .contextMenu { MachineMenuItems(fleetID: fleetID, machine: state.machine?.id) }
         }
         switch model.sidebarArrangement.grouping {
         case .boards:

@@ -52,13 +52,18 @@ private struct SidebarOutlineRowContent: View {
             SidebarGroupLabel(label: String(localized: "ピン留め"), node: node)
         case .machine(let fleetID):
             if let state = model.fleet.machines[fleetID] {
-                MachineHeaderLabel(fleetID: fleetID, state: state, waiting: model.waitingItemsByTask)
-                    .contextMenu { MachineMenuItems(fleetID: fleetID, state: state) }
+                let machine = state.machine?.id
+                MachineHeaderLabel(
+                    fleetID: fleetID, machine: state.machine, connected: state.connected,
+                    waiting: model.waitingItemsByTask.keys.filter { $0.machine == machine }.count)
+                    .contextMenu { MachineMenuItems(fleetID: fleetID, machine: machine) }
             }
         case .board(let machine, let id):
             if let board = model.fleet.board(id: id, on: machine), let state = model.fleet.machineState(for: machine) {
                 HStack(spacing: Space.inline) {
-                    BoardRowLabel(board: board, state: state, waiting: model.waitingItemsByTask)
+                    BoardRowLabel(
+                        board: board,
+                        waiting: model.waitingItemsByTask.keys.filter { $0.machine == board.machine && state.tasks[$0]?.boardID == board.id }.count)
                     // 数は進行中のタスク
                     SidebarCount(node: node)
                 }

@@ -34,7 +34,9 @@ struct OverviewBoard: View {
                                             machineBody(fleetID: section.id, state: section.state, boards: section.boards, width: width)
                                         }
                                     } header: {
-                                        OverviewMachineHeader(fleetID: section.id, state: section.state, collapsible: model.focusedBoard == nil)
+                                        OverviewMachineHeader(
+                                            fleetID: section.id, machine: section.state.machine, connected: section.state.connected,
+                                            collapsible: model.focusedBoard == nil)
                                             .fixedSize(horizontal: true, vertical: false)
                                             .stickyLeading()
                                             .frame(minWidth: width, alignment: .leading)
@@ -220,29 +222,31 @@ private struct OverviewBoardScroller: View {
     }
 }
 
-/// マシンの見出し。押すと畳む。案件を 1 つだけ出しているときは畳めない（`collapsible`）ので、マシンの名前だけを出す
+/// マシンの見出し。押すと畳む。案件を 1 つだけ出しているときは畳めない（`collapsible`）ので、マシンの名前だけを出す。
+/// マシンの状態（`MachineState`）は渡さない（描き直しのたびに会話の辞書を丸ごと比べることになる）
 private struct OverviewMachineHeader: View {
     @Environment(AppModel.self) private var model
     let fleetID: String
-    let state: MachineState
+    let machine: MachineInfo?
+    let connected: Bool
     var collapsible = true
 
     var body: some View {
-        let name = model.machineName(fleetID: fleetID, state: state)
+        let name = model.machineName(fleetID: fleetID, fixtureName: machine?.name)
         HStack(spacing: Space.block) {
             if collapsible {
                 toggle(name: name)
             } else {
                 title(name: name)
             }
-            MachineUsageBars(state: state, name: name)
+            MachineUsageBars(machine: machine?.id, name: name)
         }
     }
 
     private func title(name: String) -> some View {
         HStack(spacing: Space.row) {
             Text(name).font(.title3.weight(.semibold)).lineLimit(1)
-            if !state.connected {
+            if !connected {
                 Text("未接続").textRole(.caption)
             }
         }

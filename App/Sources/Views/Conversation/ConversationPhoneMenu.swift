@@ -89,7 +89,7 @@ struct PhoneConversationTitle: View {
     let conversation: Conversation
 
     var body: some View {
-        let siblings = model.taskKey(of: conversation).flatMap(model.fleet.task(for:)).map { model.taskSessions(for: $0).conversations } ?? []
+        let siblings = model.taskKey(of: conversation).flatMap(model.fleet.task(for:)).map { model.taskConversations(for: $0) } ?? []
         if siblings.count > 1 {
             Menu {
                 ForEach(siblings) { sibling in

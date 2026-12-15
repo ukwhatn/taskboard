@@ -57,6 +57,9 @@ daemon の HTTP と WebSocket の口の一覧。アプリ・MCP（`taskboard mcp
   - 次の起動では、繋がる前に書き出した状態を表示し、その `epoch`・`rev` で `hello` を送る。`state` が届けば表示を置き換える
   - 接続先を削除・差し替えたら、書き出した状態も削除する
 - アプリは、起動した直後か繋がっていた接続が切れた後の 1 回目は 0.5 秒後に繋ぎ直し、続けて失敗したら 3 秒ごとに繋ぎ直す（`Fleet.add`）
+- アプリは状態の出来事を、マシンの状態の写しに当てて溜め、前に書いてから 0.2 秒ごとに 1 回だけ画面の状態に書く（`Fleet.stage`。`state`・`resume` と、接続の切れはすぐ書く）
+  - 1 件ごとに書くと、比較・受信箱の組み直し・サイドバーの描き直しが 1 件ごとに走る。daemon の起き直しの引き継ぎや、スリープの後の続き（控えの 2,000 件まで）で出来事が続けて届くと、主スレッドが数秒止まった（2026-12-15）
+  - 書き出す状態（`StreamStateStore`）も溜めた写しから作る。受けた番号は溜めた出来事まで進んでいるため
 - 状態の出来事（`{"event": ..., "data": ...}`）は `board.*`・`task.*`・`conversation.*` のほかに `work.updated` / `work.removed` / `schedule.updated` / `schedule.removed` / `settings.updated` / `orchestrator.updated` / `devices.updated` / `inbox.dismissals_updated`
   - ほかの出来事は、その状態を扱う文書の節に書いてある
 - 会話の様子（`Conversation`）の変化は、購読でなく状態の出来事（`conversation.updated`・`conversation.removed`）で配る

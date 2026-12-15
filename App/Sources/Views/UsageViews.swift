@@ -147,19 +147,19 @@ enum UsageText {
 /// マシンの見出しに並べる細いバー（Claude 5時間 / 1週間、Codex があれば 3 本目）。押すと表。押せる範囲は見た目より広い（`hitTarget`）
 struct MachineUsageBars: View {
     @Environment(AppModel.self) private var model
-    let state: MachineState
+    let machine: MachineID?
     var name: String?
     @State private var showDetail = false
 
     var body: some View {
-        if let usage = state.machine.flatMap({ model.fleet.usage(for: $0.id) }) {
+        if let usage = machine.flatMap({ model.fleet.usage(for: $0) }) {
             LiveClock { now in
                 let rows = UsageText.rows(usage, now: now)
                 let windows = model.usageWindows
                 let shown = rows.filter { row in windows.contains { $0.includes(row) } }
                 let claude = UsageText.activeClaudeGroup(usage, now: now)
                 let bars = Array((shown.filter { $0.group == claude?.group } + shown.filter { $0.group == "Codex" }.prefix(1)).prefix(3))
-                let title = String(localized: "\(name ?? state.machine.map { model.machineName($0.id) } ?? "")の利用枠")
+                let title = String(localized: "\(name ?? machine.map { model.machineName($0) } ?? "")の利用枠")
                 if !bars.isEmpty {
                     Button {
                         showDetail.toggle()

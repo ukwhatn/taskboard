@@ -46,6 +46,13 @@ extension AppModel {
             stopped: state.stoppedSessions(of: task), closed: state.conversations(of: task).filter(\.isClosed).sorted { $0.updatedAt > $1.updatedAt })
     }
 
+    /// 札に並べる会話だけ（`taskSessions(for:).conversations` と同じ並び）。サイドバーの行の札・未読・裏のタスクのように、
+    /// 描き直しのたびにタスクごとに引く所はこちらを使う（`taskSessions(for:)` は開く会話・再開の候補・終了した会話も並べ替えて数える）
+    func taskConversations(for task: BoardTask) -> [Conversation] {
+        guard let state = fleet.machineState(for: task.machine) else { return [] }
+        return state.members(of: .task(task.number)).filter { !$0.conversation.isClosed }.map(\.conversation)
+    }
+
     /// 右の欄の「終了したセッション」。記録と会話を新しい順に 1 つの並びにする（同じ時刻なら記録が先）
     func finishedSessions(of task: BoardTask, in sessions: TaskSessionSet) -> [FinishedSession] {
         let records = sessions.stopped.map { FinishedSession.record($0, sessionHistory($0, on: task.machine)) }
@@ -70,7 +77,7 @@ extension AppModel {
     /// タスクの行の［すべて終了］で終えるもの。タスク画面の札に並ぶ会話（委譲先を含む）のうち、オーケストレーターでないもの
     func endTargets(of task: BoardTask) -> TaskEndTargets {
         var targets = TaskEndTargets()
-        for conversation in taskSessions(for: task).conversations where conversation.purpose != .orchestrator {
+        for conversation in taskConversations(for: task) where conversation.purpose != .orchestrator {
             targets.conversations.append(conversation)
             if [.running, .waiting].contains(conversation.phase) { targets.busy.append(conversation.displayTitle) }
         }

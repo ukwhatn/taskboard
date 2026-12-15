@@ -66,7 +66,7 @@ extension AppModel {
     /// 動いている lead・委譲先の順
     func rowStatus(of task: BoardTask, waiting: [InboxItem]) -> TaskRowStatus? {
         if let waiting = waiting.compactMap(TaskRowStatus.init).min() { return waiting }
-        let conversations = taskSessions(for: task).conversations
+        let conversations = taskConversations(for: task)
         if conversations.contains(where: unreadMarks.isUnread) { return .unread }
         if conversations.contains(where: { [.running, .starting].contains($0.phase) }) { return .running }
         return nil
@@ -84,12 +84,12 @@ extension AppModel {
 
     /// タスクの行の［既読にする］を出すか
     func hasUnread(_ task: BoardTask) -> Bool {
-        taskSessions(for: task).conversations.contains(where: unreadMarks.isUnread)
+        taskConversations(for: task).contains(where: unreadMarks.isUnread)
     }
 
     /// タスクの会話の未読を消す（タスクを開いたときと、行の［既読にする］）
     func markRead(_ task: BoardTask) {
-        let conversations = taskSessions(for: task).conversations
+        let conversations = taskConversations(for: task)
         guard conversations.contains(where: unreadMarks.isUnread) else { return }
         unreadMarks.markRead(conversations)
     }
@@ -107,7 +107,7 @@ extension AppModel {
 
     /// タスクの会話で動いている裏のタスクの数（タスクの行の印）
     func runningBackgroundTasks(of task: BoardTask) -> Int {
-        taskSessions(for: task).conversations.runningBackgroundTasks
+        taskConversations(for: task).runningBackgroundTasks
     }
 
     /// 委譲先の進み。委譲先が無ければ nil
