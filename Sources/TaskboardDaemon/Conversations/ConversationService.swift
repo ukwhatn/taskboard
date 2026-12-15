@@ -1338,6 +1338,7 @@ public actor ConversationService {
     private func sharedContext(launch: @escaping @Sendable () async throws -> EngineLaunch) -> ConversationContext {
         let state = environment.state
         let logger = environment.logger
+        let store = environment.store
         var context = ConversationContext(
             machine: environment.machine, store: environment.store, host: host, launch: launch, attachments: environment.attachments,
             guide: { number, conversationID in
@@ -1348,7 +1349,8 @@ public actor ConversationService {
                 let conversation = machine.conversations[ConversationKey(machine: task.machine, id: conversationID)]
                 return SessionGuidance.text(
                     task: task, board: await state.allBoards().first { $0.id == task.boardID }, machineName: "この Mac",
-                    role: machine.leadRole(task: task, conversation: conversation), boardLead: machine.boardLead(of: task)?.number)
+                    role: machine.leadRole(task: task, conversation: conversation), boardLead: machine.boardLead(of: task)?.number,
+                    notifiesParent: (try? store.conversation(id: conversationID))?.notifyParent == true)
             },
             becameIdle: { [weak self] id in await self?.becameIdle(id) }, logger: logger)
         context.reservations = environment.reservations

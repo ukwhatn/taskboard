@@ -272,7 +272,7 @@ struct ChatRowFactory {
             content.hugs = true
             return ChatBubbleView(content: content, fonts: fonts)
         case (.assistant, _):
-            let chunks = ChatMarkdownChunks.cached(id: message.id, text: message.text, streaming: false)
+            let chunks = ChatMarkdownChunks.cached(id: message.id, text: TaskboardNotice.shownReply(message.text), streaming: false)
             let body = assistantBody(chunks.settled.flatMap { MarkdownBlocks.cached($0) }, codeRun: context.codeRun.map { ChatCodeRun(actions: $0, messageID: message.id) })
             guard message.isError else { return body }
             // API の誤りで終わった返事。CLI の英語の文は理由ごとに違うので、そのまま添える
@@ -584,9 +584,14 @@ struct ChatRowFactory {
         ChatTextBlock(ChatAttributed.plain(text, font: font, color: color, line: fonts.codeLine, query: nil))
     }
 
+    /// ［コピー］で写す文。アシスタントの返事は、画面と同じく待ちの印を外す
+    private func copiedText(_ message: ChatMessage) -> String {
+        message.role == .assistant ? TaskboardNotice.shownReply(message.text) : message.text
+    }
+
     /// 発言の下の操作の帯（コピー・巻き戻し・フォーク）
     private func actionBar(_ message: ChatMessage, actions: ChatMessageActions?) -> ChatRowStackView {
-        var items: [ChatPart] = [ChatCopyButtonView(text: message.text)]
+        var items: [ChatPart] = [ChatCopyButtonView(text: copiedText(message))]
         if context.rewindRange.allows(message), actions?.rewind != nil {
             let button = ChatIconButtonView(label: String(localized: "ここまで巻き戻す"), symbol: "arrow.uturn.backward") { [state] in state.actions?.rewind?(message) }
             state.attachRewind(button)
@@ -607,7 +612,7 @@ struct ChatRowFactory {
     private func menu(_ message: ChatMessage, withActions: Bool) -> [ChatMenuEntry] {
         var menu: [ChatMenuEntry] = []
         if message.kind == .text {
-            let text = message.text
+            let text = copiedText(message)
             menu.append(.item(String(localized: "コピー"), symbol: "doc.on.doc") { Pasteboard.copy(text) })
         }
         if withActions, let actions = state.actions {

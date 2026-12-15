@@ -132,6 +132,13 @@ public enum TaskboardNotice: String, Hashable, Sendable, CaseIterable {
         return (String(trimmed.dropLast(waitingMarker.count)).trimmingCharacters(in: .whitespacesAndNewlines), true)
     }
 
+    /// 会話の画面に出すアシスタントの返事（本文とコピー）。最後の行の待ちの印（`waitingMarker`）を外す。
+    /// 印は HTML のコメントだが、会話の画面の Markdown は文字のまま描く
+    public static func shownReply(_ text: String) -> String {
+        let result = waiting(text)
+        return result.waiting ? result.reply : text
+    }
+
     /// 画面に出す本文。行まるごとの印（まとめた発言の中の知らせの印）を外す
     public static func readable(_ text: String) -> String {
         text.split(separator: "\n", omittingEmptySubsequences: false).filter { parseMarker(String($0)) == nil }.joined(separator: "\n")

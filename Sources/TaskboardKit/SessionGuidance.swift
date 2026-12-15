@@ -46,7 +46,9 @@ public enum SessionGuidance {
     /// SessionStart hook と MCP の `session_guide` が同じ文を返す
     /// `role` は lead の印のあるタスクでの会話の役割（`MachineState.leadRole`）。lead には既定の文と案件の追加の文を、lead の委譲先には問いの送り先を案内する
     /// `boardLead` は同じ案件の lead のタスクの番号（`MachineState.boardLead`）。lead でも lead の委譲先でもない会話に、lead が必要なときの送り方を案内する
-    public static func text(task: BoardTask, board: Board?, machineName: String, role: LeadRole = .none, boardLead: Int? = nil) -> String {
+    /// `notifiesParent` はターンの終わりが起動した会話に届く会話（記録の `notifyParent`）。その会話にだけ、待つだけのターンの印（`TaskboardNotice.waitingMarker`）を案内する。
+    /// MCP の instructions に置いていたときは、すべての会話が読み、委譲先でない会話も印を書いて、会話の画面に印が出ていた（#436）
+    public static func text(task: BoardTask, board: Board?, machineName: String, role: LeadRole = .none, boardLead: Int? = nil, notifiesParent: Bool = false) -> String {
         var lines = [Copy.text("agent.guidance.linked", ["number": "\(task.number)", "title": task.title]), Copy.text("agent.guidance.machine", ["machine": machineName])]
         if let board { lines.append(Copy.text("agent.guidance.board", ["board": board.name])) }
         if let current = board?.orderedColumns.first(where: { $0.id == task.columnID }) {
@@ -59,6 +61,7 @@ public enum SessionGuidance {
             lines.append(Copy.text("agent.guidance.ask"))
             if role == .none, let boardLead { lines.append(Copy.text("agent.guidance.ask.boardLead", ["number": "\(boardLead)"])) }
         }
+        if notifiesParent { lines.append(Copy.text("agent.guidance.waiting")) }
         if task.title == untitledTaskTitle {
             lines.append(Copy.text("agent.guidance.untitled"))
         }

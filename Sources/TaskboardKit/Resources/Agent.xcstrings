@@ -309,6 +309,17 @@
         }
       }
     },
+    "agent.guidance.waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- ターンの終わりの通知: この会話のターンの終わりと問いは、この会話を起動した会話に通知として届く。CI・レビューなど外の処理を待つだけでターンを終えるときは、返事の最後の行に <!-- taskboard: waiting --> と記載する。taskboard はそのターンの終わりでは起動した会話を動かさず、次に届ける通知と同じ発言に含める。判断・報告・問いのあるターンには記載しない"
+          }
+        }
+      }
+    },
     "agent.hook.hookService.ask" : {
       "extractionState" : "manual",
       "localizations" : {
