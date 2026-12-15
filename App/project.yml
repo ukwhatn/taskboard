@@ -78,6 +78,8 @@ targets:
       properties:
         com.apple.security.app-sandbox: false
         com.apple.security.network.client: true
+        # 公開の版は hardened runtime で署名する（公証に要る）。hardened runtime ではマイクにこの entitlement が要る（音声入力）
+        com.apple.security.device.audio-input: true
     configFiles:
       Debug: Signing.xcconfig
       Release: Signing.xcconfig

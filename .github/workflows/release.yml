@@ -1,0 +1,168 @@
+# main への push のたびに、Mac のアプリ（CLI と daemon を同梱）をビルドし、Developer ID で署名・公証して、
+# tag v0.1.<実行の番号> と Releases の Taskboard.dmg を作る（docs/development.md「配布」）。
+# 署名の secrets が無いときは ad hoc で作るだけで、公開しない。手動の実行（workflow_dispatch）は、publish を選ばなければ公開しない
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "plugin/**"
+      - ".claude-plugin/**"
+      - "scripts/plugin/**"
+      - ".github/workflows/sync-skills.yml"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "署名・公証して Releases に公開する"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+# 新しい push が来たら、前の実行を取り消す
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    # 既定の bash は pipefail が無く、パイプの前の失敗を見落とす
+    defaults:
+      run:
+        shell: bash
+    env:
+      TEAM_ID: 94PKPCFVNL
+      VERSION: 0.1.${{ github.run_number }}
+      HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE_P12 != '' && secrets.NOTARY_KEY_P8 != '' }}
+      PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+      DERIVED: ${{ github.workspace }}/.build/DerivedDataRelease
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: tools
+        run: |
+          brew install xcodegen
+          xcodebuild -version
+          swift --version
+
+      - name: import the signing certificate
+        if: env.HAS_SIGNING == 'true'
+        env:
+          CERT_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(openssl rand -hex 24)"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          printf '%s' "$CERT_P12" | base64 --decode >"$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          rm "$RUNNER_TEMP/cert.p12"
+          # 中間証明書が runner に無いと、署名の鎖を組めない
+          curl -fsSL -o "$RUNNER_TEMP/DeveloperIDG2CA.cer" https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+          security import "$RUNNER_TEMP/DeveloperIDG2CA.cer" -k "$keychain" || true
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity="$(security find-identity -v -p codesigning "$keychain" | sed -nE 's/.*"(Developer ID Application: [^"]+)".*/\1/p' | head -1)"
+          [ -n "$identity" ] || { echo "Developer ID Application の証明書が見つからない"; exit 1; }
+          echo "SIGN_IDENTITY=$identity" >>"$GITHUB_ENV"
+          echo "TIMESTAMP=--timestamp" >>"$GITHUB_ENV"
+
+      - name: build the CLI
+        run: |
+          swift build -c release --product taskboard
+          echo "CLI_DIR=$(swift build -c release --show-bin-path)" >>"$GITHUB_ENV"
+
+      - name: build the app
+        run: |
+          cd App
+          xcodegen generate
+          identity="${SIGN_IDENTITY:--}"
+          team="$([ -n "${SIGN_IDENTITY:-}" ] && echo "$TEAM_ID" || true)"
+          # ad hoc の署名は時刻の証明を付けられない
+          xcodebuild -quiet -project Taskboard.xcodeproj -scheme Taskboard -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath "$DERIVED" \
+            -disableAutomaticPackageResolution -skipMacroValidation -skipPackagePluginValidation \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            TASKBOARD_MAC_SIGN_IDENTITY="$identity" TASKBOARD_TEAM_ID="$team" \
+            ENABLE_HARDENED_RUNTIME=YES OTHER_CODE_SIGN_FLAGS="${TIMESTAMP:---timestamp=none}" \
+            build
+          test -d "$DERIVED/Build/Products/Release/Taskboard.app"
+
+      # アプリの中に CLI（daemon・agent host・hook・MCP を兼ねる）と resource の bundle を入れ、外側だけを署名し直す。
+      # 初回の画面がここから support ディレクトリの bin/ に写す（AppSetup）
+      - name: embed the CLI
+        run: |
+          app="$DERIVED/Build/Products/Release/Taskboard.app"
+          mkdir -p "$app/Contents/Helpers" "$app/Contents/Resources/cli"
+          cp "$CLI_DIR/taskboard" "$app/Contents/Helpers/taskboard"
+          for bundle in "$CLI_DIR"/*.bundle; do [ -e "$bundle" ] && cp -R "$bundle" "$app/Contents/Resources/cli/"; done
+          identity="${SIGN_IDENTITY:--}"
+          timestamp="${TIMESTAMP:---timestamp=none}"
+          codesign --force --options runtime "$timestamp" --identifier uk.whatn.taskboard.cli --sign "$identity" "$app/Contents/Helpers/taskboard"
+          codesign --force --options runtime "$timestamp" --preserve-metadata=entitlements,requirements,flags --sign "$identity" "$app"
+          codesign --verify --strict --deep --verbose=2 "$app"
+          ditto "$app" "$RUNNER_TEMP/out/Taskboard.app"
+
+      - name: notarize the app
+        if: env.HAS_SIGNING == 'true' && env.PUBLISH == 'true'
+        env:
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          printf '%s' "$NOTARY_KEY_P8" >"$RUNNER_TEMP/notary.p8"
+          echo "NOTARY_KEY_FILE=$RUNNER_TEMP/notary.p8" >>"$GITHUB_ENV"
+          cd "$RUNNER_TEMP/out"
+          ditto -c -k --keepParent Taskboard.app Taskboard.zip
+          xcrun notarytool submit Taskboard.zip --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait --timeout 30m
+          xcrun stapler staple Taskboard.app
+          rm Taskboard.zip
+
+      - name: make the dmg
+        run: |
+          cd "$RUNNER_TEMP/out"
+          mkdir dmg
+          mv Taskboard.app dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname Taskboard -srcfolder dmg -ov -format UDZO Taskboard.dmg
+          if [ -n "${SIGN_IDENTITY:-}" ]; then codesign --sign "$SIGN_IDENTITY" --timestamp Taskboard.dmg; fi
+
+      - name: notarize the dmg
+        if: env.HAS_SIGNING == 'true' && env.PUBLISH == 'true'
+        env:
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          cd "$RUNNER_TEMP/out"
+          xcrun notarytool submit Taskboard.dmg --key "$NOTARY_KEY_FILE" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait --timeout 30m
+          xcrun stapler staple Taskboard.dmg
+          spctl --assess --type open --context context:primary-signature --verbose=2 Taskboard.dmg
+
+      - name: publish
+        if: env.HAS_SIGNING == 'true' && env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" "$RUNNER_TEMP/out/Taskboard.dmg" --target "$GITHUB_SHA" --title "taskboard $VERSION" --generate-notes
+
+      - name: keep the unpublished build
+        if: env.HAS_SIGNING != 'true' || env.PUBLISH != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Taskboard-${{ env.VERSION }}
+          path: ${{ runner.temp }}/out/Taskboard.dmg
+          retention-days: 3
+
+      - name: clean up the keys
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/notary.p8"
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
