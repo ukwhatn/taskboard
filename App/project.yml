@@ -62,6 +62,10 @@ targets:
       path: Generated/Info.plist
       properties:
         CFBundleDisplayName: Taskboard
+        # 版は settings の MARKETING_VERSION・CURRENT_PROJECT_VERSION から入れる（公開の workflow が 0.1.<実行の番号> で上書きする）。
+        # 書かないと XcodeGen が 1.0 と 1 を固定で書く
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleURLTypes:
           - CFBundleURLName: uk.whatn.taskboard
             CFBundleURLSchemes: [taskboard]
