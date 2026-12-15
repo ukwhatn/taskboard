@@ -26,7 +26,7 @@ taskboard が会話（Claude Code・Codex）へ送る文と CLI の出力の置�
 - `cli.`: 端末で人が読む CLI の文
 - `ui.`: daemon が組んで画面に届く文（チャットの `/` の候補の説明 `ui.slash.<名前>`）。`docs/ui-copy.md` の規則に従い
 
-SwiftPM は `Agent.xcstrings` とテンプレートを compile せずに `taskboard_TaskboardKit.bundle` へコピーし、`Copy` が `Agent.xcstrings` を JSON として読む（`.process` にすると、xcstringstool の無い Command Line Tools でビルドした Mac では compile されずに写り、文がキーのまま返った）。`scripts/install-cli.sh` は実行ファイルの隣に bundle もコピーする（bundle が無いと `Bundle.module` が見つからず止まる）。アプリには Xcode が同じ bundle を含める。
+SwiftPM は `Agent.xcstrings` とテンプレートを compile せずに `taskboard_TaskboardKit.bundle` へコピーし、`Copy` が `Agent.xcstrings` を JSON として読む（`.process` にすると、xcstringstool の無い Command Line Tools でビルドした Mac では compile されずに写り、文がキーのまま返った）。`scripts/install-cli.sh` は実行ファイルの隣に bundle もコピーする（bundle が無いと `Bundle.module` が見つからず止まる）。`~/.local/bin/taskboard`（symlink）から起こすと bundle は symlink の隣とビルドした Mac の `.build` の中を探すので、`~/.local/bin` にも bundle への symlink を置く（別の Mac でビルドした配布の実行ファイルで、hook・MCP・CLI が起動の直後に落ちた、2026-12-15）。アプリには Xcode が同じ bundle を含める。
 
 ### 英語の追加
 

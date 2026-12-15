@@ -37,6 +37,9 @@ done
 mv -f "$work/taskboard" "$dest/taskboard"
 mkdir -p "$HOME/.local/bin"
 ln -sfn "$dest/taskboard" "$HOME/.local/bin/taskboard"
+# symlink から起こすと、resource の bundle は symlink の隣（~/.local/bin）と、ビルドした Mac の .build の中を探す。
+# 別の Mac でビルドした実行ファイル（配布の tar）ではビルドした場所が無く、hook・MCP・CLI が起動の直後に落ちたので、bundle も symlink で隣に置く
+for bundle in "$dest"/*.bundle; do [ -e "$bundle" ] && ln -sfn "$bundle" "$HOME/.local/bin/$(basename "$bundle")"; done
 
 plist="$HOME/Library/LaunchAgents/uk.whatn.taskboardd.plist"
 if [ "$(/usr/libexec/PlistBuddy -c 'Print :ProgramArguments:0' "$plist" 2>/dev/null)" != "$dest/taskboard" ]; then
