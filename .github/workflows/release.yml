@@ -13,6 +13,7 @@ on:
       - ".claude-plugin/**"
       - "scripts/plugin/**"
       - ".github/workflows/sync-skills.yml"
+      - ".github/workflows/check.yml"
   workflow_dispatch:
     inputs:
       publish:
