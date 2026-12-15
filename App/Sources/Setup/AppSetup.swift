@@ -46,6 +46,8 @@ final class AppSetup: Identifiable {
     var onFinished: ((Mode) -> Void)?
     private var hooksDecision: CheckedContinuation<Bool, Never>?
     private var notified = false
+    /// 確かめ方の見本（`preview`）。CLI を動かさない
+    private var previewOnly = false
 
     init(mode: Mode, paths: SetupPaths) {
         self.mode = mode
@@ -60,13 +62,42 @@ final class AppSetup: Identifiable {
     }
 
     func start() {
-        guard phase == .ready || phase == .failed else { return }
+        guard !previewOnly, phase == .ready || phase == .failed else { return }
         phase = .running
         error = nil
         failureOutput = nil
         states = [:]
         Task { await runSteps() }
     }
+
+    #if DEBUG
+    /// 確かめ方（scripts/ui/check-setup.sh）が撮る形。CLI を動かさずに、段の様子だけを置く
+    static func preview(_ name: String) -> AppSetup {
+        let scratch = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+        let setup = AppSetup(
+            mode: name == "update" ? .update : .install,
+            paths: SetupPaths(helper: scratch, bundles: scratch, support: scratch, localBin: scratch))
+        setup.previewOnly = true
+        switch name {
+        case "review":
+            setup.states = [.daemon: .done, .hooks: .running]
+            setup.phase = .reviewingHooks(
+                [
+                    #"SessionStart: `if [ -x "$HOME/.local/bin/taskboard" ]; then "$HOME/.local/bin/taskboard" hook session; else exit 0; fi` を足す（timeout 10）"#,
+                    #"Stop: `if [ -x "$HOME/.local/bin/taskboard" ]; then "$HOME/.local/bin/taskboard" hook stop; else exit 0; fi` を足す（timeout 3900, asyncRewake）"#,
+                ].joined(separator: "\n"))
+        case "failed":
+            setup.states = [.daemon: .done, .hooks: .done]
+            setup.fail(.connector, String(localized: "コネクタを追加できませんでした"), output: "claude mcp add が 1 で終わった")
+        case "finished":
+            setup.states = [.daemon: .done, .hooks: .done, .connector: .done, .check: .skipped(String(localized: "Claude Code・Codexがインストールされていません"))]
+            setup.phase = .finished
+        default:
+            break
+        }
+        return setup
+    }
+    #endif
 
     /// フックの変更を承認したか（承認しなければ、その段を飛ばして続ける）
     func decideHooks(_ approved: Bool) {

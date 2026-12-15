@@ -338,6 +338,9 @@ final class AppModel {
         observeStreamSaving()
         if let scenario = options.scenario {
             load(scenario: scenario)
+            #if os(macOS) && DEBUG
+            if let preview = options.setupPreview { setup = AppSetup.preview(preview) }
+            #endif
         } else if options.offline {
             applyOnlyMachine()
             return

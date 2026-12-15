@@ -22,6 +22,10 @@ Releases の `Taskboard.dmg` から入れた Mac のアプリが、このMacに 
 
 シートの下には、スキルのプラグインを入れる 2 行（`/plugin marketplace add ukwhatn/taskboard`、`/plugin install taskboard@taskboard`）と［コピー］を置く。
 
+## 確かめ方
+
+`scripts/ui/check-setup.sh` が、fixtures で起動したアプリに `--setup-preview <段>` で見本のシートを出して撮る（CLI は動かさない）。押した後の動きは、公開の版を入れて確かめる。
+
 ## 決めていないこと
 
 - Codex のコネクタ（`~/.codex/config.toml`）は入れない

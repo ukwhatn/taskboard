@@ -24,6 +24,8 @@ struct LaunchOptions: Sendable, Equatable {
     var offline = false
     /// fixtures・debug の口で起こしたアプリでも主スレッドを見張る（止まりの記録と、iPhone・iPad の daemon への送り口の確かめ）
     var watchdog = false
+    /// fixtures で起動したアプリに、初回の画面を CLI を動かさずに出す（`ready`・`review`・`failed`・`finished`・`update`。scripts/ui/check-setup.sh）
+    var setupPreview: String?
 
     static func parse(_ arguments: [String]) -> LaunchOptions {
         var options = LaunchOptions()
@@ -48,12 +50,15 @@ struct LaunchOptions: Sendable, Equatable {
                 options.localOnly = true
             case "--defaults-file":
                 options.defaultsFile = iterator.next()
+            case "--setup-preview":
+                options.setupPreview = iterator.next()
             default:
                 if arg.hasPrefix("--debug-port=") { options.debugPort = Int(arg.dropFirst("--debug-port=".count)) }
                 if arg.hasPrefix("--defaults-file=") { options.defaultsFile = String(arg.dropFirst("--defaults-file=".count)) }
                 if arg.hasPrefix("--scenario=") { options.scenario = String(arg.dropFirst("--scenario=".count)) }
                 if arg.hasPrefix("--daemon-url=") { options.daemonURL = URL(string: String(arg.dropFirst("--daemon-url=".count))) }
                 if arg.hasPrefix("--token-file=") { options.tokenFile = String(arg.dropFirst("--token-file=".count)) }
+                if arg.hasPrefix("--setup-preview=") { options.setupPreview = String(arg.dropFirst("--setup-preview=".count)) }
             }
         }
         return options
