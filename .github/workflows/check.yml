@@ -1,0 +1,57 @@
+# ブランチの変更を、この Mac でビルドせずに確かめる（docs/development.md「配布」）。
+# String Catalog を同期して（scripts/sync-strings.sh。Mac と iOS シミュレータの Debug のビルド）、変わっていればそのブランチに commit し、
+# Mac の Debug のアプリを artifact に残す。scripts/ui の確かめ方は、落としたアプリを APP= に渡して回す
+name: check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: tools
+        run: |
+          brew install xcodegen
+          # macro と package の plugin の確認のダイアログを出さない（CI には押す人がいない）
+          defaults write com.apple.dt.Xcode IDESkipMacroFingerprintValidation -bool YES
+          defaults write com.apple.dt.Xcode IDESkipPackagePluginFingerprintValidatation -bool YES
+
+      - name: sync the String Catalog
+        run: |
+          (cd App && xcodegen generate)
+          scripts/sync-strings.sh || { grep -E "error:" .build/sync-strings.log | head -40; tail -40 .build/sync-strings.log; exit 1; }
+
+      - name: commit the catalog
+        run: |
+          git add App/Sources/Localizable.xcstrings
+          if git diff --cached --quiet; then
+            echo "Localizable.xcstrings is up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: String Catalog を同期する（scripts/sync-strings.sh を CI で回した）"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: keep the Debug app
+        run: ditto -c -k --keepParent .build/DerivedData/Build/Products/Debug/Taskboard.app "$RUNNER_TEMP/Taskboard-debug.zip"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Taskboard-debug
+          path: ${{ runner.temp }}/Taskboard-debug.zip
+          retention-days: 3
