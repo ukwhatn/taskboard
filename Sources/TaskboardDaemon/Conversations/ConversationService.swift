@@ -270,10 +270,7 @@ public actor ConversationService {
             }
             attaching.append((conversation, process))
         }
-        // 引き取りはそれぞれ控えの読み直しを待つので、並べて待つ（1 本ずつ待つと、会話の数だけ引き取りが遅れる）
-        await withTaskGroup(of: Void.self) { group in
-            for (conversation, process) in attaching { group.addTask { await conversation.attach(process: process) } }
-        }
+        await attachAll(attaching)
         // 控えの読み直しを待つ間に起こした会話は、最初の一覧に無い。一覧を取り直して、まだ無い会話だけを止まったことにする
         let unseen = ((try? environment.store.conversations()) ?? []).filter { $0.runnerValue == .host && !seen.contains($0.id) }
         let present = unseen.isEmpty ? [] : Set(((try? await host.list()) ?? processes).map(\.key))
@@ -287,6 +284,40 @@ public actor ConversationService {
         hostReconciled = true
         // 引き取った会話が空いていれば、daemon が止まっている間に届いた回答を入れる
         for (id, conversation) in conversations where await conversation.isIdle { await becameIdle(id) }
+    }
+
+    /// 引き取りで同時に読み直す控えの合計の上限（host の 1 行の数え方で、JSON に包む前のバイト数）
+    static let attachReplayBudget = 16 << 20
+
+    /// 引き取りはそれぞれ控えの読み直しを待つので、並べて待つ（1 本ずつ待つと、会話の数だけ引き取りが遅れる）。
+    /// ただし host は読み直しの控えを接続の送り口に読まれるより先に積み、積んだ量が上限（`AgentHostSink.limit`）を超えると接続を切る。
+    /// 終わった子の控えも host に残るので、全部を一度に読み直すと上限を超え、送りかけの 1 行が途中で切れて届き、引き取りと突き合わせが
+    /// 「接続が切れた」で失敗していた。読み直す控え（`keptBytes`）の合計が `attachReplayBudget` を超えないように入れ、
+    /// 1 つで超える控えは、ほかに読み直していないときに入れる。生きている子を先にする
+    private func attachAll(_ attaching: [(any LiveConversation, AgentHostProcessInfo)]) async {
+        guard !attaching.isEmpty else { return }
+        let began = ContinuousClock.now
+        defer {
+            environment.logger.info("conversations attached", metadata: [
+                "count": "\(attaching.count)", "bytes": "\(attaching.reduce(0) { $0 + $1.1.keptBytes })", "elapsed": "\(ContinuousClock.now - began)",
+            ])
+        }
+        var queue = attaching.sorted { ($0.1.alive ? 0 : 1, $0.1.keptBytes) < ($1.1.alive ? 0 : 1, $1.1.keptBytes) }[...]
+        await withTaskGroup(of: Int.self) { group in
+            var reading = 0
+            while let (conversation, process) = queue.first {
+                if reading > 0, reading + process.keptBytes > Self.attachReplayBudget {
+                    reading -= await group.next() ?? reading
+                    continue
+                }
+                queue.removeFirst()
+                reading += process.keptBytes
+                group.addTask {
+                    await conversation.attach(process: process)
+                    return process.keptBytes
+                }
+            }
+        }
     }
 
     // MARK: 入口

@@ -14,6 +14,8 @@ protocol ConversationShell: ConversationRecordKeeping, LiveConversation {
     var inboxStream: AsyncStream<AgentHostNotice> { get }
     /// host の知らせを 1 つ読む（engine ごと）
     func handle(_ notice: AgentHostNotice) async
+    /// 繋ぎ直して受け直した後（engine ごと。既定は何もしない）
+    func resubscribed() async
     var replayWaiters: [CheckedContinuation<Void, Never>] { get set }
     var resultWaiters: [CheckedContinuation<Void, Never>] { get set }
     var exitWaiters: [CheckedContinuation<Void, Never>] { get set }
@@ -106,6 +108,7 @@ extension ConversationShell {
             return
         }
         if child == .running(acceptsInput: false) { try? await shared.host.closeInput(key: id) }
+        await resubscribed()
     }
 
     /// host に自分の key の生きた子があれば、起こし直さずに引き取る（daemon が起き直した後、突き合わせより先に起こす口が来たとき。
@@ -129,6 +132,8 @@ extension ConversationShell {
         guard (try? writeRecord { $0.trimmedThrough = max($0.trimmedThrough, seq) }) != nil else { return }
         try? await shared.host.trim(key: id, through: seq)
     }
+
+    func resubscribed() async {}
 }
 
 // MARK: 出来事と購読

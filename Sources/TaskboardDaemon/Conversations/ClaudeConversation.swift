@@ -2529,7 +2529,20 @@ actor ClaudeConversation {
             publishState()
         } catch {
             context.logger.warning("conversation reconcile failed", metadata: ["conversation": .string(id), "error": "\(error)"])
+            // host との接続が切れて送れなかった。突き合わせないと CLI の状態（session_state）を知らず、入力待ちでも静かと判定されないので、
+            // 繋ぎ直して受け直した後（`resubscribed`）か次の行でやり直す
+            // （host が断ったときは繋ぎ直しが来ないので、印を立てない。立てると静かにならないまま残る）
+            switch error as? AgentHostClient.Failure {
+            case .notConnected, .disconnected: needsReconcile = true
+            default: break
+            }
         }
+    }
+
+    /// 繋ぎ直して受け直した。引き取りか突き合わせが切れて途中で終わっていれば、読み直しの後にやり直す
+    /// （読み直す行が残っていなければ、行の側の契機（`handle`）が来ない）
+    func resubscribed() async {
+        if needsReconcile, child.isRunning, appliedSeq >= replayThrough { await reconcileSoon() }
     }
 
     /// 子が終わった。`observed` は控えの行で終わりを見た（host が起き直したときは見ていない）
