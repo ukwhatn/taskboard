@@ -138,8 +138,8 @@ enum UsageLines {
             let sidechain = object["isSidechain"] as? Bool ?? false
             out.responses.append(
                 .init(
-                    at: at, engine: .claude, session: session, model: model, tokens: tokens,
-                    context: sidechain ? nil : tokens.input + tokens.cacheWrite + tokens.cacheRead, cwd: object["cwd"] as? String))
+                    at: at, engine: .claude, session: session, model: model, tokens: tokens, context: sidechain ? nil : claudeContext(usage, tokens),
+                    cwd: object["cwd"] as? String))
         case "user":
             guard let text = (object["message"] as? [String: Any])?["content"] as? String, let name = commandName(text), !excludedCommands.contains(name) else { return }
             out.events.append(.init(at: at, engine: .claude, session: session, kind: .skill, name: name, source: UsageHistory.SkillSource.command.rawValue))
@@ -241,6 +241,16 @@ enum UsageLines {
     }
 
     private static let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+
+    /// 応答の入力の大きさ（コンテキスト）。1 つの応答の中で advisor を呼ぶと、本筋の推論が advisor の前と後の 2 回になり、
+    /// 最上位の usage はその 2 回の合計を書く（advisor の分は `advisor_message` の回にだけあり、合計に入らない）。
+    /// 合計から数えると実際のおよそ 2 倍になり、自動の圧縮の窓を超える値が最大コンテキストに出ていた。
+    /// `iterations` があれば最後の本筋の回（`type` が `message`）の入力を使う
+    static func claudeContext(_ usage: [String: Any], _ total: TokenCounts) -> Int {
+        let main = (usage["iterations"] as? [[String: Any]] ?? []).filter { ($0["type"] as? String ?? "message") == "message" }
+        guard let last = main.last else { return total.input + total.cacheWrite + total.cacheRead }
+        return int(last["input_tokens"]) + int(last["cache_creation_input_tokens"]) + int(last["cache_read_input_tokens"])
+    }
 
     private static func int(_ value: Any?) -> Int { optionalInt(value) ?? 0 }
 

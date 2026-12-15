@@ -814,6 +814,11 @@ Claude Code と Codex の OpenTelemetry の代わりに、transcript と rollout
   - Claude Code は assistant の行の `usage`
   - 1 つの応答が content の塊ごとの行に分かれ、同じ `message.id` と usage を繰り返すので、id で 1 回にする。`<synthetic>` は除く
   - Codex は `token_count` の `last_token_usage`。累計の `total_tokens` が変わったときだけ数え、input から cached を差し引く
+- セッションの最大コンテキスト（`usageSession` の `maxContext`）: 本筋の応答の入力（入力・キャッシュ書き・キャッシュ読み）の最大
+  - Claude Code は、`usage.iterations` があれば最後の本筋の回（`type` が `message`）の入力を使う
+  - 応答の中で advisor を呼ぶと、本筋の推論が advisor の前と後の 2 回になり、最上位の usage はその 2 回の合計を書くためである（advisor の回は `advisor_message` で、合計に入らない）。合計から数えると実際のおよそ 2 倍になっていた
+  - 記録は大きいほうを残すので、直す前に記録した値は直らない
+  - Codex は `last_token_usage` の input
 - スキル（`usageEvent` の `skill`）
   - Claude Code は、Skill の tool_use の `input.skill`（モデル）と、人の発言の `<command-name>/x</command-name>`（/コマンド。組み込みのコマンドは除く）
   - Codex は、`SKILL.md` を読むコマンドの呼び出し
