@@ -47,6 +47,8 @@ daemon が持たないもの:
 - `serve`: 前景で daemon を起こす。127.0.0.1:5780
 - `install-launchd`: `~/Library/LaunchAgents/` に daemon（`uk.whatn.taskboardd`）と agent host（`uk.whatn.taskboard-agent-host`）の plist を作って load する
   - herdr server の job（`uk.whatn.taskboard-herdr`）が残っていれば、降ろして plist を消す
+- `install-hooks`: `~/.claude/settings.json` の hooks を taskboard に向ける（backup を取ってから書く。無ければ作る）。`--dry-run` は差分だけを出し、`--exit-code` を付けると変更があれば 1 で終わる
+- `install-mcp`: Claude Code に taskboard の MCP サーバーを user の scope で登録する（`claude mcp add`。登録済みなら何もしない）。`claude` はログインシェルの PATH で探し、無ければ 3 で終わる
 - `debug state`: 動いている daemon の `/v1/state`
 - `import taskherd`: `~/.local/state/taskherd/tasks.json` をボード "default" に取り込む（冪等。`--file` / `--config` / `--board`）
 - `backup --label manual`: `~/Library/Application Support/taskboard/backups/` に 3 世代残す

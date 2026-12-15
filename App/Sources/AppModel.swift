@@ -289,6 +289,10 @@ final class AppModel {
     private(set) var orchestratorBusy = false
     /// ⌘K の「オーケストレーターに指示…」のシート（Mac だけ）
     var orchestratorSheet: OrchestratorTarget?
+    #if os(macOS)
+    /// 初回の画面（同梱の CLI でこのMacにインストールする。`AppModel+Setup.swift`）
+    var setup: AppSetup?
+    #endif
     /// シートで選んだ送り先。選ぶまでは見ている画面のマシン（`orchestratorMachine`）
     var orchestratorTarget: MachineID?
     /// 設定の接続先の「iPhone・iPad を追加」の QR のシート
@@ -341,6 +345,7 @@ final class AppModel {
             connect(url: url, tokenFile: URL(fileURLWithPath: NSString(string: tokenFile).expandingTildeInPath))
         } else {
             connectLocalDaemon()
+            checkSetup()
         }
         if options.scenario == nil {
             appearanceOverride = prefs.appearance.colorScheme

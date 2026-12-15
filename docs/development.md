@@ -311,6 +311,21 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
   - 止まりは 1 時間に 10 件・溜まりは 50 件まで、7 日で捨てる
   - fixtures・test host・snapshot test は見張らないが、`--watchdog` を付けると fixtures でも見張る（`ios-hang-check.sh` が使う）
 
+## 配布
+
+`.github/workflows/release.yml` が、main への push のたびに GitHub Actions の `xcode-27` の runner で Mac のアプリをビルドし、Releases に `Taskboard.dmg` を出す。この Mac と Studio ではビルドしない。
+
+- 文書・`*.md`・`plugin/`・`.claude-plugin/`・`scripts/plugin/`・スキルを写す workflow だけの変更では動かない。新しい push が来たら前の実行を取り消す
+- 版は `0.1.<実行の番号>`（アプリの `MARKETING_VERSION`）で、tag `v0.1.<番号>` は公開のときに `gh release create` が打つ
+- CLI（`swift build -c release`）をアプリの `Contents/Helpers/taskboard` に、resource の bundle を `Contents/Resources/cli/` に入れ、外側だけを署名し直す。アプリの初回の画面がここから入れる（[app/setup.md](app/setup.md)）
+- 署名は Developer ID Application（Team `94PKPCFVNL`）と hardened runtime。アプリを公証して staple し、dmg を作って署名し、dmg も公証して staple する
+- secrets（repo の Actions secrets。値はログに出ない）
+  - `MACOS_CERTIFICATE_P12`: Developer ID Application の証明書と秘密鍵の .p12 を base64 にしたもの。`MACOS_CERTIFICATE_PASSWORD` はその .p12 のパスワード
+  - `NOTARY_KEY_P8`: 公証に使う App Store Connect の API の鍵（.p8 の中身）。`NOTARY_KEY_ID`・`NOTARY_ISSUER_ID` は鍵の ID と Issuer ID
+  - `MACOS_CERTIFICATE_P12` と `NOTARY_KEY_P8` が無ければ ad hoc で作り、公開せずに dmg を artifact に 3 日残す
+- 手動の実行（workflow_dispatch）は、`publish` を選ばなければ公開しない。ブランチで動かせば、push の前にビルドが通るかを見られる
+- 公開の版の hardened runtime では、マイクに `com.apple.security.device.audio-input` の entitlement が要る（`App/project.yml`）
+
 ## プラグインのスキル
 
 taskboard の会話が使うスキルは、Claude Code のプラグインで配る（`/plugin marketplace add ukwhatn/taskboard`）。marketplace は根の `.claude-plugin/marketplace.json`、プラグインは `plugin/`。

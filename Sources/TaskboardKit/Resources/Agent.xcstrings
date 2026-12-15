@@ -11507,6 +11507,94 @@
         }
       }
     },
+    "cli.installHooks.exitCode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "--dry-run と一緒に使う。変更があれば終了コード 1 で終わる"
+          }
+        }
+      }
+    },
+    "cli.installMCP.added" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "taskboard の MCP サーバーを登録した（claude mcp add --scope user）"
+          }
+        }
+      }
+    },
+    "cli.installMCP.configuration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code に taskboard の MCP サーバー（~/.local/bin/taskboard mcp）を user の scope で登録する。登録済みなら何もしない"
+          }
+        }
+      }
+    },
+    "cli.installMCP.dryRun" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登録せずに、実行するコマンドだけを出力する"
+          }
+        }
+      }
+    },
+    "cli.installMCP.exists" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "taskboard の MCP サーバーは登録済み。変更なし"
+          }
+        }
+      }
+    },
+    "cli.installMCP.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "claude mcp add が {{status}} で終わった: {{output}}"
+          }
+        }
+      }
+    },
+    "cli.installMCP.noClaude" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "claude がログインシェルの PATH に無い。Claude Code をインストールしてから実行する"
+          }
+        }
+      }
+    },
+    "cli.installMCP.wouldAdd" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行する: {{command}}"
+          }
+        }
+      }
+    },
     "cli.mcp.core.configuration" : {
       "extractionState" : "manual",
       "localizations" : {

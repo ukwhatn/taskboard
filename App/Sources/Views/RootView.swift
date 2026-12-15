@@ -32,6 +32,7 @@ struct RootView: View {
         .sheet(isPresented: $model.paletteOpen) { CommandPalette() }
         #if os(macOS)
         .sheet(item: $model.orchestratorSheet) { target in OrchestratorSheet(machine: target.machine) }
+        .sheet(item: $model.setup) { setup in SetupSheet(setup: setup) }
         #endif
         .sheet(isPresented: $model.shortcutsOpen) { ShortcutOverlay() }
         .sheet(item: $model.scheduleSheet) { draft in ScheduleForm(draft: draft) }

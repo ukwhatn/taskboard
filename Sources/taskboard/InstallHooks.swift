@@ -1,6 +1,7 @@
 import ArgumentParser
 import Foundation
 import TaskboardDaemon
+import TaskboardKit
 
 /// `~/.claude/settings.json` の hooks を taskboard に向ける。
 /// backup → 構造的に編集 → JSON として読み直す → `taskboard hook session` を空打ち → 失敗なら backup から復元。
@@ -17,6 +18,10 @@ struct InstallHooks: AsyncParsableCommand {
     @Flag(name: .long, help: "書き換えずに差分だけ出す")
     var dryRun = false
 
+    /// アプリの初回の画面が、変更があるか（承認を求めるか）を出力の文でなく終了コードで見分けるため
+    @Flag(name: .long, help: ArgumentHelp(Copy.text("cli.installHooks.exitCode")))
+    var exitCode = false
+
     func run() async throws {
         let executable = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
         guard executable.path.hasPrefix("/") else { throw ValidationError("実行ファイルの絶対パスを解決できない。絶対パスで起動する") }
@@ -30,7 +35,10 @@ struct InstallHooks: AsyncParsableCommand {
             print("hooks は既に taskboard 向き。変更なし")
             return
         }
-        if dryRun { return }
+        if dryRun {
+            if exitCode { throw ExitCode(1) }
+            return
+        }
 
         let backup = try await Self.apply(plan: plan, edit: edit, settingsURL: settingsURL, backupDirectory: paths.backupDirectory) {
             try await Self.probe(executable: link, common: common)
@@ -142,6 +150,10 @@ struct HooksEdit {
     let url: URL
 
     static func load(_ url: URL) throws -> HooksEdit {
+        // Claude Code を入れたばかりの Mac には settings.json が無い。空の設定として扱い、書くときに作る
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            return HooksEdit(root: [:], originalData: Data("{}\n".utf8), url: url)
+        }
         let data = try Data(contentsOf: url)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw ValidationError("\(url.path) の最上位がオブジェクトでない")
@@ -165,6 +177,7 @@ struct HooksEdit {
         var unchanged: Bool
 
         func write(to url: URL) throws {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data((JSONPretty.render(root) + "\n").utf8).write(to: url, options: .atomic)
         }
     }
