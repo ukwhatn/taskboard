@@ -1,6 +1,7 @@
 # main への push のたびに、Mac のアプリ（CLI と daemon を同梱）をビルドし、Developer ID で署名・公証して、
 # tag v0.1.<実行の番号> と Releases の Taskboard.dmg を作る（docs/development.md「配布」）。
 # 署名の secrets が無いときは ad hoc で作るだけで、公開しない。手動の実行（workflow_dispatch）は、publish を選ばなければ公開しない
+# （署名の secrets があれば署名・公証・staple までは行い、dmg を artifact に残す。公開の前に公証まで通るかを確かめられる）
 name: release
 
 on:
@@ -112,8 +113,9 @@ jobs:
           codesign --verify --strict --deep --verbose=2 "$app"
           ditto "$app" "$RUNNER_TEMP/out/Taskboard.app"
 
+      # 公証は公開しない実行でも行う（公開の前に、手動の実行で公証まで通るかを確かめるため）
       - name: notarize the app
-        if: env.HAS_SIGNING == 'true' && env.PUBLISH == 'true'
+        if: env.HAS_SIGNING == 'true'
         env:
           NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
@@ -137,7 +139,7 @@ jobs:
           if [ -n "${SIGN_IDENTITY:-}" ]; then codesign --sign "$SIGN_IDENTITY" --timestamp Taskboard.dmg; fi
 
       - name: notarize the dmg
-        if: env.HAS_SIGNING == 'true' && env.PUBLISH == 'true'
+        if: env.HAS_SIGNING == 'true'
         env:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
