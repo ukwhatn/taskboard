@@ -323,7 +323,7 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
   - `MACOS_CERTIFICATE_P12`: Developer ID Application の証明書と秘密鍵の .p12 を base64 にしたもの。`MACOS_CERTIFICATE_PASSWORD` はその .p12 のパスワード
   - `NOTARY_KEY_P8`: 公証に使う App Store Connect の API の鍵（.p8 の中身）。`NOTARY_KEY_ID`・`NOTARY_ISSUER_ID` は鍵の ID と Issuer ID
   - `MACOS_CERTIFICATE_P12` と `NOTARY_KEY_P8` が無ければ ad hoc で作り、公開せずに dmg を artifact に 3 日残す
-- 手動の実行（workflow_dispatch）は、`publish` を選ばなければ公開しない。ブランチで動かせば、push の前にビルドが通るかを見られる
+- 手動の実行（workflow_dispatch）は、`publish` を選ばなければ公開しない。署名の secrets があれば署名・公証・staple までは行い、dmg を artifact に 3 日残すので、公開の前に公証まで通るかを見られる。ブランチで動かせば、push の前にビルドが通るかを見られる
 - 公開の版の hardened runtime では、マイクに `com.apple.security.device.audio-input` の entitlement が要る（`App/project.yml`）
 
 ## プラグインのスキル
