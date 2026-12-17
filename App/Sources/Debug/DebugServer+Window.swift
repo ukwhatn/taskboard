@@ -261,7 +261,9 @@ extension DebugServer {
                 let item = outline.item(atRow: row)
                 let cell = outline.rowView(atRow: row, makeIfNecessary: false)
                 return [
+                    // name は model の読み上げの名前（窓の外で行の view が無くても引ける）。label は置いた行の view から読む
                     "row": row, "id": (item as? SidebarOutlineView.Coordinator.Box)?.node.id ?? "",
+                    "name": (item as? SidebarOutlineView.Coordinator.Box).map { model.sidebarOutlineLabel($0.node) } ?? "",
                     "level": outline.level(forRow: row), "expandable": outline.isExpandable(item), "expanded": outline.isItemExpanded(item),
                     "label": cell.map(Self.accessibilityText) ?? "", "frame": screen(outline.rect(ofRow: row)),
                     "triangle": screen(outline.frameOfOutlineCell(atRow: row)),

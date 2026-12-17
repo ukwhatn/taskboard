@@ -29,12 +29,12 @@ t = next(r for r in json.load(sys.stdin)['rows'] if r['id'] == sys.argv[1])['tri
         read -r x y; ui_post /click "{\"x\": $x, \"y\": $y}" >/dev/null; }
     sleep 1
 }
-# 節の id の行の読み上げの名前に、対応待ちの数（「対応待ちN件」）があるか。名前は窓の中の行だけが持つ
+# 節の id の行の読み上げの名前（model の名前。窓の外の行も引ける）に、対応待ちの数（「対応待ちN件」）があるか
 has_waiting() {
     ui_get /outline | python3 -c "
 import json,sys
 r = next((r for r in json.load(sys.stdin)['rows'] if r['id'] == sys.argv[1]), None)
-print('none' if r is None or not r['label'] else 'yes' if '対応待ち' in r['label'] else 'no')" "$1"
+print('none' if r is None else 'yes' if '対応待ち' in r['name'] else 'no')" "$1"
 }
 row_expanded() { ui_get /outline | python3 -c 'import json,sys; print(next((r["expanded"] for r in json.load(sys.stdin)["rows"] if r["id"] == sys.argv[1]), None))' "$1"; }
 
