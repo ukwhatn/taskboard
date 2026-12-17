@@ -64,46 +64,60 @@ struct ConversationBoardSurface: View {
     /// 案件を選んで絞っている（空のときの文を分ける）
     let filtered: Bool
 
-    /// 面の大きさ。列の数と、実行中を札にするかを決める
+    /// 面の大きさ。列の数と、実行中を札にするかを決める。スクロールの面でなく、中身に大きさを聞かない `FillContainer` で測る
+    /// （札の幅をここから決めるので、面で測ると札に押されて面が広がり、測り直しが止まらなかった。legacy のスクロールバーの 17pt ずつ広がり続けて起動で固まった）
     @State private var viewport: CGSize = .zero
+    /// 常に出る（legacy の）縦のスクロールバーの幅。マウスを繋ぐと legacy になり、中身の幅がこの分狭くなる
+    @State private var scrollerWidth = ScrollerGutter.width
+
+    /// 中身を置ける幅（面からスクロールバーを除いた幅）
+    private var contentWidth: CGFloat { max(0, viewport.width - scrollerWidth) }
     /// ↑↓←→ / hjkl / ↩ / Space / ⌘Y（権限の許可）/ Esc を受ける。端末やチャットの入力にフォーカスがある間は、そちらがキーを取る
     @FocusState private var keyboardFocused: Bool
 
     var body: some View {
-        let width = max(0, viewport.width - inset * 2)
+        let width = max(0, contentWidth - inset * 2)
         let columns = AppModel.tileColumns(width: width)
         let layout = AppModel.conversationBoardLayout(tiles, viewport: CGSize(width: width, height: viewport.height))
         let empty = tiles.waiting.isEmpty && tiles.documents.isEmpty && tiles.running.isEmpty && tiles.unread.isEmpty && tiles.idle.isEmpty
         ScrollViewReader { proxy in
-            ScrollView {
-                if empty {
-                    EmptyState(filtered ? String(localized: "この案件の会話はありません") : String(localized: "会話はありません"), symbol: "bubble.left.and.bubble.right")
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, Space.section)
-                } else {
-                    VStack(alignment: .leading, spacing: Space.section) {
-                        if !layout.waiting.isEmpty {
-                            section(String(localized: "対応待ち"), count: layout.waiting.count) { grid(layout.waiting, columns: columns) }
+            FillContainer {
+                ScrollView {
+                    if empty {
+                        EmptyState(filtered ? String(localized: "この案件の会話はありません") : String(localized: "会話はありません"), symbol: "bubble.left.and.bubble.right")
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, Space.section)
+                    } else {
+                        VStack(alignment: .leading, spacing: Space.section) {
+                            if !layout.waiting.isEmpty {
+                                section(String(localized: "対応待ち"), count: layout.waiting.count) { grid(layout.waiting, columns: columns) }
+                            }
+                            if !tiles.running.isEmpty {
+                                section(String(localized: "実行中"), count: tiles.running.count) { running(layout.running, columns: columns) }
+                            }
+                            if !layout.unread.isEmpty {
+                                section(String(localized: "未読"), count: layout.unread.count) { lines(layout.unread, kind: .unread) }
+                            }
+                            if !layout.idle.isEmpty { idle(layout.idle) }
                         }
-                        if !tiles.running.isEmpty {
-                            section(String(localized: "実行中"), count: tiles.running.count) { running(layout.running, columns: columns) }
-                        }
-                        if !layout.unread.isEmpty {
-                            section(String(localized: "未読"), count: layout.unread.count) { lines(layout.unread, kind: .unread) }
-                        }
-                        if !layout.idle.isEmpty { idle(layout.idle) }
+                        // 札の幅は面の幅から決めるので、中身の幅で面を縮めない
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, inset)
+                        .padding(.vertical, Space.block)
                     }
-                    // 札の幅は面の幅から決めるので、中身の幅で面を縮めない
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, inset)
-                    .padding(.vertical, Space.block)
                 }
+                .background { ConversationBoardScroller(proxy: proxy, keyboardFocused: $keyboardFocused) }
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
                 viewport = size
-                model.tileViewport = CGSize(width: max(0, size.width - inset * 2), height: size.height)
+                model.tileViewport = CGSize(width: max(0, size.width - scrollerWidth - inset * 2), height: size.height)
             }
-            .background { ConversationBoardScroller(proxy: proxy, keyboardFocused: $keyboardFocused) }
+            #if os(macOS)
+            .onReceive(NotificationCenter.default.publisher(for: NSScroller.preferredScrollerStyleDidChangeNotification)) { _ in
+                scrollerWidth = ScrollerGutter.width
+                model.tileViewport.width = max(0, viewport.width - scrollerWidth - inset * 2)
+            }
+            #endif
         }
         .focusable()
         .focusEffectDisabled()
@@ -137,7 +151,7 @@ struct ConversationBoardSurface: View {
     /// LazyVGrid にしない: 広げた札がメッセージを読み込んで伸びても行の高さを測り直さず、下の節に重なった。並ぶのは対応待ちと、画面に収まると判定した実行中だけなので遅延は要らない
     private func grid(_ list: [WaitingTile], columns: Int) -> some View {
         let count = max(1, columns)
-        let width = max(0, (viewport.width - inset * 2 - Space.block * CGFloat(count - 1)) / CGFloat(count))
+        let width = max(0, (contentWidth - inset * 2 - Space.block * CGFloat(count - 1)) / CGFloat(count))
         let rows = stride(from: 0, to: list.count, by: count).map { Array(list[$0..<min(list.count, $0 + count)]) }
         return VStack(alignment: .leading, spacing: Space.block) {
             ForEach(rows, id: \.first?.id) { row in
@@ -254,6 +268,17 @@ struct ConversationBoardSurface: View {
             }
         }
         return .handled
+    }
+}
+
+/// 常に出る（legacy の）縦のスクロールバーの幅。overlay（トラックパッドだけ）なら 0
+enum ScrollerGutter {
+    static var width: CGFloat {
+        #if os(macOS)
+        NSScroller.preferredScrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
+        #else
+        0
+        #endif
     }
 }
 
