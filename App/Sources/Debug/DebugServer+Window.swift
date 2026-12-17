@@ -246,7 +246,7 @@ extension DebugServer {
             return .json(404, ["error": "macOS だけ"])
             #endif
         case ("GET", "/outline"):
-            // 主ウィンドウのサイドバー（Mac は SidebarOutlineView の NSOutlineView、iPad は SidebarCollection）の行。段・開いているか・読み上げの名前と、行と開閉の三角の位置（画面の座標。/click と同じ）、選んでいる行。
+            // 主ウィンドウのサイドバー（Mac は SidebarOutlineView の NSOutlineView、iPad は SidebarCollection）の行。節の id・段・開いているか・読み上げの名前と、行と開閉の三角の位置（画面の座標。/click と同じ）、選んでいる行。
             // SwiftUI の開閉の状態（AppModel）でなく、画面の上で開いているかを見る
             #if os(macOS)
             guard let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }), let content = window.contentView,
@@ -261,7 +261,8 @@ extension DebugServer {
                 let item = outline.item(atRow: row)
                 let cell = outline.rowView(atRow: row, makeIfNecessary: false)
                 return [
-                    "row": row, "level": outline.level(forRow: row), "expandable": outline.isExpandable(item), "expanded": outline.isItemExpanded(item),
+                    "row": row, "id": (item as? SidebarOutlineView.Coordinator.Box)?.node.id ?? "",
+                    "level": outline.level(forRow: row), "expandable": outline.isExpandable(item), "expanded": outline.isItemExpanded(item),
                     "label": cell.map(Self.accessibilityText) ?? "", "frame": screen(outline.rect(ofRow: row)),
                     "triangle": screen(outline.frameOfOutlineCell(atRow: row)),
                 ]

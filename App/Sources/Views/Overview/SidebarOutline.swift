@@ -11,6 +11,7 @@ struct SidebarOutlineNode: Identifiable, Equatable {
         case machine(fleetID: String)
         case board(MachineID, String)
         case column(label: String, count: Int)
+        /// 状態で分けた組と、lead・ピン留めの組の中のマシンと案件の段
         case group(label: String, count: Int)
         case task(TaskKey, status: TaskRowStatus?)
         case note(String)
@@ -34,6 +35,12 @@ struct SidebarOutlineNode: Identifiable, Equatable {
     /// 開閉できる節なら今の開閉。開閉できない行は nil
     var expanded: Bool?
     var reorder: Reorder?
+    /// 中にある対応待ちのタスクの数（マシン・案件の行と、lead・ピン留めの組の中のマシンと案件の段。ほかは 0）。数え方はタスクの行の自分の番の印と同じ
+    var waiting = 0
+
+    /// 見出しに出す対応待ちの数（`SidebarWaitingMark` と読み上げの名前）。畳んでいるときだけ出し、開いていれば 0
+    /// （開いていれば中のタスクの行の印で見える。2026-12-17 のユーザーの指示）
+    var waitingMark: Int { expanded == false ? waiting : 0 }
 
     /// 選ぶと開く行き先。選べない行（見出し・注記）は nil
     var destination: SidebarOutlineDestination? {
@@ -66,9 +73,7 @@ extension AppModel {
             let id = "lead"
             roots.append(SidebarOutlineNode(
                 id: id, kind: .lead(count: leads.count),
-                children: leads.map {
-                    SidebarOutlineNode(id: "\(id)/\($0.machine.rawValue)/\($0.number)", kind: .task($0.id, status: rowStatus(of: $0, waiting: waiting[$0.id] ?? [])), reorder: .lead)
-                },
+                children: groupNodes(leads, group: id, reorder: .lead, waiting: waiting),
                 expanded: isSidebarNodeExpanded(id)))
         }
         let pinned = pinnedSidebarTasks()
@@ -76,10 +81,7 @@ extension AppModel {
             let id = "pinned"
             roots.append(SidebarOutlineNode(
                 id: id, kind: .pinned(count: pinned.count),
-                // 組の行の id は組の名前を含める。同じタスクが木の列にも出るので、TaskKey だけでは行が 2 つになる
-                children: pinned.map {
-                    SidebarOutlineNode(id: "\(id)/\($0.machine.rawValue)/\($0.number)", kind: .task($0.id, status: rowStatus(of: $0, waiting: waiting[$0.id] ?? [])), reorder: .pinned)
-                },
+                children: groupNodes(pinned, group: id, reorder: .pinned, waiting: waiting),
                 expanded: isSidebarNodeExpanded(id)))
         }
         for machine in orderedMachines {
@@ -89,6 +91,35 @@ extension AppModel {
             roots.append(SidebarOutlineNode(id: "no-machine", kind: .noMachine))
         }
         return roots
+    }
+
+    /// lead・ピン留めの組の中身。下の木と同じくマシン → 案件 → タスクに分け、マシンと案件の段も畳める（`toggledSidebarNodes`。初めは開く）。
+    /// マシンと案件はサイドバーの順（`orderedMachines`・`orderedBoards`）で、サイドバーに出さない案件（保管した案件）は後ろに組の並びで出てきた順。案件の中は組の並び。
+    /// 段の id は組の名前に `-machine`・`-board` を付け、タスクの行の id（`lead/<machine>/<番号>`）と重ねない。タスクの行の id は組の名前を含める（同じタスクが木の列にも出るので、TaskKey だけでは行が 2 つになる）
+    private func groupNodes(_ tasks: [BoardTask], group: String, reorder: SidebarOutlineNode.Reorder, waiting: [TaskKey: [InboxItem]]) -> [SidebarOutlineNode] {
+        var seen: Set<MachineID> = []
+        return orderedMachines.compactMap { entry -> SidebarOutlineNode? in
+            let (fleetID, state) = (entry.id, entry.state)
+            guard let machine = state.machine?.id, seen.insert(machine).inserted else { return nil }
+            let mine = tasks.filter { $0.machine == machine }
+            guard !mine.isEmpty else { return nil }
+            var boards = orderedBoards(state, fleetID: fleetID).map(\.id).filter { board in mine.contains { $0.boardID == board } }
+            for task in mine where !boards.contains(task.boardID) { boards.append(task.boardID) }
+            let boardNodes = boards.map { board -> SidebarOutlineNode in
+                let rows = mine.filter { $0.boardID == board }
+                let id = "\(group)-board/\(machine.rawValue)/\(board)"
+                return SidebarOutlineNode(
+                    id: id, kind: .group(label: state.boards[board]?.name ?? board, count: rows.count),
+                    children: rows.map {
+                        SidebarOutlineNode(id: "\(group)/\(machine.rawValue)/\($0.number)", kind: .task($0.id, status: rowStatus(of: $0, waiting: waiting[$0.id] ?? [])), reorder: reorder)
+                    },
+                    expanded: isSidebarNodeExpanded(id), waiting: rows.filter { waiting[$0.id] != nil }.count)
+            }
+            let id = "\(group)-machine/\(fleetID)"
+            return SidebarOutlineNode(
+                id: id, kind: .group(label: machineName(fleetID: fleetID, state: state), count: mine.count),
+                children: boardNodes, expanded: isSidebarNodeExpanded(id), waiting: mine.filter { waiting[$0.id] != nil }.count)
+        }
     }
 
     private func machineNode(fleetID: String, state: MachineState, waiting: [TaskKey: [InboxItem]]) -> SidebarOutlineNode {
@@ -117,9 +148,10 @@ extension AppModel {
         if let machine = state.machine?.id, !unassigned(on: machine).isEmpty {
             children.append(SidebarOutlineNode(id: "unassigned/\(machine.rawValue)", kind: .unassigned(machine)))
         }
+        let machineID = state.machine?.id
         return SidebarOutlineNode(
             id: "machine/\(fleetID)", kind: .machine(fleetID: fleetID), children: children,
-            expanded: !collapsedMachines.contains(fleetID), reorder: .machines)
+            expanded: !collapsedMachines.contains(fleetID), reorder: .machines, waiting: waiting.keys.filter { $0.machine == machineID }.count)
     }
 
     private func boardNode(_ board: Board, state: MachineState, fleetID: String, waiting: [TaskKey: [InboxItem]], active: Set<Int>) -> SidebarOutlineNode {
@@ -133,7 +165,8 @@ extension AppModel {
         }
         return SidebarOutlineNode(
             id: SidebarNode.board(board.machine, board.id), kind: .board(board.machine, board.id), children: columns,
-            expanded: isSidebarBoardExpanded(board.machine, board.id), reorder: .boards(fleetID: fleetID))
+            expanded: isSidebarBoardExpanded(board.machine, board.id), reorder: .boards(fleetID: fleetID),
+            waiting: waiting.keys.filter { $0.machine == board.machine && state.tasks[$0]?.boardID == board.id }.count)
     }
 
     private func taskNode(_ task: BoardTask, status: TaskRowStatus?) -> SidebarOutlineNode {
@@ -171,10 +204,10 @@ extension AppModel {
         let group = siblings.filter { $0.reorder == reorder }
         guard let from = group.firstIndex(where: { $0.id == id }), (0...group.count).contains(index) else { return false }
         switch reorder {
-        case .lead:
-            moveSidebarTasks(in: .lead, from: [from], to: index)
-        case .pinned:
-            moveSidebarTasks(in: .pinned, from: [from], to: index)
+        case .lead, .pinned:
+            // 兄弟は同じマシン・案件の段の行。model も同じ範囲（`sidebarPeers`）の中で動かす
+            guard case .task(let key, _) = node.kind else { return false }
+            moveSidebarTask(key, in: reorder == .lead ? .lead : .pinned, to: index)
         case .machines:
             moveMachines(from: [from], to: index)
         case .boards(let fleetID):
@@ -220,12 +253,14 @@ extension AppModel {
             return "\(String(localized: "lead")) \(count)"
         case .pinned(let count):
             return "\(String(localized: "ピン留め")) \(count)"
-        case .column(let label, let count), .group(let label, let count):
+        case .column(let label, let count):
             return "\(label) \(count)"
+        case .group(let label, let count):
+            return withSidebarWaiting("\(label) \(count)", node)
         case .machine(let fleetID):
-            return fleet.machines[fleetID].map { machineName(fleetID: fleetID, state: $0) } ?? fleetID
+            return withSidebarWaiting(fleet.machines[fleetID].map { machineName(fleetID: fleetID, state: $0) } ?? fleetID, node)
         case .board(let machine, let id):
-            return fleet.board(id: id, on: machine)?.name ?? id
+            return withSidebarWaiting(fleet.board(id: id, on: machine)?.name ?? id, node)
         case .task(let key, let status):
             guard let task = fleet.task(for: key) else { return "#\(key.number)" }
             return ["#\(task.number) \(task.title)", status?.label, statusNote(of: task)].compactMap { $0 }.joined(separator: "、")
@@ -238,6 +273,12 @@ extension AppModel {
         case .settings:
             return String(localized: "設定")
         }
+    }
+
+    /// 読み上げの名前に、見出しに出している対応待ちの数（`waitingMark`）を足す
+    private func withSidebarWaiting(_ label: String, _ node: SidebarOutlineNode) -> String {
+        let waiting = node.waitingMark
+        return waiting > 0 ? [label, String(localized: "対応待ち\(waiting)件")].joined(separator: "、") : label
     }
 
     /// 行の右の数（List の `.badge` の数）。数の無い行と 0 は nil。`waiting` は対応待ちの数（橙）
