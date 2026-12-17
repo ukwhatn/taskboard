@@ -88,13 +88,15 @@ jobs:
           xcodegen generate
           identity="${SIGN_IDENTITY:--}"
           team="$([ -n "${SIGN_IDENTITY:-}" ] && echo "$TEAM_ID" || true)"
-          # ad hoc の署名は時刻の証明を付けられない
+          # ad hoc の署名は時刻の証明を付けられない。
+          # CODE_SIGN_INJECT_BASE_ENTITLEMENTS: Xcode は build でデバッグ用の get-task-allow を署名に足し、公証がそれを断る（2026-12-17）
           xcodebuild -quiet -project Taskboard.xcodeproj -scheme Taskboard -configuration Release \
             -destination 'generic/platform=macOS' -derivedDataPath "$DERIVED" \
             -disableAutomaticPackageResolution -skipMacroValidation -skipPackagePluginValidation \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             TASKBOARD_MAC_SIGN_IDENTITY="$identity" TASKBOARD_TEAM_ID="$team" \
             ENABLE_HARDENED_RUNTIME=YES OTHER_CODE_SIGN_FLAGS="${TIMESTAMP:---timestamp=none}" \
+            CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
             build
           test -d "$DERIVED/Build/Products/Release/Taskboard.app"
 
@@ -111,6 +113,11 @@ jobs:
           codesign --force --options runtime "$timestamp" --identifier uk.whatn.taskboard.cli --sign "$identity" "$app/Contents/Helpers/taskboard"
           codesign --force --options runtime "$timestamp" --preserve-metadata=entitlements,requirements,flags --sign "$identity" "$app"
           codesign --verify --strict --deep --verbose=2 "$app"
+          # 公証に出す前に、デバッグ用の entitlement が残っていないかを見る（署名し直しは前の entitlement を引き継ぐ）
+          for binary in "$app" "$app/Contents/Helpers/taskboard"; do
+            entitlements="$(codesign -d --entitlements - --xml "$binary" 2>/dev/null || true)"
+            case "$entitlements" in *get-task-allow*) echo "$binary の署名に get-task-allow がある"; exit 1;; esac
+          done
           ditto "$app" "$RUNNER_TEMP/out/Taskboard.app"
 
       # 公証は公開しない実行でも行う（公開の前に、手動の実行で公証まで通るかを確かめるため）
@@ -125,8 +132,7 @@ jobs:
           echo "NOTARY_KEY_FILE=$RUNNER_TEMP/notary.p8" >>"$GITHUB_ENV"
           cd "$RUNNER_TEMP/out"
           ditto -c -k --keepParent Taskboard.app Taskboard.zip
-          xcrun notarytool submit Taskboard.zip --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait --timeout 30m
-          xcrun stapler staple Taskboard.app
+          NOTARY_KEY_FILE="$RUNNER_TEMP/notary.p8" "$GITHUB_WORKSPACE/scripts/release/notarize.sh" Taskboard.zip Taskboard.app
           rm Taskboard.zip
 
       - name: make the dmg
@@ -145,8 +151,7 @@ jobs:
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
         run: |
           cd "$RUNNER_TEMP/out"
-          xcrun notarytool submit Taskboard.dmg --key "$NOTARY_KEY_FILE" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait --timeout 30m
-          xcrun stapler staple Taskboard.dmg
+          "$GITHUB_WORKSPACE/scripts/release/notarize.sh" Taskboard.dmg
           spctl --assess --type open --context context:primary-signature --verbose=2 Taskboard.dmg
 
       - name: publish
