@@ -23,7 +23,7 @@ print(next((str(w["number"]) for w in windows if not w["main"]), ""))')
         [ -n "$number" ] && break
         sleep 0.3
     done
-    check "初回の画面が出る（$stage）" "$([ -n "$number" ] && echo True || echo False)" True
+    check "初回の画面が出る（${stage}）" "$([ -n "$number" ] && echo True || echo False)" True
     if [ -n "$number" ]; then
         screencapture -x -o -l "$number" "$out/setup-$stage.png"
         echo "$out/setup-$stage.png"
