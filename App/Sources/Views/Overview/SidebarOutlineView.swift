@@ -80,6 +80,7 @@ struct SidebarOutlineView: NSViewRepresentable {
             }
             applying = true
             defer { applying = false }
+            var reopened = false
             if Self.shape(of: newRoots) != Self.shape(of: roots) {
                 roots = newRoots
                 rebox()
@@ -89,28 +90,22 @@ struct SidebarOutlineView: NSViewRepresentable {
                 var changed: [Box] = []
                 Self.walk(newRoots) { node in
                     guard let box = boxes[node.id], box.node != node else { return }
+                    if box.node.expanded != node.expanded { reopened = true }
                     box.node = node
                     changed.append(box)
                 }
                 roots = newRoots
-                // 出ている行はセルの中身をその場で差し替え、高さを測り直させる。reloadItem で差し替えると、
-                // 畳んだばかりのマシンの行・段で、増えた対応待ちの印の場所は空くのに印が描かれなかった（窓の大きさを変えるまで）
-                var resized = IndexSet()
-                for box in changed {
-                    let row = outline.row(forItem: box)
-                    if row >= 0, let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarOutlineCell {
-                        cell.show(SidebarOutlineRow(model: model, node: box.node))
-                        cell.setAccessibilityLabel(model.sidebarOutlineLabel(box.node))
-                        cell.needsLayout = true
-                        cell.needsDisplay = true
-                        resized.insert(row)
-                    } else {
-                        outline.reloadItem(box, reloadChildren: false)
-                    }
+                if !reopened {
+                    for box in changed { outline.reloadItem(box, reloadChildren: false) }
                 }
-                if !resized.isEmpty { outline.noteHeightOfRows(withIndexesChanged: resized) }
             }
             syncExpansion(roots, in: outline)
+            if reopened {
+                // 開閉が変わったときは、開閉を合わせた後に全部の行を作り直す。開閉した行だけを reloadItem で差し替えると、
+                // 畳んだばかりのマシンの行・段で、増えた対応待ちの印の場所は空くのに印が描かれなかった（全部を作り直すと描かれる）
+                outline.reloadData()
+                syncExpansion(roots, in: outline)
+            }
             syncSelection(selection, in: outline)
             if let scroll, scroll.serial != lastScrollSerial {
                 lastScrollSerial = scroll.serial
@@ -335,10 +330,7 @@ final class SidebarOutlineCell: NSTableCellView {
 
     func show(_ row: SidebarOutlineRow) {
         if let host {
-            // 開閉の動きの途中で差し替えても、増えた部品を動きで出さない
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) { host.rootView = row }
+            host.rootView = row
             return
         }
         let host = SidebarRowHost(rootView: row)
