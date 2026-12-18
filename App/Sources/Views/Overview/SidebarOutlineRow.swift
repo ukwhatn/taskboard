@@ -12,9 +12,6 @@ struct SidebarOutlineRow: View {
             #if os(macOS)
             .imageScale(.large)
             #endif
-            // 行の中身の差し替えに動きを付けない。開閉の動きの途中で差し替わると、増えた部品（畳んだ行の対応待ちの印）が
-            // 透明から出る動きを持ち、後ろの窓では動きが進まず描かれないまま残った（窓の大きさを変えるまで出なかった）
-            .transaction { $0.animation = nil }
             .environment(model)
     }
 }

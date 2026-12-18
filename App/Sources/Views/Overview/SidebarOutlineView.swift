@@ -93,7 +93,22 @@ struct SidebarOutlineView: NSViewRepresentable {
                     changed.append(box)
                 }
                 roots = newRoots
-                for box in changed { outline.reloadItem(box, reloadChildren: false) }
+                // 出ている行はセルの中身をその場で差し替え、高さを測り直させる。reloadItem で差し替えると、
+                // 畳んだばかりのマシンの行・段で、増えた対応待ちの印の場所は空くのに印が描かれなかった（窓の大きさを変えるまで）
+                var resized = IndexSet()
+                for box in changed {
+                    let row = outline.row(forItem: box)
+                    if row >= 0, let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false) as? SidebarOutlineCell {
+                        cell.show(SidebarOutlineRow(model: model, node: box.node))
+                        cell.setAccessibilityLabel(model.sidebarOutlineLabel(box.node))
+                        cell.needsLayout = true
+                        cell.needsDisplay = true
+                        resized.insert(row)
+                    } else {
+                        outline.reloadItem(box, reloadChildren: false)
+                    }
+                }
+                if !resized.isEmpty { outline.noteHeightOfRows(withIndexesChanged: resized) }
             }
             syncExpansion(roots, in: outline)
             syncSelection(selection, in: outline)
@@ -320,7 +335,10 @@ final class SidebarOutlineCell: NSTableCellView {
 
     func show(_ row: SidebarOutlineRow) {
         if let host {
-            host.rootView = row
+            // 開閉の動きの途中で差し替えても、増えた部品を動きで出さない
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { host.rootView = row }
             return
         }
         let host = SidebarRowHost(rootView: row)
