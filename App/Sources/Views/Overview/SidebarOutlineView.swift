@@ -80,6 +80,7 @@ struct SidebarOutlineView: NSViewRepresentable {
             }
             applying = true
             defer { applying = false }
+            var reopened = false
             if Self.shape(of: newRoots) != Self.shape(of: roots) {
                 roots = newRoots
                 rebox()
@@ -89,13 +90,22 @@ struct SidebarOutlineView: NSViewRepresentable {
                 var changed: [Box] = []
                 Self.walk(newRoots) { node in
                     guard let box = boxes[node.id], box.node != node else { return }
+                    if box.node.expanded != node.expanded { reopened = true }
                     box.node = node
                     changed.append(box)
                 }
                 roots = newRoots
-                for box in changed { outline.reloadItem(box, reloadChildren: false) }
+                if !reopened {
+                    for box in changed { outline.reloadItem(box, reloadChildren: false) }
+                }
             }
             syncExpansion(roots, in: outline)
+            if reopened {
+                // 開閉が変わったときは、開閉を合わせた後に全部の行を作り直す。開閉した行だけを reloadItem で差し替えると、
+                // 畳んだばかりのマシンの行・段で、増えた対応待ちの印の場所は空くのに印が描かれなかった（全部を作り直すと描かれる）
+                outline.reloadData()
+                syncExpansion(roots, in: outline)
+            }
             syncSelection(selection, in: outline)
             if let scroll, scroll.serial != lastScrollSerial {
                 lastScrollSerial = scroll.serial

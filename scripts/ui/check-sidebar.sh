@@ -1,6 +1,6 @@
 #!/bin/bash
-# Mac のサイドバーの案件の開閉（全体で 1 つだけ開く）と、タスクを開いたときの追従（その案件・列を開いて行まで送る）を、
-# 架空のデータ（demo+demo-laptop）で確かめ、各段を $out/sidebar-*.png に撮る（docs/app/home.md「サイドバー」）。
+# Mac のサイドバーの案件の開閉（全体で 1 つだけ開く）と、タスクを開いたときの追従（その案件・列を開いて行まで送る）、
+# lead・ピン留めの組のマシンと案件の段、畳んだ行だけの対応待ちの数を、架空のデータ（demo+demo-laptop）で確かめ、各段を $out/sidebar-*.png に撮る（docs/app/home.md「サイドバー」）。
 # 開閉は SwiftUI の状態でなく、画面の上の NSOutlineView の開き方（/outline）で見る。先に scripts/build-mac.sh でビルドしておく
 #
 #   scripts/ui/check-sidebar.sh     PORT（既定 5792）、OUT（既定 .build/ui）
@@ -9,18 +9,34 @@ SCENARIO=${SCENARIO-demo+demo-laptop}
 source "$(dirname "$0")/lib.sh"
 fails=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: $2（期待: $3）"; fails=$((fails + 1)); fi; }
-# 開いている案件（AppModel）と、画面の上で開いている段 1（案件）の行の数
+# 開いている案件（AppModel）と、画面の上で開いている案件の行の数（行は節の id で見分ける。lead・ピン留めの組の中の段も段 1・2 にある）
 expanded_board() { ui_get /outline | python3 -c 'import json,sys; print(json.load(sys.stdin).get("expandedBoard"))'; }
-open_boards() { ui_get /outline | python3 -c 'import json,sys; print(sum(1 for r in json.load(sys.stdin)["rows"] if r["level"] == 1 and r["expanded"]))'; }
-# 段 1 の n 番目（0 から）の開閉の三角を押す
+open_boards() { ui_get /outline | python3 -c 'import json,sys; print(sum(1 for r in json.load(sys.stdin)["rows"] if r["id"].startswith("board/") and r["expanded"]))'; }
+# 案件の行の n 番目（0 から）の開閉の三角を押す
 click_board() {
     ui_get /outline | python3 -c "
 import json,sys
-rows = [r for r in json.load(sys.stdin)['rows'] if r['level'] == 1 and r['expandable']]
+rows = [r for r in json.load(sys.stdin)['rows'] if r['id'].startswith('board/') and r['expandable']]
 t = rows[$1]['triangle']; print(t['x'] + t['w'] // 2, t['y'] + t['h'] // 2)" | {
         read -r x y; ui_post /click "{\"x\": $x, \"y\": $y}" >/dev/null; }
     sleep 1
 }
+# 節の id の行の開閉の三角を押す
+click_triangle() {
+    ui_get /outline | python3 -c "
+import json,sys
+t = next(r for r in json.load(sys.stdin)['rows'] if r['id'] == sys.argv[1])['triangle']; print(t['x'] + t['w'] // 2, t['y'] + t['h'] // 2)" "$1" | {
+        read -r x y; ui_post /click "{\"x\": $x, \"y\": $y}" >/dev/null; }
+    sleep 1
+}
+# 節の id の行の読み上げの名前（model の名前。窓の外の行も引ける）に、対応待ちの数（「対応待ちN件」）があるか
+has_waiting() {
+    ui_get /outline | python3 -c "
+import json,sys
+r = next((r for r in json.load(sys.stdin)['rows'] if r['id'] == sys.argv[1]), None)
+print('none' if r is None else 'yes' if '対応待ち' in r['name'] else 'no')" "$1"
+}
+row_expanded() { ui_get /outline | python3 -c 'import json,sys; print(next((r["expanded"] for r in json.load(sys.stdin)["rows"] if r["id"] == sys.argv[1]), None))' "$1"; }
 
 ui_launch
 # 低い窓にして、開いた案件の行が下へはみ出す形にする
@@ -71,19 +87,11 @@ sleep 1
 check "タスクの行を選ぶと開く" "$(selected)" "demo-studio/209"
 ui_capture "$out/sidebar-click.png"
 
-# 根の組（段 0 の行の名前の先頭の語。マシンの前まで）と、組の見出しの下の行の番号
-top_groups() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(w for w in (r["label"].split()[0].split("、")[0] for r in json.load(sys.stdin)["rows"] if r["level"] == 0) if w in ("すべての案件", "lead", "ピン留め")))'; }
-group_rows() {
-    ui_get /outline | python3 -c "
-import json,sys
-rows = json.load(sys.stdin)['rows']
-start = next(i for i, r in enumerate(rows) if r['level'] == 0 and r['label'].split()[0] == sys.argv[1])
-out = []
-for r in rows[start + 1:]:
-    if r['level'] == 0: break
-    out.append(r['label'].split()[0])
-print(' '.join(out))" "$1"
-}
+# 根の組（段 0 の行の節の id。マシンの前まで）と、組（lead か pinned）の中のタスクの行の番号（画面の上の順）
+top_groups() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(r["id"] for r in json.load(sys.stdin)["rows"] if r["level"] == 0 and r["id"] in ("overview", "lead", "pinned")))'; }
+group_rows() { ui_get /outline | python3 -c 'import json,sys; print(" ".join("#" + r["id"].rsplit("/", 1)[1] for r in json.load(sys.stdin)["rows"] if r["id"].startswith(sys.argv[1] + "/")))' "$1"; }
+# 組の中の行の節の id（マシンと案件の段と、タスクの行。画面の上の順）
+group_tree() { ui_get /outline | python3 -c 'import json,sys; g = sys.argv[1]; print(" ".join(r["id"] for r in json.load(sys.stdin)["rows"] if r["id"].startswith((g + "/", g + "-"))))' "$1"; }
 # ピン留めの並べ替え（ドラッグと同じ処理を /sidebar/move で通し、保存先の順まで見る）
 pinned() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin)["pinned"]))'; }
 for n in 216 222; do ui_post /sidebar/pin "{\"number\": $n, \"machine\": \"demo-studio\", \"pinned\": true}" >/dev/null; done
@@ -92,7 +100,7 @@ check "ピン留めの初めの順" "$(pinned)" "demo-studio/216 demo-studio/222
 ui_post /sidebar/move '{"id": "pinned/demo-studio/222", "to": 0}' >/dev/null
 sleep 1
 check "ピン留めを並べ替える" "$(pinned)" "demo-studio/222 demo-studio/216"
-check "画面の上のピン留めの行も並べ替わる" "$(group_rows ピン留め)" "#222 #216"
+check "画面の上のピン留めの行も並べ替わる" "$(group_rows pinned)" "#222 #216"
 ui_capture "$out/sidebar-pinned.png"
 
 # 組の行から開いても、下のマシンと案件の段は開閉を変えない。#222 の案件（demo-store）を畳んだ状態で、ピン留めの組の #222 を選ぶ
@@ -115,10 +123,10 @@ leads() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(json.loa
 lead_order() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(json.load(sys.stdin)["leadOrder"]))'; }
 check "lead の組のタスク（印を付けた順）" "$(leads)" "demo-studio/200 demo-studio/214 demo-studio/215"
 check "lead の組の行" "$(group_rows lead)" "#200 #214 #215"
-check "lead の組はピン留めの組より前" "$(top_groups)" "すべての案件 lead ピン留め"
+check "lead の組はピン留めの組より前" "$(top_groups)" "overview lead pinned"
 ui_post /sidebar/pin '{"number": 200, "machine": "demo-studio", "pinned": true}' >/dev/null
 sleep 1
-check "ピン留めした lead はピン留めの組に出さない" "$(group_rows ピン留め)" "#222 #216"
+check "ピン留めした lead はピン留めの組に出さない" "$(group_rows pinned)" "#222 #216"
 ui_capture "$out/sidebar-lead.png"
 ui_post /sidebar/pin '{"number": 200, "machine": "demo-studio", "pinned": false}' >/dev/null
 # lead の並べ替え（ドラッグと同じ処理を /sidebar/move で、行のメニューと同じ処理を /sidebar/task-move で通し、覚えた並びまで見る）
@@ -153,7 +161,7 @@ ui_post /sidebar/lead-order '{"order": []}' >/dev/null
 sleep 1
 check "並びを空にすると印を付けた順に戻る" "$(group_rows lead)" "#200 #214 #215"
 # マシンの並べ替え（後ろのマシンを先頭へ）
-machines() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(r["label"].split()[0] for r in json.load(sys.stdin)["rows"] if r["level"] == 0 and r["expandable"] and r["label"].split()[0] not in ("ピン留め", "lead")))'; }
+machines() { ui_get /outline | python3 -c 'import json,sys; print(" ".join(r["id"] for r in json.load(sys.stdin)["rows"] if r["id"].startswith("machine/")))'; }
 before=$(machines)
 ui_post /sidebar/move '{"id": "machine/fixture:demo-laptop", "to": 0}' >/dev/null
 sleep 1
@@ -163,5 +171,56 @@ ui_post /sidebar/move '{"id": "machine/fixture:demo-laptop", "to": 2}' >/dev/nul
 sleep 1
 check "マシンを元の順に戻す" "$(machines)" "$before"
 for n in 216 222; do ui_post /sidebar/pin "{\"number\": $n, \"machine\": \"demo-studio\", \"pinned\": false}" >/dev/null; done
+
+# 対応待ちの数は、畳んだマシン・案件の行だけに出す（読み上げの名前に足した数で見る。2026-12-17 の指示）。
+# ストアフロントには対応待ちのタスクがある（#215 の権限の確認、#216・#222 の質問、#217 の計画の承認）
+ui_post /navigate '{"url": "taskboard://board/demo-laptop/demo-personal"}' >/dev/null
+sleep 1
+check "畳んだ案件の行に対応待ちの数を出す" "$(has_waiting board/demo-studio/demo-store)" yes
+check "開いたマシンの行に対応待ちの数を出さない" "$(has_waiting machine/fixture:demo)" no
+ui_post /navigate '{"url": "taskboard://board/demo-studio/demo-store"}' >/dev/null
+sleep 1
+check "開いた案件の行に対応待ちの数を出さない" "$(has_waiting board/demo-studio/demo-store)" no
+ui_capture "$out/sidebar-waiting-open.png"
+click_triangle machine/fixture:demo
+check "三角で畳んだマシンの行に対応待ちの数を出す" "$(has_waiting machine/fixture:demo)" yes
+ui_capture "$out/sidebar-waiting-machine.png"
+click_triangle machine/fixture:demo
+check "開き直したマシンの行から対応待ちの数を消す" "$(has_waiting machine/fixture:demo)" no
+
+# lead・ピン留めの組は、下の木と同じくマシン → 案件 → タスクに分ける。マシンと案件はサイドバーの順、案件の中は組の並び
+ui_post /navigate '{"url": "taskboard://board/demo-laptop/demo-personal"}' >/dev/null
+for n in 216 222 302; do ui_post /sidebar/pin "{\"number\": $n, \"machine\": \"demo-studio\", \"pinned\": true}" >/dev/null; done
+ui_post /sidebar/pin '{"number": 41, "machine": "demo-laptop", "pinned": true}' >/dev/null
+sleep 1
+check "lead の組をマシンと案件で分ける" "$(group_tree lead)" "lead-machine/fixture:demo lead-board/demo-studio/demo-store lead/demo-studio/200 lead/demo-studio/214 lead/demo-studio/215"
+check "ピン留めの組をマシンと案件で分ける" "$(group_tree pinned)" "pinned-machine/fixture:demo pinned-board/demo-studio/demo-store pinned/demo-studio/216 pinned/demo-studio/222 pinned-board/demo-studio/demo-internal pinned/demo-studio/302 pinned-machine/fixture:demo-laptop pinned-board/demo-laptop/demo-personal pinned/demo-laptop/41"
+check "開いている段には対応待ちの数を出さない" "$(has_waiting pinned-board/demo-studio/demo-store)" no
+ui_capture "$out/sidebar-groups.png"
+# 段を三角で畳む。畳みは覚え、畳んだ段には中の対応待ちの数を出す
+click_triangle pinned-board/demo-studio/demo-store
+check "三角で段を畳む" "$(row_expanded pinned-board/demo-studio/demo-store)" False
+check "段の畳みを覚える" "$(ui_get /outline | python3 -c 'import json,sys; print("pinned-board/demo-studio/demo-store" in json.load(sys.stdin)["toggled"])')" True
+check "畳んだ段の中の行は出さない" "$(group_rows pinned)" "#302 #41"
+check "畳んだ段に対応待ちの数を出す" "$(has_waiting pinned-board/demo-studio/demo-store)" yes
+check "開いているマシンの段には出さない" "$(has_waiting pinned-machine/fixture:demo)" no
+click_triangle lead-machine/fixture:demo
+check "lead の組のマシンの段も畳める" "$(row_expanded lead-machine/fixture:demo)" False
+check "畳んだマシンの段に対応待ちの数を出す" "$(has_waiting lead-machine/fixture:demo)" yes
+ui_capture "$out/sidebar-groups-folded.png"
+click_triangle lead-machine/fixture:demo
+click_triangle pinned-board/demo-studio/demo-store
+check "開き直した段の中の行を出す" "$(group_rows pinned)" "#216 #222 #302 #41"
+# 並べ替えは同じ段の中だけで、ほかの段の行の並びの位置は変えない
+ui_post /sidebar/move '{"id": "pinned/demo-studio/222", "to": 0}' >/dev/null
+sleep 1
+check "段の中で並べ替える" "$(pinned)" "demo-studio/222 demo-studio/216 demo-studio/302 demo-laptop/41"
+check "画面の上の段の中の行も並べ替わる" "$(group_rows pinned)" "#222 #216 #302 #41"
+ui_post /sidebar/task-move '{"number": 302, "machine": "demo-studio", "group": "pinned", "by": -1}' >/dev/null
+sleep 1
+check "段の先頭の［上へ移動］は別の段へ動かさない" "$(pinned)" "demo-studio/222 demo-studio/216 demo-studio/302 demo-laptop/41"
+check "別の段の位置へは落とせない" "$(curl -s -o /dev/null -w '%{http_code}' -XPOST "http://127.0.0.1:$port/sidebar/move" -d '{"id": "pinned/demo-studio/302", "to": 2}')" 400
+for n in 216 222 302; do ui_post /sidebar/pin "{\"number\": $n, \"machine\": \"demo-studio\", \"pinned\": false}" >/dev/null; done
+ui_post /sidebar/pin '{"number": 41, "machine": "demo-laptop", "pinned": false}' >/dev/null
 
 [ "$fails" -eq 0 ] && echo "すべて通った" || { echo "$fails 件が通らなかった"; exit 1; }

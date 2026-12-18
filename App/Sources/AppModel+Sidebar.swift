@@ -199,11 +199,25 @@ extension AppModel {
         }
     }
 
-    /// 組の行を動かす（ドラッグと List の `onMove` と同じ。`destination` は動かす前の並びで数える）。
+    /// 組の中で、同じマシン・案件の段に並ぶ行（組の並び）。組の木はマシン → 案件 → タスクに分けるので、動かせるのはこの中だけ。組に出ていなければ空
+    func sidebarPeers(of task: BoardTask, in group: SidebarTaskGroup) -> [TaskKey] {
+        let shown = sidebarTasks(in: group)
+        guard shown.contains(where: { $0.id == task.id }) else { return [] }
+        return shown.filter { $0.machine == task.machine && $0.boardID == task.boardID }.map(\.id)
+    }
+
+    /// 組の行を、同じマシン・案件の段の中で動かす（ドラッグと行のメニュー。`destination` はその段の中の、動かす前の並びで数える。`onMove` と同じ）。
+    /// 段の行どうしで入れ替わるだけで、ほかの段の行の並びの位置は変えない。
     /// 組に出ていないもの（接続していないマシンのピン留め、印を外した lead など）は並びの後ろに残す。出さないだけで、記録は消さない
-    func moveSidebarTasks(in group: SidebarTaskGroup, from source: IndexSet, to destination: Int) {
-        var shown = sidebarTasks(in: group).map(\.id)
-        shown.move(fromOffsets: source, toOffset: destination)
+    func moveSidebarTask(_ key: TaskKey, in group: SidebarTaskGroup, to destination: Int) {
+        let tasks = sidebarTasks(in: group)
+        guard let task = tasks.first(where: { $0.id == key }) else { return }
+        var shown = tasks.map(\.id)
+        let slots = tasks.indices.filter { tasks[$0].machine == task.machine && tasks[$0].boardID == task.boardID }
+        var peers = slots.map { shown[$0] }
+        guard let from = peers.firstIndex(of: key), (0...peers.count).contains(destination) else { return }
+        peers.move(fromOffsets: [from], toOffset: destination)
+        for (slot, id) in zip(slots, peers) { shown[slot] = id }
         func merged(_ stored: [TaskKey]) -> [TaskKey] { shown + stored.filter { !shown.contains($0) } }
         switch group {
         case .lead: leadOrder = merged(leadOrder)
@@ -211,11 +225,11 @@ extension AppModel {
         }
     }
 
-    /// 行のメニューの［上へ移動］［下へ移動］
+    /// 行のメニューの［上へ移動］［下へ移動］。同じマシン・案件の段の中で動かす
     func moveSidebarTask(_ task: BoardTask, in group: SidebarTaskGroup, by offset: Int) {
-        let shown = sidebarTasks(in: group).map(\.id)
-        guard let index = shown.firstIndex(of: task.id), shown.indices.contains(index + offset) else { return }
-        moveSidebarTasks(in: group, from: [index], to: offset > 0 ? index + offset + 1 : index + offset)
+        let peers = sidebarPeers(of: task, in: group)
+        guard let index = peers.firstIndex(of: task.id), peers.indices.contains(index + offset) else { return }
+        moveSidebarTask(task.id, in: group, to: offset > 0 ? index + offset + 1 : index + offset)
     }
 
     /// 状態で分けたときの組（中身のある組だけ、`SidebarStateGroup` の順）。行の札も一緒に返す（行で引き直さない）

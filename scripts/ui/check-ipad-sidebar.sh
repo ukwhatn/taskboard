@@ -32,8 +32,8 @@ outline() { curl -sf "http://127.0.0.1:$port/outline" | python3 -c "import json,
 state() { curl -sf "http://127.0.0.1:$port/state" | python3 -c "import json,sys; d=json.load(sys.stdin); $1"; }
 shot() { sleep 1; xcrun simctl io "$sim" screenshot "$out/ipad-sidebar-$1-${SCHEME:-light}.png" >/dev/null 2>&1; }
 expanded_board() { outline 'print(d.get("expandedBoard"))'; }
-# 一覧の上で開いている段 1（案件）の行の数
-open_boards() { outline 'print(sum(1 for r in d["rows"] if r["level"] == 1 and r["expandable"] and r["expanded"]))'; }
+# 一覧の上で開いている案件の行の数（行は節の id で見分ける。lead・ピン留めの組の中の段も段 1・2 にある）
+open_boards() { outline 'print(sum(1 for r in d["rows"] if r["id"].startswith("board/") and r["expandable"] and r["expanded"]))'; }
 row() { outline "r=[r for r in d['rows'] if r['id'] == '$1']; print(r[0]['$2'] if r else None)"; }
 selected_id() { outline 'print(d["rows"][d["selectedRow"]]["id"] if d["selectedRow"] >= 0 else None)'; }
 pinned() { outline 'print(" ".join(d["pinned"]))'; }
@@ -87,6 +87,7 @@ shot pinned
 # lead の組（印は fixtures の #200・#214・#215。印を付けた順）。先頭のピン留めの組より前に出て、lead の行はピン留めしてもピン留めの組に重ねない
 lead_rows() { outline 'print(" ".join(r["id"] for r in d["rows"] if r["id"].startswith("lead/")))'; }
 check "lead の組のタスク（印を付けた順）" "$(outline 'print(" ".join(d["lead"]))')" "demo-studio/200 demo-studio/214 demo-studio/215"
+check "lead の組をマシンと案件で分ける" "$(outline 'print(" ".join(r["id"] for r in d["rows"] if r["id"].startswith(("lead/", "lead-"))))')" "lead-machine/fixture:demo lead-board/demo-studio/demo-store lead/demo-studio/200 lead/demo-studio/214 lead/demo-studio/215"
 check "lead の組はピン留めの組より前" "$(outline 'print(" ".join(r["id"] for r in d["rows"] if r["level"] == 0 and r["id"] in ("overview", "lead", "pinned")))')" "overview lead pinned"
 post /sidebar/pin '{"number": 200, "machine": "demo-studio", "pinned": true}'
 check "lead の組の行" "$(lead_rows)" "lead/demo-studio/200 lead/demo-studio/214 lead/demo-studio/215"

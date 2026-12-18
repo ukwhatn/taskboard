@@ -101,7 +101,7 @@ struct MachineHeaderLabel: View {
     let fleetID: String
     let machine: MachineInfo?
     let connected: Bool
-    /// 対応待ちのあるタスクの数
+    /// 対応待ちのあるタスクの数（畳んでいるときだけ。開いていれば 0 を渡す。`SidebarOutlineNode.waitingMark`）
     let waiting: Int
 
     var body: some View {
@@ -191,7 +191,7 @@ struct OrchestratorGlyph: View {
 /// 案件の行の中身（印・名前・対応待ちの数）。数の札は置き場（サイドバーの木の `SidebarCount`）が付ける
 struct BoardRowLabel: View {
     let board: Board
-    /// 対応待ちのあるタスクの数
+    /// 対応待ちのあるタスクの数（畳んでいるときだけ。開いていれば 0 を渡す。`SidebarOutlineNode.waitingMark`）
     let waiting: Int
 
     var body: some View {
@@ -397,10 +397,11 @@ struct TaskRowMenuItems: View {
         }
     }
 
-    /// 組の中での［上へ移動］［下へ移動］。組に出ていない行（終端の列の lead など）と、組が 1 行だけのときは出さない
+    /// 組の中での［上へ移動］［下へ移動］。動かすのは同じマシン・案件の段の中だけ（`AppModel.sidebarPeers`）。
+    /// 組に出ていない行（終端の列の lead など）と、段が 1 行だけのときは出さない
     @ViewBuilder
     private func moveItems(in group: AppModel.SidebarTaskGroup) -> some View {
-        let shown = model.sidebarTasks(in: group).map(\.id)
+        let shown = model.sidebarPeers(of: task, in: group)
         if shown.count > 1, let index = shown.firstIndex(of: task.id) {
             Button("上へ移動", systemImage: "arrow.up") { model.moveSidebarTask(task, in: group, by: -1) }.disabled(index == 0)
             Button("下へ移動", systemImage: "arrow.down") { model.moveSidebarTask(task, in: group, by: 1) }.disabled(index == shown.count - 1)
@@ -408,7 +409,8 @@ struct TaskRowMenuItems: View {
     }
 }
 
-/// マシンと案件の見出しの、中にある対応待ちのタスクの数。タスクの行の自分の番の印と同じ橙で、畳んでいても見切れていても分かるようにする
+/// マシンと案件の見出しの、中にある対応待ちのタスクの数。タスクの行の自分の番の印と同じ橙で、畳んで中の行が見えないときに分かるようにする
+/// （出すのは畳んでいるときだけ。`SidebarOutlineNode.waitingMark`）
 struct SidebarWaitingMark: View {
     let count: Int
 

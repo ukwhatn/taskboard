@@ -53,17 +53,14 @@ private struct SidebarOutlineRowContent: View {
         case .machine(let fleetID):
             if let state = model.fleet.machines[fleetID] {
                 let machine = state.machine?.id
-                MachineHeaderLabel(
-                    fleetID: fleetID, machine: state.machine, connected: state.connected,
-                    waiting: model.waitingItemsByTask.keys.filter { $0.machine == machine }.count)
+                // 対応待ちの数は畳んでいるときだけ（`SidebarOutlineNode.waitingMark`）
+                MachineHeaderLabel(fleetID: fleetID, machine: state.machine, connected: state.connected, waiting: node.waitingMark)
                     .contextMenu { MachineMenuItems(fleetID: fleetID, machine: machine) }
             }
         case .board(let machine, let id):
-            if let board = model.fleet.board(id: id, on: machine), let state = model.fleet.machineState(for: machine) {
+            if let board = model.fleet.board(id: id, on: machine) {
                 HStack(spacing: Space.inline) {
-                    BoardRowLabel(
-                        board: board,
-                        waiting: model.waitingItemsByTask.keys.filter { $0.machine == board.machine && state.tasks[$0]?.boardID == board.id }.count)
+                    BoardRowLabel(board: board, waiting: node.waitingMark)
                     // 数は進行中のタスク
                     SidebarCount(node: node)
                 }
@@ -94,7 +91,7 @@ private struct SidebarOutlineRowContent: View {
     }
 }
 
-/// 列・組の見出し（ピン留め・状態で分けた組）
+/// 列・組の見出し（lead・ピン留めと、その中のマシンと案件の段・状態で分けた組）
 private struct SidebarGroupLabel: View {
     let label: String
     let node: SidebarOutlineNode
@@ -102,6 +99,8 @@ private struct SidebarGroupLabel: View {
     var body: some View {
         HStack(spacing: Space.inline) {
             Text(label).foregroundStyle(.secondary).lineLimit(1)
+            // lead・ピン留めの組の中のマシンと案件の段を畳んでいるとき（ほかの見出しは数を持たず 0）
+            SidebarWaitingMark(count: node.waitingMark)
             SidebarCount(node: node)
         }
         .accessibilityAddTraits(.isHeader)
