@@ -205,7 +205,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "- lead: この案件の lead はタスク #{{number}}。別のタスクとの取り持ち・新しいタスクの切り出し・タスクをまたぐ方針の問いが必要なときだけ、task_get {{number}} で lead の会話を確認して session_prompt で送る（判断の問いと完了の報告は送らず、自分のタスクの文書と作業項目に残す）"
+            "value" : "- lead: この案件の lead はタスク #{{number}}。新しいタスクの切り出し・別のタスクへの転送・同じ変更をしているタスクの確認が必要なときだけ、task_get {{number}} で lead の会話を確認して session_prompt で送る。lead は判断しないので、統合やタスクをまたぐ方針を含む判断の問いと完了の報告は送らず、自分のタスクの文書と作業項目に残す（回答が別のタスクにも効くなら、その原文の転送を lead に頼む）"
           }
         }
       }
@@ -216,7 +216,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "- 人への問い: この会話は lead（conversation_id: {{parent}}）が起動した。判断は自分のタスクの文書に doc_publish の questions を付けて自分で問い、回答も自分で受けて進める（AskUserQuestion は使わない）。手作業の依頼は work_update の blocker_kind manual。lead に session_prompt で送るのは、別のタスクとの取り持ち・新しいタスクの切り出し・タスクをまたぐ方針の問いが必要なときだけ"
+            "value" : "- 人への問い: この会話は lead（conversation_id: {{parent}}）が起動した。lead は判断しない。判断は、範囲・進め方・統合・タスクをまたぐ方針も含めて、自分のタスクの文書に doc_publish の questions を付けて自分で問い、回答も自分で受けて進める（AskUserQuestion は使わない）。手作業の依頼は work_update の blocker_kind manual。lead に session_prompt で送るのは、新しいタスクの切り出し・別のタスクへの転送（別のタスクにも効く回答の原文を含む）・同じ変更をしているタスクの確認が必要なときだけ"
           }
         }
       }
