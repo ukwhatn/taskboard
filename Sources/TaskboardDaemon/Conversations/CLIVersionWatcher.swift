@@ -56,7 +56,7 @@ actor CLIVersionWatcher {
             check
             ?? { executable in
                 switch engine {
-                case .claude: try await ClaudeCheck.run(executable: executable)
+                case .claude: try await ClaudeCheck.run(executable: executable, supportDirectory: supportDirectory)
                 case .codex: try await CodexCheck.run(executable: executable)
                 }
             }

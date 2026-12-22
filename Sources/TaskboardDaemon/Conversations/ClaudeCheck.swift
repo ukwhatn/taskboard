@@ -7,8 +7,9 @@ import TaskboardKit
 /// 待ち行列の取り消し）が今の版でも変わっていないかを確かめる（結果と記録は `EngineCheck`）
 public enum ClaudeCheck {
     /// 作業フォルダ（使い捨て）で会話を 1 本起こして通す。`progress` は各段の結果
+    /// `supportDirectory` を渡すと、既定のアカウントがあればそのアカウントで起こす（`ClaudeAccounts.defaultSettings`）
     public static func run(
-        executable: String, model: String = "haiku", logger: Logger = Logger(label: "uk.whatn.taskboard.check"),
+        executable: String, model: String = "haiku", supportDirectory: URL? = nil, logger: Logger = Logger(label: "uk.whatn.taskboard.check"),
         progress: @escaping @Sendable (EngineCheck.Step) -> Void = { _ in }
     ) async throws -> EngineCheck.Report {
         let version = try await EngineCheck.version(of: executable, engine: .claude)
@@ -20,11 +21,19 @@ public enum ClaudeCheck {
             removeTranscripts(cwd: work.path, environment: environment)
             try? FileManager.default.removeItem(at: work)
         }
-        let run = CheckRun(executable: executable, model: model, work: work, environment: environment, logger: logger, progress: progress)
+        let account = supportDirectory.flatMap(ClaudeAccounts.defaultSettings)
+        let run = CheckRun(
+            executable: executable, model: model, work: work, environment: environment,
+            extraArguments: settingSources + (account.map { ["--settings", $0.path] } ?? []), logger: logger, progress: progress)
         let steps = await run.perform()
         return EngineCheck.Report(
             engine: .claude, version: version, executable: executable, capabilities: await run.capabilities, steps: steps, models: run.listedModels.value)
     }
+
+    /// 確かめるのは CLI の版の動きなので、利用者の設定（`~/.claude/settings.json`）を読まずに起こす。利用者の hook が AskUserQuestion を断ると
+    /// 「質問に答える」が通らず、どの新しい版も記録されなかった（2.1.348・2.1.354、2026-12-22）。taskboard の hook は initialize で渡すので残る。
+    /// 既定のアカウントの `--settings` は flag の設定なので、この指定の外で読まれる
+    static let settingSources = ["--setting-sources", "project,local"]
 
     static func fallbackEnvironment() -> [String: String] {
         let output = ProcessInfo.processInfo.environment.map { "\($0.key)=\($0.value)" }.joined(separator: "\0")
@@ -71,6 +80,8 @@ private actor CheckRun: EngineCheckRun {
     let model: String
     let work: URL
     let environment: [String: String]
+    /// 確かめの会話に足す引数（`ClaudeCheck.settingSources` と既定のアカウントの `--settings`）
+    let extraArguments: [String]
     let logger: Logger
     let progress: @Sendable (EngineCheck.Step) -> Void
     private let route = EngineCheckRoute()
@@ -82,8 +93,10 @@ private actor CheckRun: EngineCheckRun {
     private(set) var capabilities: [String] = []
 
     init(
-        executable: String, model: String, work: URL, environment: [String: String], logger: Logger, progress: @escaping @Sendable (EngineCheck.Step) -> Void
+        executable: String, model: String, work: URL, environment: [String: String], extraArguments: [String], logger: Logger,
+        progress: @escaping @Sendable (EngineCheck.Step) -> Void
     ) {
+        self.extraArguments = extraArguments
         self.executable = executable
         self.model = model
         self.work = work
@@ -100,7 +113,7 @@ private actor CheckRun: EngineCheckRun {
         let record: ConversationRecord
         do {
             store = try Store(inMemory: MachineID(rawValue: "check"))
-            record = try store.createConversation(Self.isolated(
+            record = try store.createConversation(isolated(
                 ConversationRecord(taskNumber: nil, agentSessionId: UUID().uuidString.lowercased(), cwd: work.path, model: model, permissionMode: "bypassPermissions", runner: .none)))
         } catch {
             note("準備", false, "\(error)")
@@ -233,7 +246,7 @@ private actor CheckRun: EngineCheckRun {
         let later = Set(lines.drop { $0.uuid != at.uuid }.dropFirst().map(\.uuid))
         guard !later.isEmpty else { throw CheckFailure("元の transcript に分ける所より後の行が無い") }
         let forkRecord = try store.createConversation(
-            Self.isolated(ConversationRecord(
+            isolated(ConversationRecord(
                 taskNumber: nil, agentSessionId: UUID().uuidString.lowercased(), cwd: work.path, model: model, permissionMode: "bypassPermissions", runner: .none
             )).forked(from: record.id, request: UUID().uuidString.lowercased(), point: ConversationFork(session: source, uuid: at.uuid)))
         let fork = await make(record: forkRecord, store: store, host: host)
@@ -264,13 +277,9 @@ private actor CheckRun: EngineCheckRun {
 
     // MARK: 会話
 
-    /// 確かめるのは CLI の版の動きなので、利用者の設定（`~/.claude/settings.json`）を読まずに起こす。利用者の hook が AskUserQuestion を断ると
-    /// 「質問に答える」が通らず、どの新しい版も記録されなかった（2.1.348・2.1.354、2026-12-22）。taskboard の hook は initialize で渡すので残る
-    static let settingSources = ["--setting-sources", "project,local"]
-
-    static func isolated(_ record: ConversationRecord) -> ConversationRecord {
+    private func isolated(_ record: ConversationRecord) -> ConversationRecord {
         var record = record
-        record.extraArguments = settingSources
+        record.extraArguments = extraArguments
         return record
     }
 

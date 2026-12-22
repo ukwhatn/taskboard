@@ -533,9 +533,10 @@ struct ConversationCommand: AsyncParsableCommand {
             let progress: @Sendable (EngineCheck.Step) -> Void = { step in
                 print("[\(step.passed ? "通った" : "通らない")] \(step.name)" + (step.detail.isEmpty ? "" : "  \(step.detail)"))
             }
+            let paths = try Paths(directory: common.supportDirectoryURL)
             let report =
                 switch engine {
-                case .claude: try await ClaudeCheck.run(executable: path, model: model ?? "haiku", progress: progress)
+                case .claude: try await ClaudeCheck.run(executable: path, model: model ?? "haiku", supportDirectory: paths.directory, progress: progress)
                 case .codex: try await CodexCheck.run(executable: path, model: model, progress: progress)
                 }
             guard report.passed else {
@@ -546,7 +547,6 @@ struct ConversationCommand: AsyncParsableCommand {
                 print("通った（\(engine.label) \(report.version)）。--no-record なので記録しない")
                 return
             }
-            let paths = try Paths(directory: common.supportDirectoryURL)
             try EngineCheck.record(report, supportDirectory: paths.directory)
             print("記録した: \(engine.label) \(report.version)" + (report.capabilities.isEmpty ? "" : "  capabilities \(report.capabilities.joined(separator: ","))"))
         }
