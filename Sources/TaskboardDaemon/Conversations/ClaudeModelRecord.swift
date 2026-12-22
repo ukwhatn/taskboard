@@ -20,11 +20,13 @@ enum ClaudeModelRecord {
         ClaudeModels(load(supportDirectory: supportDirectory))
     }
 
-    /// 一覧と版が今の記録と同じなら書かない（会話を起こすたびに呼ばれる）。別のファイルに書いてから rename する
+    /// 一覧と版が今の記録と同じなら書かない（会話を起こすたびに呼ばれる）。記録より古い版の一覧でも書かない（daemon を入れ替えると、古い版で動き続けている会話の
+    /// initialize の答えが届き、新しい版の一覧を古い版の一覧で上書きして Opus 5.6 が消えた）。別のファイルに書いてから rename する
     static func record(_ models: [ClaudeMachineInfo.Model], version: String?, supportDirectory: URL, now: Date = Date()) throws {
         guard !models.isEmpty else { return }
         let current = load(supportDirectory: supportDirectory)
         if current.models == models, current.version == version { return }
+        if let version, let recorded = current.version, current.models != nil, VerifiedCLI.precedes(version, recorded) { return }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
