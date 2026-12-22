@@ -107,6 +107,7 @@
 - 帯（`PanelBand`）: `TaskHeader` の最後の行。計器を名前・値・基準で 1 行に並べ、補足は help と読み上げに入れる
 - 会話の頭（`PanelHead`）: タスクのパネルの左の会話だけの、上の帯と会話の一覧の間に置く（右に並べた会話には置かない）
   - 会話の列（`ReadableWidth.chat`）に揃え、高さは会話の欄の 3 分の 1 まで（超えた分は中で送る）
+  - 自由の部品（HTML）の web view は中身の高さにし、web view の中では送らない。送るのは会話の頭（右の欄・iPhone のタスク画面も）の ScrollView だけ。表の最初の列の状態の札（`tb-badge`）は折り返さない（表が最初の列を 1 字の幅まで詰め、札が 1 字ずつに折り返していた。ほかの列の長い札は札の中で折り返す）
   - 見出しの行を押すと折りたたむ。開閉は `AppDefaults.store`（`taskPanel.headCollapsed`）に残し、タスクによらず 1 つ。iPhone は初めに折りたたむ
 - 入力欄の上（`PanelComposerDrafts`）: 送る文面を `ConversationComposerArea` の前に置く
   - 高さは会話の欄の 3 分の 1 まで（会話の頭と合わせても、一覧に 3 分の 1 を残す）

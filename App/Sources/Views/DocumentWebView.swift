@@ -71,11 +71,17 @@ final class DocumentWebController: NSObject {
     static weak var current: DocumentWebController?
     private let tracksCurrent: Bool
 
-    /// `tracksCurrent` が false なら debug の `/doc/*` の対象にしない（質問の選択肢の見本）
-    init(tracksCurrent: Bool = true) {
+    /// `tracksCurrent` が false なら debug の `/doc/*` の対象にしない（質問の選択肢の見本）。
+    /// `fitsContent` が true なら、置く側が欄の高さを中身の高さ（`contentHeight`）に合わせ、外の ScrollView で送る。web view の中では送らない
+    /// （概況の自由の部品。中でも送ると、外の ScrollView との 2 段になり、ホイールの位置でどちらが動くかが変わった）
+    init(tracksCurrent: Bool = true, fitsContent: Bool = false) {
         let config = WKWebViewConfiguration()
         config.preferences.isFraudulentWebsiteWarningEnabled = false
+        #if os(macOS)
+        webView = fitsContent ? ContentFittedWebView(frame: .zero, configuration: config) : WKWebView(frame: .zero, configuration: config)
+        #else
         webView = WKWebView(frame: .zero, configuration: config)
+        #endif
         self.tracksCurrent = tracksCurrent
         super.init()
         if tracksCurrent { Self.current = self }
@@ -88,6 +94,10 @@ final class DocumentWebController: NSObject {
         webView.isOpaque = false
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
+        if fitsContent {
+            webView.scrollView.isScrollEnabled = false
+            webView.scrollView.bounces = false
+        }
         #endif
         Task { await prepare() }
     }
@@ -445,6 +455,11 @@ final class DocumentWebController: NSObject {
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? [String: Any] else { return }
+            if body["type"] as? String == "contentHeight" {
+                guard let height = body["height"] as? Double else { return }
+                Task { @MainActor in self.owner?.contentHeight = CGFloat(height) }
+                return
+            }
             if body["type"] as? String == "threadsPending" {
                 let text = body["composer"] as? String
                 let replies = body["replies"] as? Bool ?? false
@@ -513,7 +528,8 @@ extension DocumentWebController: WKNavigationDelegate {
         applyHighlights()
         applyForms()
         applyRuns()
-        webView.evaluateJavaScript("document.documentElement.scrollHeight") { [weak self] value, _ in
+        // scrollHeight は web view の高さより小さくならず、中身が減っても欄が縮まないので、html の箱の高さを読む
+        webView.evaluateJavaScript("Math.ceil(document.documentElement.getBoundingClientRect().height)") { [weak self] value, _ in
             guard let height = value as? Double else { return }
             MainActor.assumeIsolated { self?.contentHeight = CGFloat(height) }
         }
@@ -560,6 +576,14 @@ enum DocumentFormAction: Equatable {
 }
 
 #if os(macOS)
+/// 中身の高さに合わせて置く web view（`DocumentWebController` の `fitsContent`）。ホイールを頁へ回さずに外の ScrollView へ渡す。
+/// 頁へ回すと、送れない頁かを web の process に問い合わせてから外へ渡すので、外の送りが遅れて途切れる
+private final class ContentFittedWebView: WKWebView {
+    override func scrollWheel(with event: NSEvent) {
+        nextResponder?.scrollWheel(with: event)
+    }
+}
+
 struct DocumentWebView: NSViewRepresentable {
     let controller: DocumentWebController
     func makeNSView(context: Context) -> WKWebView { controller.webView }
