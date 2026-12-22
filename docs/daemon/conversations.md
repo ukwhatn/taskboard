@@ -108,6 +108,7 @@ launchd から起動された daemon は host の job を、host は daemon の 
 
 - 通した版は `agent-host/verified-cli.json`（600）に書く
 - check は使い捨ての作業フォルダで haiku の会話を 1 本起動し、次の 13 段を通す（30 秒ほど）
+  - 利用者の設定（`~/.claude/settings.json`）は読まない（`--setting-sources project,local`）。確かめるのは CLI の版の動きで、利用者の hook が AskUserQuestion を断ると「質問に答える」が通らず、新しい版が記録されないため。taskboard の hook は initialize で渡すので残る
   - 送信
   - Stop の hook での続行
   - フォーク（`--fork-session` と `--resume-session-at`。写した transcript に元の uuid が残り、地点の後の行が無いこと）

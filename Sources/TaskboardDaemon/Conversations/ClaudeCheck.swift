@@ -100,8 +100,8 @@ private actor CheckRun: EngineCheckRun {
         let record: ConversationRecord
         do {
             store = try Store(inMemory: MachineID(rawValue: "check"))
-            record = try store.createConversation(
-                ConversationRecord(taskNumber: nil, agentSessionId: UUID().uuidString.lowercased(), cwd: work.path, model: model, permissionMode: "bypassPermissions", runner: .none))
+            record = try store.createConversation(Self.isolated(
+                ConversationRecord(taskNumber: nil, agentSessionId: UUID().uuidString.lowercased(), cwd: work.path, model: model, permissionMode: "bypassPermissions", runner: .none)))
         } catch {
             note("準備", false, "\(error)")
             return steps
@@ -233,9 +233,9 @@ private actor CheckRun: EngineCheckRun {
         let later = Set(lines.drop { $0.uuid != at.uuid }.dropFirst().map(\.uuid))
         guard !later.isEmpty else { throw CheckFailure("元の transcript に分ける所より後の行が無い") }
         let forkRecord = try store.createConversation(
-            ConversationRecord(
+            Self.isolated(ConversationRecord(
                 taskNumber: nil, agentSessionId: UUID().uuidString.lowercased(), cwd: work.path, model: model, permissionMode: "bypassPermissions", runner: .none
-            ).forked(from: record.id, request: UUID().uuidString.lowercased(), point: ConversationFork(session: source, uuid: at.uuid)))
+            )).forked(from: record.id, request: UUID().uuidString.lowercased(), point: ConversationFork(session: source, uuid: at.uuid)))
         let fork = await make(record: forkRecord, store: store, host: host)
         defer { Task { await fork.stop(.taskboard) } }
         try await fork.start(resume: false)
@@ -263,6 +263,16 @@ private actor CheckRun: EngineCheckRun {
         "Use the AskUserQuestion tool exactly once: ask \"Which letter?\" with exactly two options labeled A and B. After I answer, reply with only the label I chose."
 
     // MARK: 会話
+
+    /// 確かめるのは CLI の版の動きなので、利用者の設定（`~/.claude/settings.json`）を読まずに起こす。利用者の hook が AskUserQuestion を断ると
+    /// 「質問に答える」が通らず、どの新しい版も記録されなかった（2.1.348・2.1.354、2026-12-22）。taskboard の hook は initialize で渡すので残る
+    static let settingSources = ["--setting-sources", "project,local"]
+
+    static func isolated(_ record: ConversationRecord) -> ConversationRecord {
+        var record = record
+        record.extraArguments = settingSources
+        return record
+    }
 
     private func make(record: ConversationRecord, store: Store, host: InProcessAgentHost) async -> ClaudeConversation {
         let launch = EngineLaunch(executable: executable, environment: environment)
