@@ -154,7 +154,7 @@ extension TaskboardTools {
                 choice.select(model: value)
             }
         }
-        // 別名も前の版の指定も、マシンの一覧で --model に渡す名前にそろえる（`fable` のままでは 1M の版にならない）
+        // 別名も前の版の指定も、マシンの一覧で --model に渡す名前（版つき）にそろえる
         let models = await claudeModels()
         if kind == .claude, let model = choice.model { choice.select(model: try claudeModel(model, in: models)) }
         if let value = args.string("effort") {

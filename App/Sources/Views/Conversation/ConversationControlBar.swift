@@ -7,7 +7,7 @@ struct ConversationControls {
     let options: ConversationModelOptions?
     /// モデルの名前（候補が読めたときだけ）
     let model: String?
-    /// effort（段階のあるモデルだけ。未設定は「デフォルト」）
+    /// effort（段階のあるモデルだけ。未設定は、Codex ならモデルの既定の effort、Claude Code なら「デフォルト」）
     let effort: String?
     let permission: String?
     let connectors: Bool
@@ -21,8 +21,10 @@ struct ConversationControls {
     init(_ conversation: Conversation, model app: AppModel) {
         let engine = conversation.engine
         options = app.modelOptions(for: conversation)
-        model = options?.label(conversation.model)
-        effort = options.flatMap { $0.efforts(for: conversation.model).isEmpty ? nil : conversation.effort ?? String(localized: "デフォルト") }
+        model = options?.label(conversation.model, resolved: conversation.stats?.model)
+        effort = options.flatMap {
+            $0.efforts(for: conversation.model).isEmpty ? nil : $0.selectedEffort(conversation.effort, model: conversation.model) ?? String(localized: "デフォルト")
+        }
         permission = engine.supports(.setPermissionMode) ? ConversationChoices.permissionLabel(conversation.permissionMode) : nil
         connectors = engine.supports(field: .mcp)
         context = engine.supports(field: .context)
@@ -126,12 +128,12 @@ struct ConversationFieldPanel: View {
             case .model:
                 ConversationChoiceList(
                     title: ConversationChoices.title(field), options: (options?.models ?? []).map { ($0.value, $0.label) },
-                    others: (options?.otherModels ?? []).map { ($0.value, $0.label) }, selected: options?.selected(conversation.model)
+                    others: (options?.otherModels ?? []).map { ($0.value, $0.label) }, selected: options?.selected(conversation.model, resolved: conversation.stats?.model)
                 ) { choose(.setModel, $0) }
             case .effort:
                 ConversationChoiceList(
                     title: ConversationChoices.title(field), options: (options?.efforts(for: conversation.model) ?? []).map { ($0.value, $0.label) },
-                    selected: conversation.effort
+                    selected: options?.selectedEffort(conversation.effort, model: conversation.model)
                 ) { choose(.setEffort, $0) }
             case .permission:
                 ConversationChoiceList(

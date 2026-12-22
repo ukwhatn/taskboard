@@ -32,7 +32,7 @@ struct ConversationInspector: View {
                 row("モデル") {
                     // Codex のモデルは一覧の名前で出す（入力欄の下の欄と同じ名前）
                     if conversation.engine == .codex, let options = model.modelOptions(for: conversation) {
-                        Text(verbatim: options.label(conversation.model))
+                        Text(verbatim: options.label(conversation.model, resolved: conversation.stats?.model))
                     } else {
                         Text(verbatim: ConversationStatsText.model(chosen: conversation.model, resolved: stats?.model, models: model.claudeModels(on: conversation.machine)))
                     }
@@ -364,9 +364,9 @@ enum ConversationStatsText {
         total > 0 ? Double(value) / Double(total) * 100 : 0
     }
 
-    /// 選んだモデルの名前。既定のときは、engine が解決した名前を添える。選んだものと違うモデルで動いていれば、それも添える
+    /// 選んだモデルの名前。名前を指定せずに起こした会話は engine が解決した名前。選んだものと違うモデルで動いていれば、それも添える
     static func model(chosen: String?, resolved: String?, models: ClaudeModels) -> String {
-        guard let chosen else { return resolved.map { String(localized: "デフォルト（\($0)）") } ?? String(localized: "デフォルトのモデル") }
+        guard let chosen else { return resolved.map(models.label) ?? "-" }
         let label = models.label(chosen)
         guard let resolved, resolved != chosen else { return label }
         if let picked = models.model(named: chosen), picked == models.model(named: resolved) { return label }

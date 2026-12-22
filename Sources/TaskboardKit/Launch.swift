@@ -358,8 +358,8 @@ public struct LaunchChoice: Hashable, Sendable {
 
     /// Claude Code は確認なしで動かす（ユーザーのシェル関数 cco / ccf / ccs と同じ）
     public static let skipPermissions = "--dangerously-skip-permissions"
-    /// 既定（Opus 5.5 / medium）
-    public static let standard = LaunchChoice(kind: .claude, model: "claude-opus-5-5[1m]", effort: .medium)
+    /// taskboard の既定（系統の最新の Opus / medium）。案件の起動の既定が無いときに使う。`opus` は daemon がマシンの一覧で版つきの名前に直して記録する
+    public static let standard = LaunchChoice(kind: .claude, model: "opus", effort: .medium)
 
     /// 起こし方を指定されなかったときの選び方（MCP の `session_start`・wake）。案件の起動の既定、無ければ `standard`
     public init(defaults: LaunchDefaults?) {
@@ -417,8 +417,9 @@ public struct LaunchChoice: Hashable, Sendable {
                 }
             }
             if fits {
-                self.model = model
-                self.effort = effort
+                // 「デフォルトのモデル」は選べない。--model・--effort の無い引数（前の版で保存した既定）は taskboard の既定で埋める
+                self.model = model ?? Self.standard.model
+                self.effort = effort ?? (model == nil ? Self.standard.effort : nil)
             } else {
                 custom = args
             }

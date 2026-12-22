@@ -195,7 +195,7 @@ daemon は CLI の新しい版を見つけると、人が check を回さなく�
 
 - `model`: マシンのモデルの一覧（[モデルの一覧](#モデルの一覧)）の名前を受ける
   - 別名・版つきの名前・解決した名前のどれでも受け、`[1m]` の有無も問わない
-  - 起動の引数の名前（`ClaudeModels.argument`）に統一して、記録と `--model` に設定する。引数の名前は一覧の `resolvedModel` で、`claude-opus-5-5`・`claude-fable-5-1` には `[1m]` を付ける（`opus` は `claude-opus-5-5[1m]`）
+  - 起動の引数の名前（`ClaudeModels.argument`）に統一して、記録と `--model` に設定する。引数の名前は一覧の `resolvedModel`（`opus` は 2.1.354 なら `claude-opus-5-6`）。`[1m]` は付けない（2.1.316・2.1.354 とも、付けなくても Opus・Fable・Sonnet・Haiku は 1M で起きると `modelUsage.contextWindow` で実測、2026-12-22）
   - 一覧に無い名前は 400
   - `control` の `set_model`、事前起動、定期起動などの引数を会話に読み替えるとき（`ConversationArguments`）も同じ一覧で確認する
   - codex の会話は、daemon の子の codex（`CodexMachine`）の `model/list`（隠すものも含む）で確認する。子が会話で使う版と同じ版で動いているときだけ確認し、一覧に無い名前は 400

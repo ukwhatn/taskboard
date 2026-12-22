@@ -1,8 +1,8 @@
 import Foundation
 import TaskboardKit
 
-/// 会話のモデルと effort の選び方。Claude Code はマシンの一覧（読めていなければ Kit の控え）で、版つきの名前は「ほかのモデル」に畳む。
-/// Codex はマシンの `model/list`（隠すモデルは出さない）。Codex の一覧がまだ無いマシン（読めていない・古い daemon・codex が無い）は nil にし、
+/// 会話のモデルと effort の選び方。Claude Code はマシンの一覧（読めていなければ Kit の控え）、Codex はマシンの `model/list`（隠すモデルは出さない）。
+/// どちらも系統ごとの最新を主なモデルにし、残りは「ほかのモデル」に畳む（`ModelFamilies`）。Codex の一覧がまだ無いマシン（読めていない・古い daemon・codex が無い）は nil にし、
 /// 欄を出さずに daemon の既定に任せる
 struct ConversationModelOptions {
     struct Option: Hashable {
@@ -11,7 +11,7 @@ struct ConversationModelOptions {
     }
 
     let models: [Option]
-    /// 畳んで出すモデル（Claude Code の版つきの名前）
+    /// 畳んで出すモデル（同じ系統の古い版）
     let otherModels: [Option]
     private let claude: ClaudeModels?
     /// Codex のモデルごとの effort の候補
@@ -24,8 +24,9 @@ struct ConversationModelOptions {
             return ConversationModelOptions(models: models.primary.map(option), otherModels: models.others.map(option), claude: models, codexModels: nil)
         case .codex:
             guard let listed = codex?.models?.filter({ !$0.hidden }), !listed.isEmpty else { return nil }
-            return ConversationModelOptions(
-                models: listed.map { Option(value: $0.id, label: $0.displayName) }, otherModels: [], claude: nil, codexModels: listed)
+            let split = ModelFamilies.split(listed, family: Self.codexFamily)
+            let option = { (model: CodexMachineInfo.Model) in Option(value: model.id, label: model.displayName) }
+            return ConversationModelOptions(models: split.primary.map(option), otherModels: split.others.map(option), claude: nil, codexModels: listed)
         case .unknown:
             return nil
         }
@@ -36,25 +37,47 @@ struct ConversationModelOptions {
         Option(value: ClaudeModels.argument(model), label: model.displayName)
     }
 
-    /// 欄に出す名前。nil は既定のモデル。一覧に無いモデルは名前のまま
-    func label(_ model: String?) -> String {
-        guard let model else { return String(localized: "デフォルトのモデル") }
-        if let claude { return claude.label(model) }
-        return models.first { $0.value == model }?.label ?? model
+    /// codex の系統（`gpt-6.3-astra` の `astra`）。区切りの無い名前は系統なし
+    static func codexFamily(_ model: CodexMachineInfo.Model) -> String? {
+        let parts = model.id.split(separator: "-")
+        return parts.count > 1 ? String(parts[parts.count - 1]) : nil
     }
 
-    /// 一覧で印を付ける値。Claude Code は別名と `[1m]` などの書き方の違いをそろえる
-    func selected(_ model: String?) -> String? {
-        guard let model else { return nil }
+    /// 名前を指定しなかったときに使うモデル。Claude Code は taskboard の既定（`LaunchChoice.standard`）、Codex は codex の既定
+    var standardModel: String? {
+        if let claude { return claude.standard.map(ClaudeModels.argument) }
+        return (codexModels?.first(where: \.isDefault) ?? codexModels?.first)?.id
+    }
+
+    /// 欄に出す名前。nil（名前を指定せずに起こした会話）は engine が解決した名前、それも無ければ既定のモデル。一覧に無いモデルは名前のまま
+    func label(_ model: String?, resolved: String? = nil) -> String {
+        guard let model = model ?? resolved ?? standardModel else { return "-" }
+        if let claude { return claude.label(model) }
+        return codexModels?.first { $0.id == model }?.displayName ?? model
+    }
+
+    /// 一覧で印を付ける値。Claude Code は別名と `[1m]` などの書き方の違いをそろえる。nil は `label` と同じ順で引く
+    func selected(_ model: String?, resolved: String? = nil) -> String? {
+        guard let model = model ?? resolved ?? standardModel else { return nil }
         if let claude { return claude.argument(for: model) }
-        return models.contains { $0.value == model } ? model : nil
+        return codexModels?.contains { $0.id == model } == true ? model : nil
+    }
+
+    /// effort の印を付ける値。Codex で未設定ならモデルの既定の effort
+    func selectedEffort(_ effort: String?, model: String?) -> String? {
+        if let effort { return effort }
+        guard claude == nil else { return nil }
+        return codexModel(model)?.defaultEffort
+    }
+
+    private func codexModel(_ model: String?) -> CodexMachineInfo.Model? {
+        codexModels?.first { $0.id == model } ?? codexModels?.first(where: \.isDefault) ?? codexModels?.first
     }
 
     /// effort の候補。選んでいるモデル（既定なら Claude Code は全部、Codex は既定のモデル）の段階。effort の無いモデルは空
     func efforts(for model: String?) -> [Option] {
         if let claude { return claude.efforts(for: model).map { Option(value: $0.rawValue, label: $0.label) } }
-        let current = codexModels?.first { $0.id == model } ?? codexModels?.first(where: \.isDefault) ?? codexModels?.first
-        return (current?.efforts ?? []).map { Option(value: $0, label: Effort(rawValue: $0)?.label ?? $0) }
+        return (codexModel(model)?.efforts ?? []).map { Option(value: $0, label: Effort(rawValue: $0)?.label ?? $0) }
     }
 }
 
@@ -70,15 +93,16 @@ extension AppModel {
         ClaudeModels(fleet.engines(on: machine).claude)
     }
 
-    /// Claude Code の欄が使うモデルの一覧を、まだ無ければ読む。daemon がまだ CLI から受けていなければ、次に欄を出したときに読み直す。
-    /// 読めなければ（口の無い古い daemon）控えのまま
+    /// Claude Code の欄が使うモデルの一覧を、欄を出すたびに読み直す（daemon が新しい版の CLI から受けた一覧に替える。読むのは daemon のファイル 1 つ）。
+    /// 読めなければ（口の無い古い daemon）前の一覧か控えのまま
     func loadClaudeModels(_ machine: MachineID) async {
-        guard fleet.machineState(for: machine)?.claude?.models == nil else { return }
         if scenario != nil {
             if let info = fixtureExtras.claude { fleet.setClaudeMachine(info, for: machine) }
             return
         }
         guard let source = fleet.terminalSource(for: machine), let info = try? await source.claudeMachine() else { return }
+        // 同じ値は入れない（マシンの状態を読む画面がすべて描き直される）
+        guard fleet.machineState(for: machine)?.claude != info else { return }
         fleet.setClaudeMachine(info, for: machine)
     }
 

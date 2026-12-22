@@ -90,15 +90,8 @@ private struct LaunchTargetSection: View, Equatable {
                 }
                 .pickerStyle(.menu)
             }
-            // 定期起動では codex の引数（--model・-c model_reasoning_effort=）にして渡す
-            if draft.kind == .codex, let options = codexOptions {
-                codexFields(options)
-            }
         } header: {
             if let header { Text(header) }
-        }
-        .task(id: draft.kind == .codex ? draft.machine : nil) {
-            if draft.kind == .codex { await model.loadCodexModels(draft.machine) }
         }
         // 欄を打っている途中で何度も呼ばないよう、条件が変わってから少し待つ（変わると前の待ちは取り消される）
         .task(id: startsNow ? draft.prewarmTarget : nil) {
@@ -107,33 +100,6 @@ private struct LaunchTargetSection: View, Equatable {
             guard !Task.isCancelled else { return }
             await model.prewarmConversation(draft.prewarmTarget)
         }
-    }
-
-    /// Codex の会話のモデルの一覧（隠すモデルは出さない）。一覧が無いマシンでは欄を出さず、daemon の既定に任せる
-    private var codexOptions: ConversationModelOptions? {
-        ConversationModelOptions.of(.codex, codex: model.fleet.machineState(for: draft.machine)?.codex, claude: nil)
-    }
-
-    /// モデルの数はマシンの codex で変わるのでメニューにする（docs/ui-system.md「選択の形」）。effort は選んだモデルの段階
-    @ViewBuilder
-    private func codexFields(_ options: ConversationModelOptions) -> some View {
-        let codexModel = Binding(get: { draft.choice.codexModel }, set: { draft.choice.select(codexModel: $0) })
-        let codexEffort = Binding(get: { draft.choice.codexEffort }, set: { draft.choice.select(codexEffort: $0) })
-        Picker("モデル", selection: codexModel) {
-            Text("デフォルトのモデル").tag(String?.none)
-            ForEach(options.models, id: \.value) { Text(verbatim: $0.label).tag(String?.some($0.value)) }
-        }
-        .pickerStyle(.menu)
-        .onChange(of: draft.choice.codexModel) {
-            if let effort = draft.choice.codexEffort, !options.efforts(for: draft.choice.codexModel).contains(where: { $0.value == effort }) {
-                draft.choice.select(codexEffort: nil)
-            }
-        }
-        Picker("エフォート", selection: codexEffort) {
-            Text("デフォルト").tag(String?.none)
-            ForEach(options.efforts(for: draft.choice.codexModel), id: \.value) { Text(verbatim: $0.label).tag(String?.some($0.value)) }
-        }
-        .pickerStyle(.menu)
     }
 }
 
