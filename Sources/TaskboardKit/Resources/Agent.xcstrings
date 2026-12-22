@@ -8383,6 +8383,17 @@
         }
       }
     },
+    "agent.permission.wideRemovalDenied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "taskboard が断りました: 確認なしのモードでも、ルート・ホーム・/tmp 以外の最上位のフォルダや、空かもしれない変数で始まるパスを消すコマンドは自動で通しません。消す先を絶対パスで絞って書き直すか、本当に必要なら人に頼んでください。"
+          }
+        }
+      }
+    },
     "agent.prefs.choices" : {
       "extractionState" : "manual",
       "localizations" : {

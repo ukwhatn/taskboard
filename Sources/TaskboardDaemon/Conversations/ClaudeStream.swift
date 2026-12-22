@@ -184,6 +184,10 @@ struct ClaudeToolPermission: Equatable, Sendable {
     var suggestionsJSON: String?
     /// 「常に許可」の規則が確認の範囲より広くなるので、候補を出さない確認（`suppress_always_allow_rule`）
     var suppressAlwaysAllowRule = false
+    /// CLI が聞く理由の種類（`decision_reason_type`。safetyCheck・rule・hook・subcommandResults など）
+    var reasonType: String? = nil
+    /// 理由の札（`decision_reason_code`。wide_removal など）
+    var reasonCode: String? = nil
 }
 
 struct ClaudeHookCall: Equatable, Sendable {
@@ -411,7 +415,8 @@ enum ClaudeStreamParser {
                             toolName: request["tool_name"] as? String ?? "", toolUseID: request["tool_use_id"] as? String,
                             inputJSON: json(request["input"]) ?? "{}", description: request["description"] as? String,
                             suggestionsJSON: json(request["permission_suggestions"]),
-                            suppressAlwaysAllowRule: request["suppress_always_allow_rule"] as? Bool ?? false))))
+                            suppressAlwaysAllowRule: request["suppress_always_allow_rule"] as? Bool ?? false,
+                            reasonType: request["decision_reason_type"] as? String, reasonCode: request["decision_reason_code"] as? String))))
         case "hook_callback":
             let input = request["input"] as? [String: Any] ?? [:]
             return .request(

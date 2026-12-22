@@ -432,6 +432,20 @@ taskboard が会話に人の発言として入れる文は、1 行目を `<!-- t
   - 読めなければ無いものとして扱い、会話は読む
   - 書いても `updatedAt` は進めない
 
+### 確認なしのモードの安全確認
+
+確認なし（`bypassPermissions`）の会話でも、CLI は安全確認（`decision_reason_type` が `safetyCheck`）を `can_use_tool` で聞く。daemon がこれに答え、人に出さない（2026-12-23 の裁定「危ない消し方は断り、ほかは許可」）。
+
+- `decision_reason_code` が `wide_removal`（ルート・ホーム・/tmp 以外の最上位のパス、空かもしれない変数で始まるパスを消す Bash・Monitor）は断る
+  - 断りの文は `agent.permission.wideRemovalDenied` で、消す先を絞って書き直すよう促す
+- ほかの `safetyCheck` は入力のまま許可する
+  - Bash・Monitor の札の無いものは除く（CLI の説明では、札の無い広い消し方がありうる）
+- 規則（rule）・hook・AskUserQuestion・ExitPlanMode などは今までどおり人に出す
+- 読み直し（daemon の起き直し）の分には答えない。書けなければ人に出す
+- 答えたら info のログ（`conversation permission answered automatically`。道具・理由・札・許可か）を残す。コマンドの中身はログに出さない
+- 2.1.354 の実測（2026-12-23）: 確認なしで聞かれたのは `rm -rf /<最上位>` の `wide_removal` だけだった
+  - `rm -rf "$UNSET/x"`・`rm -rf ~/x`・`.git`・`.vscode`・`.claude/settings.json`・`.mcp.json` への書き込みは聞かれなかった
+
 ### 権限の確認の［常に許可］
 
 Claude の会話の権限の確認に、CLI が示す［常に許可］の候補を載せる（CLI 2.1.304 で実測）。

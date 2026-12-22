@@ -2197,6 +2197,21 @@ actor ClaudeConversation {
     private func received(_ request: ClaudeControlRequest) async {
         switch request.kind {
         case .canUseTool(let permission):
+            if !replaying, let decision = automaticDecision(permission) {
+                context.logger.info(
+                    "conversation permission answered automatically",
+                    metadata: [
+                        "conversation": .string(id), "tool": .string(permission.toolName), "reason": .string(permission.reasonType ?? ""),
+                        "code": .string(permission.reasonCode ?? ""), "allow": "\(decision.allows)",
+                    ])
+                do {
+                    try await context.host.write(key: id, ClaudeStreamInput.success(id: request.requestID, ClaudeRequests.permissionResponse(decision)))
+                    return
+                } catch {
+                    // 書けなければ人に出す
+                    context.logger.warning("conversation automatic answer not written", metadata: ["conversation": .string(id), "error": "\(error)"])
+                }
+            }
             let suggestionsJSON = permission.suppressAlwaysAllowRule ? nil : permission.suggestionsJSON
             let made = ClaudeRequests.make(
                 id: request.requestID, toolName: permission.toolName, toolUseID: permission.toolUseID, inputJSON: permission.inputJSON,
@@ -2233,6 +2248,18 @@ actor ClaudeConversation {
             guard !replaying else { return }
             try? await context.host.write(key: id, ClaudeStreamInput.failure(id: request.requestID, "Unsupported control request subtype: \(subtype)"))
         }
+    }
+
+    /// 確認なし（bypassPermissions）の会話で、CLI がなお聞く安全確認（`safetyCheck`）に taskboard が答える（2026-12-23 のユーザーの裁定「危ない消し方は断り、ほかは許可」）。
+    /// 広い消し方（`wide_removal`。ルート・ホーム・/tmp 以外の最上位、空かもしれない変数で始まるパス）は理由を付けて断る。
+    /// シェル（Bash・Monitor）の安全確認で札の無いものは広い消し方のことがある（CLI の説明）ので人に出す。
+    /// 規則（rule）・hook・AskUserQuestion・ExitPlanMode など、ほかの問いは人に出す
+    private func automaticDecision(_ permission: ClaudeToolPermission) -> ClaudeRequests.Decision? {
+        guard (record.permissionMode ?? ConversationInput.defaultPermissionMode) == Self.bypassMode else { return nil }
+        if permission.reasonCode == "wide_removal" { return .deny(message: Copy.text("agent.permission.wideRemovalDenied")) }
+        guard permission.reasonType == "safetyCheck" else { return nil }
+        if ["Bash", "Monitor"].contains(permission.toolName), permission.reasonCode == nil { return nil }
+        return .allow(updatedInputJSON: permission.inputJSON, remember: nil)
     }
 
     private func answerHook(_ requestID: String, _ call: ClaudeHookCall) async {

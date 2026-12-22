@@ -76,6 +76,8 @@ enum ClaudeRequests {
         /// 入力を（答えを足して）そのまま使って続ける。`remember` は一緒に返す「今後は聞かない」候補
         case allow(updatedInputJSON: String, remember: Remembered? = nil)
         case deny(message: String)
+
+        var allows: Bool { if case .allow = self { true } else { false } }
     }
 
     /// 選ばれた候補と、CLI が出した JSON（そのまま `updatedPermissions` に入れる）
