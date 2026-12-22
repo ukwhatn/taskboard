@@ -725,7 +725,8 @@ enum PanelHTMLPage {
             .tb-gauge-label{color:var(--tb-secondary);font-size:12px}
             .tb-gauge-value{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
             .tb-gauge-note{color:var(--tb-secondary);font-size:12px}
-            .tb-badge{display:inline-block;font-size:12px;padding:0 7px;border-radius:999px;background:var(--tb-fill);color:var(--tb-secondary);white-space:nowrap}
+            .tb-badge{display:inline-block;font-size:12px;padding:0 7px;border-radius:999px;background:var(--tb-fill);color:var(--tb-secondary)}
+            .tb-table td:first-child .tb-badge,.tb-table th:first-child .tb-badge{white-space:nowrap}
             .tb-badge.tb-attention{background:var(--tb-fill);color:var(--tb-attention-text);font-weight:600}
             .tb-badge.tb-failed{color:var(--tb-failed-text);font-weight:600}
             .tb-badge.tb-done,.tb-badge.tb-waiting{color:var(--tb-muted)}
