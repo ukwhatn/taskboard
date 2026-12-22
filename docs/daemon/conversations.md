@@ -220,7 +220,8 @@ daemon は CLI の新しい版を見つけると、人が check を回さなく�
 
 - CLI の initialize の答えの `models` を、`default`（`--model` を渡さないのと同じ）を除いて `agent-host/claude-models.json`（600）に書く（`ClaudeModelRecord`）
   - 受けるのは会話を起動したとき・繋ぎ直したとき・事前起動・`conversation check`
-  - 一覧と版が前と同じなら書かない
+  - 一覧と版が前と同じなら書かない。記録より古い版の一覧でも書かない
+  - 既定のアカウント（`claude-accounts.json` の `default`。無ければログイン）で動く会話の一覧だけを書く。一覧はアカウントごとに違い、ほかのアカウントの一覧で上書きするとモデルの表示名と選べるモデルが変わる
 - 1 件は値・解決した名前・表示名・説明・effort の段階を持つ。`supportsEffort` の無いモデルの effort は null
 - `GET /v1/claude`（`ClaudeMachineInfo`）で返す。まだ受けていなければ `models` は null
 - 一覧が無い間、アプリと MCP は Kit の控え（`ClaudeModels.fallback`）から取得する

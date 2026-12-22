@@ -293,7 +293,7 @@ private actor CheckRun: EngineCheckRun {
         context.hasTranscript = { ClaudeConversation.transcriptExists($0, environment: $1) }
         context.transcriptSource = { ClaudeConversation.transcriptSource(fork: $0, source: $1, environment: $2) }
         let listedModels = listedModels
-        context.modelsListed = { models, _ in listedModels.set(models) }
+        context.modelsListed = { models, _, _ in listedModels.set(models) }
         let conversation = ClaudeConversation(record: record, context: context)
         route.set(record.id, conversation.inbox)
         let stream = await conversation.events(after: 0)

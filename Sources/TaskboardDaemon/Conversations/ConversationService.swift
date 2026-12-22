@@ -1424,7 +1424,12 @@ public actor ConversationService {
             }
         }
         let supportDirectory = environment.supportDirectory
-        context.modelsListed = { Self.recordModels($0, version: $1, supportDirectory: supportDirectory, logger: logger) }
+        context.modelsListed = { models, version, account in
+            // 一覧はアカウントごとに違う（Studio の sub は Opus 5.6 の無い 4 件で、名前も「Opus」だけ。sub の定期起動が既定のアカウントの一覧を毎時上書きしていた、
+            // 2026-12-22）。マシンの一覧は既定のアカウント（無ければログイン）の会話のものだけにする。確かめも既定のアカウントで起こす（`ClaudeCheck`）
+            guard account == ClaudeAccounts.defaultName(supportDirectory: supportDirectory) else { return }
+            Self.recordModels(models, version: version, supportDirectory: supportDirectory, logger: logger)
+        }
         context.models = { ClaudeModelRecord.models(supportDirectory: supportDirectory) }
         context.hasTranscript = { ClaudeConversation.transcriptExists($0, environment: $1) }
         context.transcriptSource = { ClaudeConversation.transcriptSource(fork: $0, source: $1, environment: $2) }

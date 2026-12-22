@@ -82,8 +82,8 @@ actor ClaudeConversation {
         var stopHook: @Sendable (_ conversationID: String, _ call: ClaudeHookCall) async -> String? = { _, _ in nil }
         /// UserPromptSubmit で発言と一緒に入れる文（`HookService.promptContext`）
         var promptContext: @Sendable (_ call: ClaudeHookCall) async -> String? = { _ in nil }
-        /// initialize の答えでモデルの一覧を受けた（`ClaudeModelRecord` に書く）
-        var modelsListed: @Sendable (_ models: [ClaudeMachineInfo.Model], _ version: String?) -> Void = { _, _ in }
+        /// initialize の答えでモデルの一覧を受けた（`ClaudeModelRecord` に書く）。`account` は会話のアカウント（`ClaudeAccount.name(inArguments:)`、ログインは nil）
+        var modelsListed: @Sendable (_ models: [ClaudeMachineInfo.Model], _ version: String?, _ account: String?) -> Void = { _, _, _ in }
         /// モデルを切り替えるときに引く一覧
         var models: @Sendable () -> ClaudeModels = { ClaudeModels(nil) }
         /// その会話 ID の transcript があるか（CLI に渡す環境の `CLAUDE_CONFIG_DIR` で引く）。無い会話は `--resume` できない
@@ -2920,7 +2920,7 @@ actor ClaudeConversation {
     /// initialize の答えの `/` のコマンドとモデルの一覧
     private func received(initialize response: ClaudeControlResponse) {
         if let list = ClaudeControls.commands(initializePayload: response.payloadJSON) { setCommands(list) }
-        if let listed = ClaudeControls.models(initializePayload: response.payloadJSON) { context.modelsListed(listed.models, listed.version) }
+        if let listed = ClaudeControls.models(initializePayload: response.payloadJSON) { context.modelsListed(listed.models, listed.version, ClaudeAccount.name(inArguments: record.extraArguments)) }
     }
 
     /// 会話の CLI に送る initialize の中身（事前起動の子も同じもの）

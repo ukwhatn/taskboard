@@ -98,10 +98,16 @@ actor ClaudeAccounts {
     /// `taskboard conversation check` が使う（会話はアカウントのトークンで動き、マシンのログインが切れていても動く。確かめだけログインで起こすと、
     /// ログインが切れた Mac で新しい版がどれも「送信」で落ちた。Studio・dmm、2026-12-22）
     nonisolated static func defaultSettings(supportDirectory: URL) -> URL? {
-        let configFile = supportDirectory.appending(path: "claude-accounts.json")
-        guard let name = (try? ClaudeAccountsConfig.load(from: configFile))??.default, acceptsName(name) else { return nil }
+        guard let name = defaultName(supportDirectory: supportDirectory) else { return nil }
         let url = supportDirectory.appending(path: ClaudeAccount.directoryName, directoryHint: .isDirectory).appending(path: name + ".json")
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    /// 既定のアカウントの名前（`claude-accounts.json` の `default`）。設定が無ければ nil（会話はマシンのログインで動く）
+    nonisolated static func defaultName(supportDirectory: URL) -> String? {
+        let configFile = supportDirectory.appending(path: "claude-accounts.json")
+        guard let name = (try? ClaudeAccountsConfig.load(from: configFile))??.default, acceptsName(name) else { return nil }
+        return name
     }
 
     // MARK: 決め方
