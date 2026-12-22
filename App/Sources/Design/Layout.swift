@@ -143,8 +143,8 @@ enum OverviewMetrics {
     static let barHeight: CGFloat = 4
     /// グラフの高さ
     static let chartHeight: CGFloat = 160
-    /// 自由の部品（HTML）の高さ。中身の高さに合わせ、この間に収める
-    static let htmlHeight: ClosedRange<CGFloat> = 40...640
+    /// 自由の部品（HTML）の、中身の高さを測るまでの高さ。測った後は中身の高さにし、外の ScrollView で送る
+    static let htmlMinHeight: CGFloat = 40
     /// 済んだ行の濃さ（計画の済んだ項目、表の done の行）
     static let doneOpacity: Double = 0.6
 }

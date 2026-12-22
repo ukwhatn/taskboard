@@ -657,14 +657,15 @@ private struct DraftCard: ViewModifier {
 
 // MARK: - 自由の部品（HTML）
 
-/// 文書と同じく外部の読み込みを止めた WKWebView に、アプリの CSS 変数と基本のクラスを付けて載せる。高さは中身に合わせる
+/// 文書と同じく外部の読み込みを止めた WKWebView に、アプリの CSS 変数と基本のクラスを付けて載せる。
+/// 高さは中身の高さそのままにし、web view の中では送らない（置き場の会話の頭・右の欄・iPhone のタスク画面は、どれも外の ScrollView で送る）
 private struct PanelHTMLView: View {
     let html: String
-    @State private var web = DocumentWebController(tracksCurrent: false)
+    @State private var web = DocumentWebController(tracksCurrent: false, fitsContent: true)
 
     var body: some View {
         DocumentWebView(controller: web)
-            .frame(height: min(max(web.contentHeight, OverviewMetrics.htmlHeight.lowerBound), OverviewMetrics.htmlHeight.upperBound))
+            .frame(height: max(web.contentHeight, OverviewMetrics.htmlMinHeight))
             .clipShape(RoundedRectangle(cornerRadius: Radius.box, style: .continuous))
             .onAppear { web.load(page: PanelHTMLPage.page(html)) }
             .onChange(of: html) { web.load(page: PanelHTMLPage.page(html)) }
@@ -675,8 +676,22 @@ private struct PanelHTMLView: View {
 @MainActor
 enum PanelHTMLPage {
     static func page(_ body: String) -> String {
-        "<!doctype html><html><head><meta charset=\"utf-8\">\(DocumentWebController.viewport)<meta name=\"color-scheme\" content=\"light dark\"><style>\(style)</style></head><body>\(body)</body></html>"
+        "<!doctype html><html><head><meta charset=\"utf-8\">\(DocumentWebController.viewport)<meta name=\"color-scheme\" content=\"light dark\"><style>\(style)</style></head><body>\(body)<script>\(heightScript)</script></body></html>"
     }
+
+    /// 中身の高さを、欄の幅が変わって折り返しが変わるたびに Swift へ送る（`DocumentWebController.contentHeight`）。
+    /// 読み込みの終わりの 1 回だけ測ると、後で幅が変わったときに高さが合わず、中身が切れるか余白が残った
+    static let heightScript = """
+        (function(){
+          const root = document.documentElement; let last = -1;
+          function report(){
+            const h = Math.ceil(root.getBoundingClientRect().height);
+            if (h === last) return; last = h;
+            if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tb) window.webkit.messageHandlers.tb.postMessage({ type: 'contentHeight', height: h });
+          }
+          new ResizeObserver(report).observe(root);
+        })();
+        """
 
     private static func css(_ rgb: UInt32, _ opacity: Double = 1) -> String {
         let r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF
@@ -698,7 +713,7 @@ enum PanelHTMLPage {
         return """
             :root{\(variables(dark: false));\(spaces)}
             @media (prefers-color-scheme: dark){:root{\(variables(dark: true))}}
-            html,body{margin:0;padding:0;background:transparent;color:var(--tb-text);font:13px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;overflow-wrap:anywhere}
+            html,body{margin:0;padding:0;background:transparent;color:var(--tb-text);font:13px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;overflow-wrap:anywhere;overflow:hidden}
             .tb-h{font-size:14px;font-weight:600;margin:0 0 var(--tb-space-row)}
             .tb-muted{color:var(--tb-secondary);font-size:12px}
             .tb-row{display:flex;flex-wrap:wrap;gap:var(--tb-space-row);align-items:baseline}
@@ -710,7 +725,7 @@ enum PanelHTMLPage {
             .tb-gauge-label{color:var(--tb-secondary);font-size:12px}
             .tb-gauge-value{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
             .tb-gauge-note{color:var(--tb-secondary);font-size:12px}
-            .tb-badge{display:inline-block;font-size:12px;padding:0 7px;border-radius:999px;background:var(--tb-fill);color:var(--tb-secondary)}
+            .tb-badge{display:inline-block;font-size:12px;padding:0 7px;border-radius:999px;background:var(--tb-fill);color:var(--tb-secondary);white-space:nowrap}
             .tb-badge.tb-attention{background:var(--tb-fill);color:var(--tb-attention-text);font-weight:600}
             .tb-badge.tb-failed{color:var(--tb-failed-text);font-weight:600}
             .tb-badge.tb-done,.tb-badge.tb-waiting{color:var(--tb-muted)}
