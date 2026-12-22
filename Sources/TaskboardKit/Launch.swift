@@ -358,8 +358,20 @@ public struct LaunchChoice: Hashable, Sendable {
 
     /// Claude Code は確認なしで動かす（ユーザーのシェル関数 cco / ccf / ccs と同じ）
     public static let skipPermissions = "--dangerously-skip-permissions"
-    /// taskboard の既定（系統の最新の Opus / medium）。案件の起動の既定が無いときに使う。`opus` は daemon がマシンの一覧で版つきの名前に直して記録する
-    public static let standard = LaunchChoice(kind: .claude, model: "opus", effort: .medium)
+    /// taskboard の既定（系統の最新の Opus / high）。案件の起動の既定が無いときに使う。`opus` は daemon がマシンの一覧で版つきの名前に直して記録する
+    public static let standard = LaunchChoice(kind: .claude, model: "opus", effort: .high)
+    /// Codex の taskboard の既定（gpt-6.3-astra / high）。codex には系統の別名が無いので版つきの id で持つ
+    public static let standardCodex: LaunchChoice = {
+        var choice = LaunchChoice(kind: .codex)
+        choice.codexModel = "gpt-6.3-astra"
+        choice.codexEffort = "high"
+        return choice
+    }()
+
+    /// そのエージェントの taskboard の既定
+    public static func standard(for kind: AgentKind) -> LaunchChoice {
+        kind == .claude ? standard : standardCodex
+    }
 
     /// 起こし方を指定されなかったときの選び方（MCP の `session_start`・wake）。案件の起動の既定、無ければ `standard`
     public init(defaults: LaunchDefaults?) {
@@ -395,6 +407,10 @@ public struct LaunchChoice: Hashable, Sendable {
                 codexModel = nil
                 codexEffort = nil
                 custom = args
+            } else if codexModel == nil {
+                // Claude Code と同じく、--model の無い引数（前の版で保存した既定）は taskboard の既定で埋める
+                codexModel = Self.standardCodex.codexModel
+                codexEffort = codexEffort ?? Self.standardCodex.codexEffort
             }
         case .claude:
             var model: String?
@@ -467,10 +483,10 @@ public struct LaunchChoice: Hashable, Sendable {
         self.codexEffort = codexEffort
     }
 
-    /// エージェントを変える。Claude Code に戻すときは既定のモデルと effort
+    /// エージェントを変える。モデルと effort はそのエージェントの taskboard の既定
     public mutating func select(kind: AgentKind) {
         guard kind != self.kind else { return }
-        self = kind == .claude ? .standard : LaunchChoice(kind: .codex)
+        self = Self.standard(for: kind)
     }
 
     /// 1 行の要約（「Claude Code・Opus 5.5・medium」）。モデルの名前はそのマシンの一覧で引く。カスタムは「カスタム」

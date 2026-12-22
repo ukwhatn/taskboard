@@ -179,7 +179,7 @@
 
 ### `session_start`
 
-- `kind`・`model`・`effort` を省くと、案件の起動の既定（`LaunchChoice(defaults:)`。wake と同じ）で起こす。既定の無い案件は opus / medium
+- `kind`・`model`・`effort` を省くと、案件の起動の既定（`LaunchChoice(defaults:)`。wake と同じ）で起こす。既定の無い案件は Claude Code が opus / high、Codex が gpt-6.3-astra / high
 - 渡した値は既定に重ねる。既定と違う `kind` なら、その kind の既定から重ねる
 - 既定の引数がモデルと effort の形に合わなければ、wake と同じく `ConversationArguments.convert` で読み替える。読み替えられなければ断る
 - `worktree_branch` で worktree を切る

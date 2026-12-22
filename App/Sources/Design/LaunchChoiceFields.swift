@@ -3,7 +3,7 @@ import TaskboardKit
 
 /// エージェント、モデル、effort を選ぶ欄。Form の中に置く。Claude Code と Codex で同じ形にする（docs/ui-system.md「選択の形」）:
 /// モデルは系統ごとの最新を横並びにし、残りは［ほかのモデル］のメニューに置く。effort はモデルが受ける段階だけを横並びにする。
-/// 「デフォルトのモデル」は無い。名前の無い値は Claude Code なら taskboard の既定（`LaunchChoice.standard`）、Codex なら codex の既定に印を付ける。
+/// 「デフォルトのモデル」は無い。名前の無い値は taskboard の既定（`LaunchChoice.standard(for:)`）で埋める。それでも名前の無い Codex の値（一覧に無い版の daemon）は codex の既定に印を付ける。
 /// 引数がこの形に合わないもの（MCP から作った定期起動など）は「カスタムの引数」にして引数を出し、選び直すまで引数を変えない。
 /// Codex のモデルの一覧が読めないマシンでは、モデルと effort の欄を出さずに codex の既定に任せる
 struct LaunchChoiceFields: View {

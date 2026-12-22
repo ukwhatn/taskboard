@@ -10490,7 +10490,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude Code のモデル。opus・sonnet・fable・haiku の別名か、claude-opus-4-8 などの版つきの名前（マシンの Claude Code の一覧に無い名前は断る。省くと案件の起動の既定、無ければ {{model}}）。codex では codex のモデルの id（省くと案件の起動の既定、無ければ codex の既定）"
+            "value" : "Claude Code のモデル。opus・sonnet・fable・haiku の別名か、claude-opus-4-8 などの版つきの名前（マシンの Claude Code の一覧に無い名前は断る。省くと案件の起動の既定、無ければ {{model}}）。codex では codex のモデルの id（省くと案件の起動の既定、無ければ gpt-6.3-astra）"
           }
         }
       }

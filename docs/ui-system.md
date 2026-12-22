@@ -166,7 +166,7 @@ Apple が示している作法。下の「使わない書き方」の多くは�
 - `LaunchChoiceFields`: 起動のエージェント・モデル・effort（起票・起動・定期起動・案件の起動の既定・オーケストレーター）
   - エージェント・モデル・effort は横並びで、Claude Code と Codex で同じ形
   - モデルはマシンの一覧（Claude Code は `GET /v1/claude`、Codex は `GET /v1/codex` の隠さないもの）の系統ごとの最新を横並びにし、残りは［ほかのモデル］のメニューに置く（`ModelFamilies`。系統は Claude Code が `claude-<系統>-`、Codex が名前の末尾の `-astra` など）。［ほかのモデル］から選んだものと、一覧に無い古い名前は横並びの終わりに足して印を付ける
-  - 「デフォルトのモデル」は置かない。既定は案件の起動の既定で、無ければ taskboard の既定（`LaunchChoice.standard`、系統の最新の Opus / medium）。名前の無い値は、Claude Code なら taskboard の既定、Codex なら codex の既定（`isDefault`）と既定の effort に印を付ける
+  - 「デフォルトのモデル」は置かない。既定は案件の起動の既定で、無ければ taskboard の既定（`LaunchChoice.standard(for:)`。Claude Code は系統の最新の Opus / high、Codex は gpt-6.3-astra / high）。名前の無い保存済みの値は taskboard の既定で埋める。それでも名前の無い Codex の値は codex の既定（`isDefault`）と既定の effort に印を付ける
   - effort はモデルが受ける段階だけを出し、段階の無いモデルでは出さない
   - Codex のモデルの一覧が読めないマシンでは、モデルと effort を出さずに codex の既定に任せる
   - 形に合わない引数は「カスタムの引数」として引数を出し、選び直すまで変えない

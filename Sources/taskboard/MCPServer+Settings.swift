@@ -78,7 +78,7 @@ extension TaskboardTools {
             guard let kind = AgentKind(rawValue: raw) else { throw ToolError.invalid(Self.invalidChoice("launch_kind", AgentKind.allCases.map(\.rawValue))) }
             if kind != defaults.kind {
                 defaults.kind = kind
-                defaults.agentArgs = kind == .claude ? LaunchChoice.standard.args : []
+                defaults.agentArgs = LaunchChoice.standard(for: kind).args
             }
         }
         if let cwd = args.string("launch_cwd") { defaults.cwd = cwd }
