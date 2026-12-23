@@ -22,6 +22,8 @@ struct PaletteEntry: Identifiable, Equatable {
     var destination: Destination?
     /// 最近画面に出した会話の行（空の欄でコマンドより上に出す）
     var recent = false
+    /// 終端の列（完了・見送り）のタスク。同じ強さの一致の中で後ろに並べる
+    var finished = false
 }
 
 enum PaletteSearch {
@@ -30,7 +32,8 @@ enum PaletteSearch {
     static let recentLimit = 10
 
     /// 空の欄では最近見た会話、コマンドの順。語は空白で区切り、すべてを含む行を、強い一致から並べる:
-    /// タスクの番号か紐づく URL の先頭 → 題の先頭（コマンドは検索語の先頭も）→ 題に全部 → 副題や keywords まで含めて全部。同じ強さなら種類、元の順
+    /// タスクの番号か紐づく URL の先頭 → 題の先頭（コマンドは検索語の先頭も）→ 題に全部 → 副題や keywords まで含めて全部。
+    /// 同じ強さなら、終端の列のタスクをほかの行の後ろにし、種類、元の順
     static func rank(_ entries: [PaletteEntry], query: String) -> [PaletteEntry] {
         let trimmed = query.trimmingCharacters(in: .whitespaces).lowercased()
         guard !trimmed.isEmpty else {
@@ -53,7 +56,9 @@ enum PaletteSearch {
             return nil
         }
         return scored
-            .sorted { ($0.score, $0.entry.kind.rawValue, $0.index) < ($1.score, $1.entry.kind.rawValue, $1.index) }
+            .sorted {
+                ($0.score, $0.entry.finished ? 1 : 0, $0.entry.kind.rawValue, $0.index) < ($1.score, $1.entry.finished ? 1 : 0, $1.entry.kind.rawValue, $1.index)
+            }
             .prefix(limit)
             .map(\.entry)
     }

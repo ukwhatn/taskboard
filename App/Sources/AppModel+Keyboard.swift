@@ -192,11 +192,12 @@ extension AppModel {
             for board in boards {
                 let tasks = machine.state.tasks.values.filter { $0.boardID == board.id }.sorted { $0.number < $1.number }
                 for task in tasks {
-                    let column = board.columns.first { $0.id == task.columnID }?.label ?? ""
+                    let column = board.columns.first { $0.id == task.columnID }
                     entries.append(PaletteEntry(
                         id: "task:\(task.machine.rawValue)/\(task.number)", kind: .task, title: "#\(task.number) \(task.title)",
-                        subtitle: [name, board.name, column].filter { !$0.isEmpty }.joined(separator: "・"),
-                        keywords: task.links.map(\.shortLabel), urls: task.links.map(\.url), destination: .task(task.id)))
+                        subtitle: [name, board.name, column?.label ?? ""].filter { !$0.isEmpty }.joined(separator: "・"),
+                        keywords: task.links.map(\.shortLabel), urls: task.links.map(\.url), destination: .task(task.id),
+                        finished: column?.kind == .terminal))
                 }
                 entries.append(PaletteEntry(id: "board:\(board.machine.rawValue)/\(board.id)", kind: .board, title: board.name, subtitle: name, keywords: ["案件"],
                     destination: .board(machine: board.machine, id: board.id)))
