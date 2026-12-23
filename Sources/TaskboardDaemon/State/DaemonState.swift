@@ -92,6 +92,12 @@ public actor DaemonState {
         broadcast(.machineUpdated(machine))
     }
 
+    func setUpdate(_ status: UpdateStatus) {
+        guard machine.update != status else { return }
+        machine.update = status
+        broadcast(.machineUpdated(machine))
+    }
+
     func setAgentHost(_ info: AgentHostInfo) {
         guard machine.agentHost != info else { return }
         machine.agentHost = info

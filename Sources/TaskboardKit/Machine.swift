@@ -12,6 +12,8 @@ public struct MachineInfo: Codable, Hashable, Sendable, Identifiable {
     public var claudeCLI: CLIVersionStatus?
     /// host の会話が使う codex の版と、新しい版を確かめた結果（codex が入っていないマシンと、古い daemon は nil）
     public var codexCLI: CLIVersionStatus?
+    /// Taskboard の更新の様子（手元のビルドと、古い daemon は nil）
+    public var update: UpdateStatus?
 
     public init(
         id: MachineID,
@@ -19,7 +21,8 @@ public struct MachineInfo: Codable, Hashable, Sendable, Identifiable {
         daemonVersion: String,
         agentHost: AgentHostInfo? = nil,
         claudeCLI: CLIVersionStatus? = nil,
-        codexCLI: CLIVersionStatus? = nil
+        codexCLI: CLIVersionStatus? = nil,
+        update: UpdateStatus? = nil
     ) {
         self.id = id
         self.name = name
@@ -27,9 +30,10 @@ public struct MachineInfo: Codable, Hashable, Sendable, Identifiable {
         self.agentHost = agentHost
         self.claudeCLI = claudeCLI
         self.codexCLI = codexCLI
+        self.update = update
     }
 
-    private enum CodingKeys: String, CodingKey { case id, name, daemonVersion, agentHost, claudeCLI, codexCLI, herdrConnected }
+    private enum CodingKeys: String, CodingKey { case id, name, daemonVersion, agentHost, claudeCLI, codexCLI, update, herdrConnected }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -39,6 +43,7 @@ public struct MachineInfo: Codable, Hashable, Sendable, Identifiable {
         agentHost = try c.decodeIfPresent(AgentHostInfo.self, forKey: .agentHost)
         claudeCLI = try c.decodeIfPresent(CLIVersionStatus.self, forKey: .claudeCLI)
         codexCLI = try c.decodeIfPresent(CLIVersionStatus.self, forKey: .codexCLI)
+        update = try c.decodeIfPresent(UpdateStatus.self, forKey: .update)
     }
 
     // shortcut: H2 までのアプリは herdrConnected が無いと state 全体を読めない。全部の端末のアプリを入れ替えたら外す
@@ -50,6 +55,7 @@ public struct MachineInfo: Codable, Hashable, Sendable, Identifiable {
         try c.encodeIfPresent(agentHost, forKey: .agentHost)
         try c.encodeIfPresent(claudeCLI, forKey: .claudeCLI)
         try c.encodeIfPresent(codexCLI, forKey: .codexCLI)
+        try c.encodeIfPresent(update, forKey: .update)
         try c.encode(false, forKey: .herdrConnected)
     }
 }

@@ -13,7 +13,7 @@ struct TaskboardCLI: AsyncParsableCommand {
         subcommands: [
             Serve.self, MCPCommand.self, Hook.self, InstallHooks.self, Cutover.self, Import.self, Backup.self, Restore.self, Debug.self,
             InstallLaunchd.self, InstallMCP.self, APNs.self, AgentHostCommand.self, ConversationCommand.self, Relay.self, SSH.self,
-            Update.self,
+            Update.self, UpdateApply.self,
         ]
     )
 }
