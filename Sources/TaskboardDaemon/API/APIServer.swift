@@ -42,6 +42,8 @@ public enum APIServer {
         var conversationSearch: ConversationSearchIndex?
         /// nil なら `/v1/conversations/refresh` は 503
         var instructionRefresh: InstructionRefresh?
+        /// nil（手元のビルド）なら `/v1/update*` は 503
+        var update: UpdateService?
         /// nil なら `/v1/worktrees*` は 503
         var worktrees: WorktreeCleaner?
         /// nil なら `/v1/codex/*` は 503
@@ -114,6 +116,7 @@ public enum APIServer {
         registerPullRequestRoutes(v1: v1, dependencies: dependencies, encoder: encoder)
         registerCodexRoutes(v1: v1, dependencies: dependencies, encoder: encoder)
         registerWorktreeRoutes(v1: v1, dependencies: dependencies, encoder: encoder)
+        registerUpdateRoutes(v1: v1, dependencies: dependencies, encoder: encoder)
         registerDocumentRoutes(v1: v1, daemonOnly: daemonOnly, state: state, dependencies: dependencies, encoder: encoder)
         registerPanelRoutes(v1: v1, state: state, dependencies: dependencies, encoder: encoder)
         registerPaneRoutes(v1: v1, daemonOnly: daemonOnly, state: state, dependencies: dependencies, encoder: encoder)

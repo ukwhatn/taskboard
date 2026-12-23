@@ -12,6 +12,8 @@ public struct MachineInfo: Codable, Hashable, Sendable, Identifiable {
     public var claudeCLI: CLIVersionStatus?
     /// host の会話が使う codex の版と、新しい版を確かめた結果（codex が入っていないマシンと、古い daemon は nil）
     public var codexCLI: CLIVersionStatus?
+    /// Taskboard の更新の様子（手元のビルドと、古い daemon は nil）
+    public var update: UpdateStatus?
 
     public init(
         id: MachineID,
@@ -19,7 +21,8 @@ public struct MachineInfo: Codable, Hashable, Sendable, Identifiable {
         daemonVersion: String,
         agentHost: AgentHostInfo? = nil,
         claudeCLI: CLIVersionStatus? = nil,
-        codexCLI: CLIVersionStatus? = nil
+        codexCLI: CLIVersionStatus? = nil,
+        update: UpdateStatus? = nil
     ) {
         self.id = id
         self.name = name
@@ -27,9 +30,10 @@ public struct MachineInfo: Codable, Hashable, Sendable, Identifiable {
         self.agentHost = agentHost
         self.claudeCLI = claudeCLI
         self.codexCLI = codexCLI
+        self.update = update
     }
 
-    private enum CodingKeys: String, CodingKey { case id, name, daemonVersion, agentHost, claudeCLI, codexCLI, herdrConnected }
+    private enum CodingKeys: String, CodingKey { case id, name, daemonVersion, agentHost, claudeCLI, codexCLI, update, herdrConnected }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -39,6 +43,7 @@ public struct MachineInfo: Codable, Hashable, Sendable, Identifiable {
         agentHost = try c.decodeIfPresent(AgentHostInfo.self, forKey: .agentHost)
         claudeCLI = try c.decodeIfPresent(CLIVersionStatus.self, forKey: .claudeCLI)
         codexCLI = try c.decodeIfPresent(CLIVersionStatus.self, forKey: .codexCLI)
+        update = try c.decodeIfPresent(UpdateStatus.self, forKey: .update)
     }
 
     // shortcut: H2 までのアプリは herdrConnected が無いと state 全体を読めない。全部の端末のアプリを入れ替えたら外す
@@ -50,6 +55,7 @@ public struct MachineInfo: Codable, Hashable, Sendable, Identifiable {
         try c.encodeIfPresent(agentHost, forKey: .agentHost)
         try c.encodeIfPresent(claudeCLI, forKey: .claudeCLI)
         try c.encodeIfPresent(codexCLI, forKey: .codexCLI)
+        try c.encodeIfPresent(update, forKey: .update)
         try c.encode(false, forKey: .herdrConnected)
     }
 }
@@ -150,29 +156,29 @@ public struct StateSnapshot: Codable, Hashable, Sendable {
     }
 
     /// 古い fixtures（boards / tasks 無し）も読めるように、無ければ空にする。
+    /// 並びは 1 件ずつ読み、読めないもの（後の版の種類や状態を持つもの）だけを捨てる。daemon はアプリより先に新しくなるので
+    /// （iPhone・iPad のアプリは Releases から更新できない）、1 件のために state 全体を読めなくしない
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         machine = try c.decode(MachineInfo.self, forKey: .machine)
-        boards = try c.decodeIfPresent([Board].self, forKey: .boards) ?? []
-        tasks = try c.decodeIfPresent([BoardTask].self, forKey: .tasks) ?? []
-        workItems = try c.decodeIfPresent([WorkItem].self, forKey: .workItems) ?? []
-        documents = try c.decodeIfPresent([Document].self, forKey: .documents) ?? []
-        asks = try c.decodeIfPresent([Ask].self, forKey: .asks) ?? []
-        reviewRequests = try c.decodeIfPresent([ReviewRequest].self, forKey: .reviewRequests) ?? []
-        prs = try c.decodeIfPresent(PRSnapshot.self, forKey: .prs)
-        usage = try c.decodeIfPresent(UsageSnapshot.self, forKey: .usage)
-        schedules = try c.decodeIfPresent([Schedule].self, forKey: .schedules) ?? []
-        links = try c.decodeIfPresent([LinkStatus].self, forKey: .links) ?? []
-        settings = try c.decodeIfPresent(MachineSettings.self, forKey: .settings)
-        orchestrator = try c.decodeIfPresent(OrchestratorInfo.self, forKey: .orchestrator)
-        inboxDismissals = try c.decodeIfPresent([InboxDismissal].self, forKey: .inboxDismissals) ?? []
-        conversations = try c.decodeIfPresent([Conversation].self, forKey: .conversations) ?? []
+        boards = try c.decodeLossy(Board.self, forKey: .boards)
+        tasks = try c.decodeLossy(BoardTask.self, forKey: .tasks)
+        workItems = try c.decodeLossy(WorkItem.self, forKey: .workItems)
+        documents = try c.decodeLossy(Document.self, forKey: .documents)
+        asks = try c.decodeLossy(Ask.self, forKey: .asks)
+        reviewRequests = try c.decodeLossy(ReviewRequest.self, forKey: .reviewRequests)
+        prs = try? c.decodeIfPresent(PRSnapshot.self, forKey: .prs)
+        usage = try? c.decodeIfPresent(UsageSnapshot.self, forKey: .usage)
+        schedules = try c.decodeLossy(Schedule.self, forKey: .schedules)
+        links = try c.decodeLossy(LinkStatus.self, forKey: .links)
+        settings = try? c.decodeIfPresent(MachineSettings.self, forKey: .settings)
+        orchestrator = try? c.decodeIfPresent(OrchestratorInfo.self, forKey: .orchestrator)
+        inboxDismissals = try c.decodeLossy(InboxDismissal.self, forKey: .inboxDismissals)
+        conversations = try c.decodeLossy(Conversation.self, forKey: .conversations)
         conversationActivities = (try? c.decodeIfPresent([ConversationToolActivity].self, forKey: .conversationActivities)) ?? []
-        wakes = try c.decodeIfPresent([Wake].self, forKey: .wakes) ?? []
-        // 1 件ずつ読み、読めない見張り（後の版の種類）は捨てる。1 件のために state 全体を読めなくしない
-        watches = try c.decodeIfPresent([Lossy<Watch>].self, forKey: .watches)?.compactMap(\.value) ?? []
-        // 後の版の種類の部品を持つ概況は読み捨てる
-        panels = try c.decodeIfPresent([Lossy<OverviewPanel>].self, forKey: .panels)?.compactMap(\.value) ?? []
+        wakes = try c.decodeLossy(Wake.self, forKey: .wakes)
+        watches = try c.decodeLossy(Watch.self, forKey: .watches)
+        panels = try c.decodeLossy(OverviewPanel.self, forKey: .panels)
         generatedAt = try c.decode(Date.self, forKey: .generatedAt)
     }
 
@@ -222,5 +228,12 @@ struct Lossy<Value: Decodable>: Decodable {
 
     init(from decoder: Decoder) throws {
         value = try? decoder.singleValueContainer().decode(Value.self)
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// 並びを 1 件ずつ読み、読めないものを捨てる。鍵が無ければ空
+    func decodeLossy<Value: Decodable>(_ type: Value.Type, forKey key: Key) throws -> [Value] {
+        try decodeIfPresent([Lossy<Value>].self, forKey: key)?.compactMap(\.value) ?? []
     }
 }

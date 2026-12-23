@@ -104,6 +104,10 @@ public protocol DaemonWriter: Sendable {
     func worktrees() async throws -> [WorktreeInfo]
     /// 消す。daemon が 1 件ずつ今の状態を読み直して、消せるものだけ消す（`POST /v1/worktrees/remove`）
     func removeWorktrees(paths: [String]) async throws -> [WorktreeRemoveResult]
+    /// Taskboard の最新のバージョンを今すぐ確認する（`POST /v1/update/check`）。手元のビルドの daemon は 503
+    func checkForUpdate() async throws -> UpdateStatus
+    /// 最新のバージョンに入れ替え始める。すぐ戻り、進みは `MachineInfo.update` で届く（`POST /v1/update/install`）
+    func installUpdate() async throws -> UpdateStatus
     func createSchedule(_ body: ScheduleCreateRequest) async throws -> Schedule
     func updateSchedule(id: Int64, _ body: ScheduleUpdateRequest) async throws -> Schedule
     func deleteSchedule(id: Int64) async throws

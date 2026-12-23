@@ -99,8 +99,9 @@ extension StreamServerFrame: Codable {
             let rev = try c.decode(Int.self, forKey: .rev)
             do {
                 self = .event(rev: rev, event: try c.decode(DaemonEvent.self, forKey: .data))
-            } catch DecodingError.dataCorrupted(let context) where context.codingPath.last?.stringValue == "event" {
-                // 新しい daemon が足した種類。番号は進める（飛ばすと続きから受けられなくなる）
+            } catch is DecodingError {
+                // 新しい daemon が足した種類か、知らない値を持つもの。番号は進める（飛ばすと続きから受けられなくなる。
+                // 投げると接続が切れ、繋ぎ直しても同じ所で切れ続ける）
                 self = .event(rev: rev, event: nil)
             }
         case "subscribed":

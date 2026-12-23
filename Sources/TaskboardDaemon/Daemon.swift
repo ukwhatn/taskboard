@@ -15,7 +15,7 @@ public struct DaemonConfiguration: Sendable {
 }
 
 public enum Daemon {
-    public static let version = "0.1.0"
+    public static let version = BuildVersion.display
 
     /// API と見回りを並走させる。どれかが終わったら全体を止める。
     public static func run(_ config: DaemonConfiguration) async throws {
@@ -147,6 +147,9 @@ public enum Daemon {
         if reaper.overrideSeconds != nil {
             logger.notice("idle stop overridden", metadata: ["seconds": .stringConvertible(reaper.overrideSeconds ?? 0), "env": .string(IdleReaper.environmentKey)])
         }
+        let update = BuildVersion.release == nil ? nil : UpdateService(state: state, supportDirectory: paths.directory, port: config.port)
+        await update?.restore()
+        dependencies.update = update
         let app = APIServer.application(state: state, token: token, port: config.port, dependencies: dependencies)
         logger.info(
             "taskboardd starting",
@@ -203,6 +206,7 @@ public enum Daemon {
             group.addTask { await commandWatcher.run() }
             // launchd の外で動かすと見張る先が無く、すぐ戻る。戻った子は daemon を畳むので足さない
             if !LaunchdJobRepair.peerLabels.isEmpty { group.addTask { await LaunchdJobRepair.watch(LaunchdJobRepair.peerLabels, logger: logger) } }
+            if let update { group.addTask { await update.run() } }
             for watcher in versions { group.addTask { await watcher.run() } }
             _ = try await group.next()
             group.cancelAll()

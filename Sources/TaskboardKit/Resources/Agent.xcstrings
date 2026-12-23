@@ -11936,6 +11936,193 @@
         }
       }
     },
+    "cli.update.badSource" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "--source が URL でない: {{source}}"
+          }
+        }
+      }
+    },
+    "cli.update.badTag" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Release の tag をバージョンとして読めない: {{tag}}"
+          }
+        }
+      }
+    },
+    "cli.update.check" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認だけを行い、何も変更しない"
+          }
+        }
+      }
+    },
+    "cli.update.chooseOne" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "--check と --install のどちらか 1 つを付けて実行する"
+          }
+        }
+      }
+    },
+    "cli.update.configuration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub の Releases に新しいバージョンがあるかを確認し、このマシンの daemon と CLI を更新する"
+          }
+        }
+      }
+    },
+    "cli.update.exitCode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいバージョンがあれば終了コード 1 を返す（確認の失敗は常に 2）"
+          }
+        }
+      }
+    },
+    "cli.update.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のバージョンを確認できなかった: {{error}}"
+          }
+        }
+      }
+    },
+    "cli.update.install" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のバージョンをダウンロードして検証し、daemon と CLI を入れ替える。起動しなければ前のバージョンに戻す"
+          }
+        }
+      }
+    },
+    "cli.update.installed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新した: {{from}} → {{to}}"
+          }
+        }
+      }
+    },
+    "cli.update.localBuild" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカルのビルドのため、更新の対象にしない（公開されている最新は {{latest}}）"
+          }
+        }
+      }
+    },
+    "cli.update.newer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいバージョンがある: {{current}} → {{latest}}\n{{page}}"
+          }
+        }
+      }
+    },
+    "cli.update.notInstalled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新できなかった: {{error}}"
+          }
+        }
+      }
+    },
+    "cli.update.preparing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードと検証を開始した"
+          }
+        }
+      }
+    },
+    "cli.update.source" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認先の URL（動作確認用。省くと GitHub の Releases）"
+          }
+        }
+      }
+    },
+    "cli.update.upToDate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最新のバージョンを使用している（使用中 {{current}}、公開されている最新 {{latest}}）"
+          }
+        }
+      }
+    },
+    "cli.updateApply.configuration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダウンロードした新しいバージョンを導入する（taskboard update --install と daemon が使う）"
+          }
+        }
+      }
+    },
+    "cli.updateApply.localBuild" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカルのビルドは導入できない"
+          }
+        }
+      }
+    },
     "ui.slash.add_dir" : {
       "extractionState" : "manual",
       "localizations" : {

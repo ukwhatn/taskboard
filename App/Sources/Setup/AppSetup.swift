@@ -2,6 +2,7 @@
 import CryptoKit
 import Foundation
 import Observation
+import TaskboardKit
 
 /// 公開の版のアプリに同梱した CLI（`Contents/Helpers/taskboard` と、`Contents/Resources/cli/` の resource の bundle）で、
 /// このMacに daemon・agent host・フック・MCP を入れる初回の画面の中身（docs/app/setup.md）。
@@ -36,7 +37,7 @@ final class AppSetup: Identifiable {
 
     let id = UUID()
     let mode: Mode
-    let paths: SetupPaths
+    let paths: CLIPlacement
     private(set) var phase: Phase = .ready
     private(set) var states: [Step: StepState] = [:]
     private(set) var error: String?
@@ -49,7 +50,7 @@ final class AppSetup: Identifiable {
     /// 確かめ方の見本（`preview`）。CLI を動かさない
     private var previewOnly = false
 
-    init(mode: Mode, paths: SetupPaths) {
+    init(mode: Mode, paths: CLIPlacement) {
         self.mode = mode
         self.paths = paths
     }
@@ -76,7 +77,7 @@ final class AppSetup: Identifiable {
         let scratch = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
         let setup = AppSetup(
             mode: name == "update" ? .update : .install,
-            paths: SetupPaths(helper: scratch, bundles: scratch, support: scratch, localBin: scratch))
+            paths: CLIPlacement(helper: scratch, bundles: scratch, support: scratch, localBin: scratch))
         setup.previewOnly = true
         switch name {
         case "review":
@@ -114,7 +115,7 @@ final class AppSetup: Identifiable {
 
         states[.daemon] = .running
         do {
-            try await Task.detached { try Self.installFiles(paths) }.value
+            try await Task.detached { try paths.install() }.value
         } catch {
             return fail(.daemon, String(localized: "ファイルをコピーできませんでした"), output: String(describing: error))
         }
@@ -190,30 +191,12 @@ final class AppSetup: Identifiable {
     }
 }
 
-/// 同梱の CLI と、写す先の場所
-struct SetupPaths: Sendable {
-    let helper: URL
-    let bundles: URL
-    let support: URL
-    let localBin: URL
-
-    var bin: URL { support.appending(path: "bin", directoryHint: .isDirectory) }
-    var installed: URL { bin.appending(path: "taskboard") }
-    var token: URL { support.appending(path: "token") }
-
+extension CLIPlacement {
     /// このアプリに CLI が同梱されていなければ nil
-    static func current() -> SetupPaths? {
-        let app = Bundle.main.bundleURL
-        let helper = app.appending(path: "Contents/Helpers/taskboard")
-        guard FileManager.default.isExecutableFile(atPath: helper.path),
-            let resources = Bundle.main.resourceURL,
-            let support = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
-        else { return nil }
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        return SetupPaths(
-            helper: helper, bundles: resources.appending(path: "cli", directoryHint: .isDirectory),
-            support: support.appending(path: "taskboard", directoryHint: .isDirectory),
-            localBin: home.appending(path: ".local/bin", directoryHint: .isDirectory))
+    static func current() -> CLIPlacement? {
+        guard let support = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false) else { return nil }
+        let placement = CLIPlacement(app: Bundle.main.bundleURL, support: support.appending(path: "taskboard", directoryHint: .isDirectory))
+        return FileManager.default.isExecutableFile(atPath: placement.helper.path) ? placement : nil
     }
 }
 
@@ -221,11 +204,15 @@ extension AppSetup {
     /// `install-mcp` が「claude が無い」で返す終了コード（`InstallMCP.noClaudeStatus`）
     nonisolated static let noClaudeStatus: Int32 = 3
 
-    /// 入れるか・入れ替えるかを決める。同梱が無い・入れたものと同じなら nil。実行ファイルを読むので主スレッドで呼ばない
-    nonisolated static func neededMode(_ paths: SetupPaths) -> Mode? {
+    /// 入れるか・入れ替えるかを決める。同梱が無い・入れたものと同じなら nil。実行ファイルを読むので主スレッドで呼ばない。
+    /// daemon は自分で更新できるので（［設定］>［接続先］）、入っている方が新しければ、同梱の古い版には戻さない
+    nonisolated static func neededMode(_ paths: CLIPlacement) -> Mode? {
         let fm = FileManager.default
         guard fm.fileExists(atPath: paths.token.path), fm.fileExists(atPath: paths.installed.path) else { return .install }
-        return sameContents(paths.helper, paths.installed) ? nil : .update
+        if sameContents(paths.helper, paths.installed) { return nil }
+        let installed = ToolProcess.run(paths.installed, ["--version"]).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let bundled = BuildVersion.release.flatMap(ReleaseVersion.init), let installed = ReleaseVersion(installed), installed > bundled { return nil }
+        return .update
     }
 
     nonisolated static func sameContents(_ a: URL, _ b: URL) -> Bool {
@@ -235,84 +222,9 @@ extension AppSetup {
         return SHA256.hash(data: left) == SHA256.hash(data: right)
     }
 
-    /// 同梱の CLI と bundle を bin/ に写し、前の版を bin.prev/ に残し（`scripts/rollback-mac.sh daemon`）、~/.local/bin に symlink を置く
-    nonisolated static func installFiles(_ paths: SetupPaths) throws {
-        let fm = FileManager.default
-        try fm.createDirectory(at: paths.bin, withIntermediateDirectories: true)
-        let work = paths.bin.appending(path: ".new.\(UUID().uuidString)", directoryHint: .isDirectory)
-        try fm.createDirectory(at: work, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: work) }
-        let bundles = ((try? fm.contentsOfDirectory(at: paths.bundles, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "bundle" }
-        try fm.copyItem(at: paths.helper, to: work.appending(path: "taskboard"))
-        for bundle in bundles { try fm.copyItem(at: bundle, to: work.appending(path: bundle.lastPathComponent)) }
-        // dmg から入れたアプリの中身は com.apple.quarantine を持ち、copyItem はそれも写す。launchd と Claude Code が起こすたびに
-        // Gatekeeper の確認に回らないよう外す
-        _ = runSync(URL(fileURLWithPath: "/usr/bin/xattr"), ["-dr", "com.apple.quarantine", work.path])
-
-        if fm.fileExists(atPath: paths.installed.path) {
-            let prev = paths.support.appending(path: "bin.prev", directoryHint: .isDirectory)
-            let staging = paths.support.appending(path: "bin.prev.new", directoryHint: .isDirectory)
-            try? fm.removeItem(at: staging)
-            try fm.createDirectory(at: staging, withIntermediateDirectories: true)
-            try fm.copyItem(at: paths.installed, to: staging.appending(path: "taskboard"))
-            for existing in ((try? fm.contentsOfDirectory(at: paths.bin, includingPropertiesForKeys: nil)) ?? []) where existing.pathExtension == "bundle" {
-                try fm.copyItem(at: existing, to: staging.appending(path: existing.lastPathComponent))
-            }
-            try? fm.removeItem(at: prev)
-            try fm.moveItem(at: staging, to: prev)
-        }
-        for bundle in bundles {
-            let target = paths.bin.appending(path: bundle.lastPathComponent)
-            try? fm.removeItem(at: target)
-            try fm.moveItem(at: work.appending(path: bundle.lastPathComponent), to: target)
-        }
-        // 動いている daemon と host は前の inode を開いたままなので、rename で置き換えても止まらない
-        guard rename(work.appending(path: "taskboard").path, paths.installed.path) == 0 else {
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-        }
-
-        // symlink から起こすと、bundle は symlink の隣を探すので、bundle も symlink で隣に置く（docs/agent-copy.md「置き場」）
-        try fm.createDirectory(at: paths.localBin, withIntermediateDirectories: true)
-        try link(paths.localBin.appending(path: "taskboard"), to: paths.installed)
-        for bundle in bundles {
-            try link(paths.localBin.appending(path: bundle.lastPathComponent), to: paths.bin.appending(path: bundle.lastPathComponent))
-        }
-    }
-
-    /// symlink を `target` に向ける。symlink でない実体があれば止まる（`install-hooks` と同じ）
-    nonisolated static func link(_ link: URL, to target: URL) throws {
-        let fm = FileManager.default
-        if let attributes = try? fm.attributesOfItem(atPath: link.path) {
-            guard attributes[.type] as? FileAttributeType == .typeSymbolicLink else {
-                throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: link.path])
-            }
-            if (try? fm.destinationOfSymbolicLink(atPath: link.path)) == target.path { return }
-            try fm.removeItem(at: link)
-        }
-        try fm.createSymbolicLink(at: link, withDestinationURL: target)
-    }
-
     /// CLI を動かして終了コードと出力（stdout と stderr）を返す。主スレッドを塞がない
     nonisolated static func run(_ executable: URL, _ arguments: [String]) async -> (status: Int32, output: String) {
-        await Task.detached { runSync(executable, arguments) }.value
-    }
-
-    nonisolated static func runSync(_ executable: URL, _ arguments: [String]) -> (status: Int32, output: String) {
-        let process = Process()
-        process.executableURL = executable
-        process.arguments = arguments
-        process.standardInput = FileHandle.nullDevice
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
-        do {
-            try process.run()
-        } catch {
-            return (-1, String(describing: error))
-        }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return (process.terminationStatus, String(decoding: data, as: UTF8.self))
+        await Task.detached { ToolProcess.run(executable, arguments) }.value
     }
 }
 #endif

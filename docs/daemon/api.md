@@ -239,6 +239,8 @@ daemon の HTTP と WebSocket の口の一覧。アプリ・MCP（`taskboard mcp
 | `GET /v1/workdirs/complete?prefix=` | 両方 | パスの続き | [board.md](board.md) |
 | `GET /v1/worktrees` | 両方 | 使っていない worktree | [board.md](board.md) |
 | `POST /v1/worktrees/remove` | 両方 | worktree の削除 | [board.md](board.md) |
+| `POST /v1/update/check` | 両方 | Taskboard の最新の版の確認（手元のビルドは 503） | [update.md](update.md) |
+| `POST /v1/update/install` | 両方 | 最新の版への入れ替えの開始（すぐ戻る。手元のビルドは 503） | [update.md](update.md) |
 | `GET /v1/commands?cwd=` | 両方 | `/` の候補の一覧 | [board.md](board.md) |
 
 ### 自動実行とマシンの設定

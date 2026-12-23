@@ -49,6 +49,7 @@ daemon が持たないもの:
   - herdr server の job（`uk.whatn.taskboard-herdr`）が残っていれば、降ろして plist を消す
 - `install-hooks`: `~/.claude/settings.json` の hooks を taskboard に向ける（backup を取ってから書く。無ければ作る）。`--dry-run` は差分だけを出し、`--exit-code` を付けると変更があれば 1 で終わる
 - `install-mcp`: Claude Code に taskboard の MCP サーバーを user の scope で登録する（`claude mcp add`。登録済みなら何もしない）。`claude` はログインシェルの PATH で探し、無ければ 3 で終わる
+- `update --check`: GitHub の Releases に新しい版があるかを確認する。`--install` は、落として確かめた版に daemon と CLI を入れ替え、起動しなければ戻す（[daemon/update.md](daemon/update.md)）
 - `debug state`: 動いている daemon の `/v1/state`
 - `import taskherd`: `~/.local/state/taskherd/tasks.json` をボード "default" に取り込む（冪等。`--file` / `--config` / `--board`）
 - `backup --label manual`: `~/Library/Application Support/taskboard/backups/` に 3 世代残す

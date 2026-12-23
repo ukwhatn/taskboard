@@ -696,7 +696,7 @@ public final class Store: Sendable {
         }
     }
 
-    private static let stampFormatter: DateFormatter = {
+    static let stampFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyyMMdd-HHmmss"
