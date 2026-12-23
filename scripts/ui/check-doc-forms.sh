@@ -179,7 +179,8 @@ first=$(api /v1/state | python3 -c 'import json,sys; print(max(a["askID"] for a 
 api /v1/tasks/2/docs -XPOST -d "$(questions_doc "一覧の並び順の既定をどちらにしますか")" >/dev/null
 second=$(wait_api /v1/state "max(a['askID'] for a in d['asks'] if a['taskNumber'] == 2) > $first" True)
 check "publish し直すと問いが新しい ask になる" "$second" True
+# 前の版の画面でも q1 は同じ選択なので、先に q2 で新しい版が画面に出るのを待つ
+check "問いの文が変わった問いは引き継がない" "$(wait_for "[...document.querySelectorAll('[data-tb-card=\"ask:q2\"] .tb-option')].map(b => b.getAttribute('aria-checked')).join(',')" "false,false")" "false,false"
 check "問いの文が同じ問いは選んだ選択肢が残る" "$(wait_for "[...document.querySelectorAll('[data-tb-card=\"ask:q1\"] .tb-option')].map(b => b.getAttribute('aria-checked')).join(',')" "false,true")" "false,true"
-check "問いの文が変わった問いは引き継がない" "$(js "[...document.querySelectorAll('[data-tb-card=\"ask:q2\"] .tb-option')].map(b => b.getAttribute('aria-checked')).join(',')")" "false,false"
 shot republished
 [ "$fails" -eq 0 ] && echo "すべて通った" || { echo "$fails 件が通らなかった"; exit 1; }
