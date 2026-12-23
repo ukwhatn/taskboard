@@ -1,7 +1,7 @@
 import SwiftUI
 import TaskboardKit
 
-/// 設定の［接続先］の「アップデート」。公開の版で動いている接続先と、公開の版の Mac アプリを 1 行ずつ出す。どちらも無ければ何も出さない
+/// 設定の［接続先］の「アップデート」。公開の版で動いている接続先と、公開の版の Mac アプリを 1 行ずつ出す。どちらも無ければ呼び出し側が出さない（`isShown`）
 struct UpdateSection: View {
     @Environment(AppModel.self) private var model
     @State private var error: UserFacingError?
@@ -9,41 +9,38 @@ struct UpdateSection: View {
     /// 押してから、接続先の様子が届くまで
     @State private var starting: Set<String> = []
 
-    var body: some View {
-        let machines = model.updatableMachines
-        if !machines.isEmpty || showsApp {
-            Section {
-                if let error {
-                    Banner(kind: .error, message: error.text) { self.error = nil }
-                }
-                #if os(macOS)
-                if let app = AppUpdater.shared {
-                    UpdateRow(name: String(localized: "このMacのアプリ"), installed: app.installed, available: app.available, status: app.status, starting: false) {
-                        Task { await app.install() }
-                    }
-                }
-                #endif
-                ForEach(machines, id: \.fleetID) { entry in
-                    UpdateRow(
-                        name: entry.name, installed: entry.machine.daemonVersion, available: entry.machine.availableUpdate, status: entry.machine.update ?? UpdateStatus(),
-                        starting: starting.contains(entry.fleetID)
-                    ) { install(entry.fleetID) }
-                }
-                Button("アップデートを確認") { check() }.disabled(checking)
-            } header: {
-                Text("アップデート")
-            } footer: {
-                Text("新しいバージョンは1日1回確認します。接続先のアップデート中は接続が一度切れますが、会話は停止しません。")
-            }
-        }
+    /// 出す行があるか
+    static func isShown(_ model: AppModel) -> Bool {
+        #if os(macOS)
+        if AppUpdater.shared != nil { return true }
+        #endif
+        return !model.updatableMachines.isEmpty
     }
 
-    private var showsApp: Bool {
-        #if os(macOS)
-        AppUpdater.shared != nil
-        #else
-        false
-        #endif
+    var body: some View {
+        Section {
+            if let error {
+                Banner(kind: .error, message: error.text) { self.error = nil }
+            }
+            #if os(macOS)
+            if let app = AppUpdater.shared {
+                UpdateRow(name: String(localized: "このMacのアプリ"), installed: app.installed, available: app.available, status: app.status, starting: false) {
+                    Task { await app.install() }
+                }
+            }
+            #endif
+            ForEach(model.updatableMachines, id: \.fleetID) { entry in
+                UpdateRow(
+                    name: entry.name, installed: entry.machine.daemonVersion, available: entry.machine.availableUpdate, status: entry.machine.update ?? UpdateStatus(),
+                    starting: starting.contains(entry.fleetID)
+                ) { install(entry.fleetID) }
+            }
+            Button("アップデートを確認") { check() }.disabled(checking)
+        } header: {
+            Text("アップデート")
+        } footer: {
+            Text("新しいバージョンは1日1回確認します。接続先のアップデート中は接続が一度切れますが、会話は停止しません。")
+        }
     }
 
     private func install(_ fleetID: String) {
