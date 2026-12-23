@@ -212,8 +212,12 @@ API の一覧は [api.md](api.md)、MCP の tool は [mcp.md](mcp.md)、表と m
 
 - 届け先はタスクの lead（`TaskDeliveryTarget`。[連携](integrations.md)）
 - lead が止まった会話なら起こして入れる。止まった TUI なら会話で戻し、空いたら入れる
+- 頼んだセッションか lead のセッションが taskboard の外（端末・デスクトップアプリ）で動いていれば、会話で戻さず、次の hook に任せる
+  - 動いているかは、Claude Code が動いている間だけ置く `~/.claude/sessions/<pid>.json` と、その pid のプロセスで見る（`ClaudeLiveSessions`）
+  - Stop hook の待ち（1 時間）が切れた後に答えた分は、そのセッションで次に発言したときに届く
+  - 取りに来ないままセッションが終わったら、5 分ごとの見直しで会話で戻して届ける
 - 会話で戻せない TUI には入れず、次の Stop hook の claim か feedback_list で取る
-- Stop hook が待っていればそちらに任せる。入れている間の分は hook の claim に載せない
+- Stop hook が待っていればそちらに任せる（待ちを解いてから claim が置かれるまでの間も、lead に入れない）。入れている間の分は hook の claim に載せない
 
 hook と API:
 

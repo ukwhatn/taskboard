@@ -129,7 +129,7 @@ daemon は、終端列以外の全タスクのリンクの PR を `gh pr view` �
 
 届けるものごとに、起こすか・戻すかを `DeliveryKind` の 1 つの表で決める。
 
-- 回答・レビューは、止まった会話を起こし、止まった TUI も会話で戻す
+- 回答・レビューは、止まった会話を起こし、止まった TUI も会話で戻す（taskboard の外で動いているセッションは戻さず、hook に任せる。[board.md](board.md)「届け先」）
 - 委譲先の知らせは、人が停止した会話を起こさず、止まった TUI を戻さない
 - 利用枠の後の続きは起こす
 - 戻すのは `ConversationService.resumeStoppedLead`（Claude の会話 ID ごとに 5 分に 1 回）

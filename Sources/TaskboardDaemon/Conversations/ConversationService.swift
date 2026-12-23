@@ -1028,6 +1028,10 @@ public actor ConversationService {
         await resumeStoppedLead(task: number, agentSessionID: agentSessionID, for: kind, now: environment.now())
     }
 
+    func isRunningOutside(agentSessionID: String) async -> Bool {
+        ClaudeLiveSessions.isRunning(agentSessionID, config: ClaudeConfigDirectory.url(environment: await loginShellEnvironment()))
+    }
+
     /// 止まった TUI の lead を会話で戻した時刻（Claude の会話 ID ごと）
     private var leadResumes: [String: Date] = [:]
     static let leadResumeCooldown: TimeInterval = 300

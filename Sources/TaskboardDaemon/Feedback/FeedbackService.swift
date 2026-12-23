@@ -13,6 +13,8 @@ protocol FeedbackConversations: Sendable {
     func deliver(conversationID: String, text: String, uuid: String, kind: DeliveryKind, source: String) async -> ConversationDeliveryOutcome?
     /// 止まった TUI の lead を、`kind` が戻すものなら会話で戻す。戻した会話が入力待ちに入ったら（`conversationIdle`）そこへ入れる
     func resumeStoppedLead(task number: Int, agentSessionID: String, for kind: DeliveryKind) async
+    /// その Claude の会話 ID のセッションが、taskboard の外（端末・デスクトップアプリ）で動いているか（`ClaudeLiveSessions`）
+    func isRunningOutside(agentSessionID: String) async -> Bool
 }
 
 /// 人のフィードバック（質問の回答・レビュー・済ませた手作業）をセッションへ届ける窓口。
@@ -29,6 +31,7 @@ protocol FeedbackConversations: Sendable {
 /// claim はメモリだけ（TTL 2 時間）。ack されなければ未受領のまま残り、次の claim か `feedback_list` で再配送される。
 /// 回答・レビューが届くと、タスクに結ばれたセッションに印（`FeedbackMarkers`）を置く。ターンの途中の hook（PostToolUse・UserPromptSubmit）は
 /// 印のあるときだけ待たずに claim する（Stop hook はターンの終わりにしか走らず、割り込みでは走らない）。
+/// 頼んだセッションか lead のセッションが taskboard の外で動いていれば、会話で戻さず、そのセッションの次の hook に任せる（`postponed`）。
 /// 会話に入れている間の分は hook の claim に載せず、hook が claim して ack するまでの分は会話に入れない（同じ回答を 2 回入れない）
 public actor FeedbackService {
     struct Claim {
@@ -52,6 +55,12 @@ public actor FeedbackService {
     private let now: @Sendable () -> Date
     private var claims: [String: Claim] = [:]
     private var waiters: [Int: [UUID: CheckedContinuation<Bool, Never>]] = [:]
+    /// Stop hook の待ちを解いたタスクと、その hook に任せる期限。待ちを解いてから claim が置かれるまでの間に、回答で起きた `taskUpdated` が
+    /// 同じ分を lead に入れないようにする（止まったセッションと見なして会話で開き直していた）
+    private var handedToHook: [Int: Date] = [:]
+    /// hook に任せて lead に入れなかったタスク。hook が取りに来ないままセッションが終わったときのため、`sweep` で見直す。
+    /// shortcut: daemon が落ちると消え、次にそのタスクが変わるまで見直さない
+    private var postponed: Set<Int> = []
     /// 入れている最中の host の会話
     private var deliveringConversations: Set<String> = []
     private var conversations: (any FeedbackConversations)?
@@ -103,6 +112,8 @@ public actor FeedbackService {
         let timeout = min(max(request.timeoutMs ?? Self.defaultWaitMs, 1), Self.maxWaitMs)
         releaseWaiters(task: task.number)
         _ = await wait(task: task.number, timeoutMs: timeout)
+        // claim を置いたら、その分は claim が守る
+        defer { handedToHook.removeValue(forKey: task.number) }
         // 待っている間にタスクが消えていたら no-session
         guard try store.task(number: task.number) != nil else { return FeedbackClaimResponse(status: .noSession) }
         return try await claimIfAny(task: task.number) ?? FeedbackClaimResponse(status: .pending)
@@ -132,6 +143,8 @@ public actor FeedbackService {
         if let pending = waiters.removeValue(forKey: number) {
             // taskboard の外のセッションの Stop hook が待っていた。頼んだ会話の決まっていない分はそちらが取るので、lead には入れない
             for continuation in pending.values { continuation.resume(returning: true) }
+            handedToHook[number] = now().addingTimeInterval(Self.hookClaimWindow)
+            postponed.insert(number)
             estimate = false
         }
         await deliver(task: number, estimate: estimate)
@@ -162,10 +175,12 @@ public actor FeedbackService {
         }
     }
 
-    /// 空いている host の会話が結ばれたタスクを全部見直す
+    /// 空いている host の会話が結ばれたタスクと、hook に任せたタスクを全部見直す
     func sweep() async {
-        guard hasUndelivered() else { return }
-        var numbers: Set<Int> = []
+        guard hasUndelivered() else { return postponed.removeAll() }
+        // まだ任せるものは `deliver` が入れ直す
+        var numbers = postponed
+        postponed.removeAll()
         for conversation in await conversations?.idleConversations() ?? [] { numbers.insert(conversation.task) }
         for number in numbers.sorted() { await deliver(task: number) }
     }
@@ -184,16 +199,35 @@ public actor FeedbackService {
                 await deliverViaHost(subset, conversation: id, task: number)
             case .estimate:
                 guard estimate, waiters[number]?.isEmpty ?? true else { continue }
+                if let until = handedToHook[number], now() < until {
+                    postponed.insert(number)
+                    continue
+                }
                 switch await lead(task: number) {
                 // 止まった lead の会話は起こして入れる（頼んだ会話が host の会話のときと同じ）
                 case .conversation(let id): await deliverViaHost(subset, conversation: id, task: number)
-                // 止まった TUI は会話で戻し、空いたら入れる（閉じた知らせだけなら戻さない）
+                // 止まった TUI は会話で戻し、空いたら入れる（閉じた知らせだけなら戻さない）。外で動いている間は戻さない
                 case .stoppedTerminal(let agentSessionID):
+                    if await isRunningOutside(subset, lead: agentSessionID) {
+                        logger.info("feedback left to hook", metadata: ["task": .stringConvertible(number)])
+                        postponed.insert(number)
+                        continue
+                    }
+                    // 確かめている間に hook が取っていたら戻さない
+                    guard stillFree(subset, task: number) != nil else { continue }
                     await conversations?.resumeStoppedLead(task: number, agentSessionID: agentSessionID, for: Self.deliveryKind(subset.bundle))
                 case nil: break
                 }
             }
         }
+    }
+
+    /// 頼んだセッションか lead のセッションが、taskboard の外で動いているか（動いていれば、次の hook が取りに来る）
+    private func isRunningOutside(_ subset: Store.UndeliveredFeedback, lead agentSessionID: String) async -> Bool {
+        for id in Set(subset.requesters.values).union([agentSessionID]) {
+            if await conversations?.isRunningOutside(agentSessionID: id) ?? false { return true }
+        }
+        return false
     }
 
     /// 1 件ずつの届け先。頼んだ会話が host の会話なら、その会話（止まっていても。未受領のまま残る）。そうでなければ決める
