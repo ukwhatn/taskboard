@@ -113,11 +113,36 @@ struct MachineHeaderLabel: View {
                 Image(systemName: "bolt.horizontal.circle").foregroundStyle(.secondary).help("未接続").accessibilityLabel("未接続")
             }
             Spacer(minLength: Space.row)
+            if model.showsUpdateMark(fleetID: fleetID, machine: machine), let version = machine?.availableUpdate {
+                UpdateMark(version: version)
+            }
             if let machine = machine?.id, let row = model.orchestratorRow(on: machine) {
                 OrchestratorMark(row: row)
             }
             MachineUsageBars(machine: machine?.id, name: name)
         }
+    }
+}
+
+/// マシンの見出しの右の、新しいバージョンがある印。押すと、アップデートできる設定の［接続先］を開く
+private struct UpdateMark: View {
+    @Environment(AppModel.self) private var model
+    let version: ReleaseVersion
+
+    var body: some View {
+        let label = String(localized: "バージョン\(version.description)にアップデートできます")
+        Button {
+            model.navigate(to: .settings(.connections), from: .sidebar)
+        } label: {
+            Image(systemName: "arrow.down.circle")
+                .foregroundStyle(.secondary)
+                .frame(minWidth: HitTarget.size, minHeight: HitTarget.size)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityHint("押すと設定の接続先を開きます")
     }
 }
 

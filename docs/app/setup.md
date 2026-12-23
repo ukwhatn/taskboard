@@ -5,7 +5,7 @@ Releases の `Taskboard.dmg` から入れた Mac のアプリが、このMacに 
 ## 出るとき
 
 - 公開の版のアプリだけが出す。`.github/workflows/release.yml` が `Contents/Helpers/taskboard`（CLI）と `Contents/Resources/cli/`（CLI の resource の bundle）を同梱する。`scripts/build-mac.sh` のビルドには同梱が無いので出ない
-- 起動のときに、support ディレクトリ（`~/Library/Application Support/taskboard/`）の `token` か `bin/taskboard` が無ければ「Taskboardのインストール」、両方あって `bin/taskboard` の中身が同梱のものと違えば「Taskboardのアップデート」を出す（`AppSetup.neededMode`。中身は SHA-256 で比べる）
+- 起動のときに、support ディレクトリ（`~/Library/Application Support/taskboard/`）の `token` か `bin/taskboard` が無ければ「Taskboardのインストール」、両方あって `bin/taskboard` の中身が同梱のものと違えば「Taskboardのアップデート」を出す（`AppSetup.neededMode`。中身は SHA-256 で比べる）。入っている方が新しい公開の版なら出さない
 - fixtures・`--daemon-url`・offline の起動では出さない
 - ［キャンセル］で閉じると、その起動の間は出さない。次の起動でもう一度出る
 
@@ -29,4 +29,3 @@ Releases の `Taskboard.dmg` から入れた Mac のアプリが、このMacに 
 ## 決めていないこと
 
 - Codex のコネクタ（`~/.codex/config.toml`）は入れない
-- アプリの自動の更新はしない。新しい版は Releases から入れ直し、次の起動の「Taskboardのアップデート」で daemon を入れ替える

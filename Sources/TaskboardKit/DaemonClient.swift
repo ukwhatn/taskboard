@@ -542,6 +542,14 @@ public final class DaemonClient: SessionSource, DaemonWriter, UsageHistorySource
         return try decode(data, response)
     }
 
+    public func checkForUpdate() async throws -> UpdateStatus {
+        try await send("POST", "/v1/update/check", EmptyBody())
+    }
+
+    public func installUpdate() async throws -> UpdateStatus {
+        try await send("POST", "/v1/update/install", EmptyBody())
+    }
+
     public func refreshPullRequests() async throws -> PRSnapshot {
         var req = request(for: "/v1/prs/refresh")
         req.httpMethod = "POST"

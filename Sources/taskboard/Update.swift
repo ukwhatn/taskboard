@@ -107,6 +107,10 @@ struct UpdateApply: AsyncParsableCommand {
         let applier = UpdateApplier(
             app: app, paths: paths, port: common.port, label: label, localBin: localBin.map { URL(fileURLWithPath: $0, isDirectory: true) },
             log: { line in FileHandle.standardError.write(Data("\(Date().formatted(.iso8601)) \(line)\n".utf8)) })
+        defer {
+            try? FileManager.default.removeItem(at: update.download)
+            try? FileManager.default.removeItem(at: update.staged)
+        }
         let result = await applier.run(to: version)
         if let failure = result.failure {
             Update.complain(Copy.text("cli.update.notInstalled", ["error": "\(failure.rawValue): \(result.detail ?? "")"]))
@@ -118,7 +122,5 @@ struct UpdateApply: AsyncParsableCommand {
         if let client = try? ConversationCommand.client(common), let response = try? await client.refreshConversations(ConversationRefreshRequest(note: nil)) {
             print(TaskboardTools.refreshText(response))
         }
-        try? FileManager.default.removeItem(at: update.download)
-        try? FileManager.default.removeItem(at: update.staged)
     }
 }

@@ -349,6 +349,9 @@ final class AppModel {
         } else {
             connectLocalDaemon()
             checkSetup()
+            #if os(macOS)
+            AppUpdater.shared?.start()
+            #endif
         }
         if options.scenario == nil {
             appearanceOverride = prefs.appearance.colorScheme

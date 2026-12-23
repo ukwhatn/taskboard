@@ -31,6 +31,7 @@ struct ConnectionSettings: View {
                     Text("ほかのMacの接続先はありません。追加すると、そのMacの案件とセッションが表示されます。")
                 }
             }
+            UpdateSection()
             ForEach(machines.filter { showsDevices($0.id, state: $0.state) }, id: \.id) { entry in
                 DeviceList(fleetID: entry.id, title: machines.count > 1 ? String(localized: "\(model.machineName(fleetID: entry.id, state: entry.state))のデバイス") : String(localized: "デバイス"))
             }

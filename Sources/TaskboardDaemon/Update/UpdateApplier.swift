@@ -184,7 +184,16 @@ extension Store {
 
     static func appliedMigrations(at url: URL) throws -> Set<String> {
         let database = try DatabaseQueue(path: url.path)
-        defer { try? database.close() }
+        defer {
+            try? database.close()
+            // 控えを読むと、空の -wal と -shm が隣に残る（古い控えを消すときに .db しか消さない）
+            if url.deletingLastPathComponent().lastPathComponent == "backups" {
+                let wal = url.path + "-wal"
+                if let size = try? FileManager.default.attributesOfItem(atPath: wal)[.size] as? Int, size == 0 {
+                    for suffix in ["-wal", "-shm"] { try? FileManager.default.removeItem(atPath: url.path + suffix) }
+                }
+            }
+        }
         return try database.read { db in
             try db.tableExists("grdb_migrations") ? Set(String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations")) : []
         }

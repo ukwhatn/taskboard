@@ -14,6 +14,7 @@
   - [daemon/automation.md](daemon/automation.md): 定期起動・再開の予定・監視・オーケストレーター
   - [daemon/integrations.md](daemon/integrations.md): GitHub・Slack・Jira・Devin・Claude Code の設定・利用枠・ほかの端末・APNs
   - [daemon/storage.md](daemon/storage.md): 保存先・バックアップ・migration
+  - [daemon/update.md](daemon/update.md): 新しい版の確認と入れ替え
   - [daemon/api.md](daemon/api.md): HTTP と WebSocket の API の一覧
   - [daemon/mcp.md](daemon/mcp.md): MCP の tool の一覧
 - [app/](app/README.md): アプリの画面ごとの挙動（ホームとサイドバー・タスク画面・会話・文書・設定）

@@ -318,7 +318,7 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
 - 文書・`*.md`・`plugin/`・`.claude-plugin/`・`scripts/plugin/`・スキルを写す workflow だけの変更では動かない。新しい push が来たら前の実行を取り消す
 - 版は `0.1.<実行の番号>`（アプリの `MARKETING_VERSION`）で、tag `v0.1.<番号>` は公開のときに `gh release create` が打つ
   - CLI と daemon の版は、ビルドの前に workflow が `Sources/TaskboardKit/BuildVersion.swift` に書き込む。手元のビルドは `local` と名乗る
-  - `taskboard update --check` が、今の版と Releases の最新を比べる（手元のビルドは比べない。`--exit-code` で、新しい版があれば 1）
+  - `taskboard update --check` が、今の版と Releases の最新を比べる（[daemon/update.md](daemon/update.md)）
 - CLI（`swift build -c release`）をアプリの `Contents/Helpers/taskboard` に、resource の bundle を `Contents/Resources/cli/` に入れ、外側だけを署名し直す。アプリの初回の画面がここから入れる（[app/setup.md](app/setup.md)）
 - 署名は Developer ID Application（Team `94PKPCFVNL`）と hardened runtime。アプリを公証して staple し、dmg を作って署名し、dmg も公証して staple する
 - secrets（repo の Actions secrets。値はログに出ない）

@@ -35,7 +35,8 @@
   "machine": {
     "id": "fixture-second",
     "name": "Mac mini",
-    "daemonVersion": "0.1.0"
+    "daemonVersion": "0.1.18",
+    "update": { "latest": "0.1.20", "foundAt": "2026-10-04T00:00:00Z", "checkedAt": "2026-10-04T00:00:00Z", "phase": "idle", "failure": "rolled_back" }
   },
   "boards": [
     {
