@@ -77,10 +77,19 @@ jobs:
           echo "SIGN_IDENTITY=$identity" >>"$GITHUB_ENV"
           echo "TIMESTAMP=--timestamp" >>"$GITHUB_ENV"
 
+      # CLI・daemon・アプリが名乗る版（手元のビルドは nil のまま。Sources/TaskboardKit/BuildVersion.swift）
+      - name: stamp the version
+        run: |
+          file=Sources/TaskboardKit/BuildVersion.swift
+          sed -i '' "s/static let release: String? = nil/static let release: String? = \"$VERSION\"/" "$file"
+          grep -qF "static let release: String? = \"$VERSION\"" "$file"
+
       - name: build the CLI
         run: |
           swift build -c release --product taskboard
-          echo "CLI_DIR=$(swift build -c release --show-bin-path)" >>"$GITHUB_ENV"
+          CLI_DIR="$(swift build -c release --show-bin-path)"
+          [ "$("$CLI_DIR/taskboard" --version)" = "$VERSION" ] || { echo "CLI の版が $VERSION になっていない"; exit 1; }
+          echo "CLI_DIR=$CLI_DIR" >>"$GITHUB_ENV"
 
       - name: build the app
         run: |

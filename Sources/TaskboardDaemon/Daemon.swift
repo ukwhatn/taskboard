@@ -15,7 +15,7 @@ public struct DaemonConfiguration: Sendable {
 }
 
 public enum Daemon {
-    public static let version = "0.1.0"
+    public static let version = BuildVersion.display
 
     /// API と見回りを並走させる。どれかが終わったら全体を止める。
     public static func run(_ config: DaemonConfiguration) async throws {
