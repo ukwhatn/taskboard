@@ -349,7 +349,7 @@ laptop = {
 }
 
 # 雛形から持ち越した値に、本物の人・リポジトリ・パスが残っていないかを確かめる
-FORBIDDEN = re.compile(r"ukwhatn|dena|scpwiki|watanabe|/Users/(?!demo\b)|fixture-|taskboard/pull|doorman|console", re.I)
+FORBIDDEN = re.compile(r"ukwhatn|scpwiki|watanabe|/Users/(?!demo\b)|fixture-|taskboard/pull|doorman|console", re.I)
 STAMP = re.compile(r"\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\+09:00|Z))?")
 
 

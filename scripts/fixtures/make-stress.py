@@ -81,9 +81,9 @@ base["schedules"] += [
 base["workdirs"] = {
     "bookmarks": [
         {"id": 1, "path": "/Users/ukwhatn/dev/8_tools/taskboard", "createdAt": "2026-09-30T10:00:00+09:00"},
-        {"id": 2, "path": "/Users/ukwhatn/dev/0_sol/das/とても長い名前のディレクトリ/さらに深い階層/崩れの確認用", "createdAt": "2026-09-30T10:00:00+09:00"},
+        {"id": 2, "path": "/Users/ukwhatn/dev/sample/とても長い名前のディレクトリ/さらに深い階層/崩れの確認用", "createdAt": "2026-09-30T10:00:00+09:00"},
     ],
-    "recent": ["/Users/ukwhatn/dev/wiki", "/Users/ukwhatn/dev/8_tools/taskboard", "/Users/ukwhatn/dev/0_sol/das"],
+    "recent": ["/Users/ukwhatn/dev/wiki", "/Users/ukwhatn/dev/8_tools/taskboard", "/Users/ukwhatn/dev/sample"],
 }
 
 out = root / "App/Fixtures/stress.json"

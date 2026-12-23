@@ -133,7 +133,7 @@ placed = [catalog[i] for i in ["merchant", "m2", "launch", "questions", "decisio
 placed.append({**catalog["children"], "spec": {**catalog["children"]["spec"], "place": "side"}})
 data["panels"] = [{"machine": MACHINE, "taskNumber": TASK, "parts": placed, "turn": 5, "updatedAt": at("11:30")}]
 
-FORBIDDEN = re.compile(r"ukwhatn|dena|scpwiki|watanabe|/Users/(?!demo\b)|fixture-|taskboard/pull|doorman|console", re.I)
+FORBIDDEN = re.compile(r"ukwhatn|scpwiki|watanabe|/Users/(?!demo\b)|fixture-|taskboard/pull|doorman|console", re.I)
 for name, value in [("overview-panels.json", data), ("panel-catalog.json", parts)]:
     text = json.dumps(value, ensure_ascii=False, indent=1) + "\n"
     leaks = sorted(set(m.group(0) for m in FORBIDDEN.finditer(text)))

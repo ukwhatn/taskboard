@@ -96,7 +96,7 @@ actor ClaudeAccounts {
 
     /// 既定のアカウント（`claude-accounts.json` の `default`）の settings。daemon が書いたものがあるときだけ返す。
     /// `taskboard conversation check` が使う（会話はアカウントのトークンで動き、マシンのログインが切れていても動く。確かめだけログインで起こすと、
-    /// ログインが切れた Mac で新しい版がどれも「送信」で落ちた。Studio・dmm、2026-12-22）
+    /// ログインが切れた Mac で新しい版がどれも「送信」で落ちた。2 台の Mac で確認、2026-12-22）
     nonisolated static func defaultSettings(supportDirectory: URL) -> URL? {
         guard let name = defaultName(supportDirectory: supportDirectory) else { return nil }
         let url = supportDirectory.appending(path: ClaudeAccount.directoryName, directoryHint: .isDirectory).appending(path: name + ".json")

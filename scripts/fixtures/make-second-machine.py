@@ -17,7 +17,7 @@ machine = "fixture-second"
 board_id = "second-board"
 
 board = copy.deepcopy(base["boards"][0])
-board.update({"id": board_id, "machine": machine, "name": "das"})
+board.update({"id": board_id, "machine": machine, "name": "管理画面"})
 
 def task(number, column, title):
     return {
