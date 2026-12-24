@@ -141,6 +141,11 @@ extension Store {
     }
 }
 
+extension Store.WatchRow {
+    /// `finishes` の結果を記録したか（届けていなければ、まだ有効）。`finishes` の取った時刻は、結果を記録したときだけ入る（`recordCommandCheck` の `checked`）
+    var hasFinishedCommand: Bool { commandSpec?.condition == .finishes && fetchedAt != nil }
+}
+
 extension JSONEncoder {
     /// 鍵の並びを決めて書く（同じ中身なら同じ文字列にして、同じ見張りを見分ける）
     static var sorted: JSONEncoder {

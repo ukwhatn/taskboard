@@ -260,7 +260,7 @@ extension Store {
                     && Column("repo") == target.repo && Column("host") == target.host && Column("query") == target.query && Column("events") == events
                     && Column("tagPattern") == tagPattern && Column("command") == command
                     && Column("conversationId") == request.conversationID && Column("taskNumber") == request.taskNumber
-            ).fetchOne(db)
+            ).fetchAll(db).first { !$0.hasFinishedCommand }  // 終わって届くのを待つ `finishes` は動かし直さないので、同じコマンドでも新しく作る
             if let same, let id = same.id { return (id, true) }
             if command != nil, try WatchRow.filter(Column("state") == Watch.State.active.rawValue && Column("kind") == Watch.Kind.command.rawValue).fetchCount(db)
                 >= Self.commandWatchLimit

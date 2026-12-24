@@ -8,7 +8,8 @@ import TaskboardKit
 /// `/bin/bash -c` で起こし（`CommandProcess`）、結果を条件と前の回の様子で比べて、出来事にしたら `WatchNotices` に渡す。
 ///
 /// - 繰り返す見張りは、前の回が終わってから `interval` 秒あける。合っていない状態から合ったときだけ届ける（1 回目で合えば届ける）
-/// - `finishes` は 1 回だけ動かす。始めた時刻を記録してから起こし、daemon が途中で起き直したら結果が分からないことを届けて終える
+/// - `finishes` は 1 回だけ動かす。始めた時刻を記録してから起こし、daemon が途中で起き直したら結果が分からないことを届けて終える。
+///   結果を記録した後は、届くまで有効なまま待つだけで、動かし直さない（`WatchRow.hasFinishedCommand`）
 /// - 同時に動かすのは `concurrent` 本まで。DarkWake の間は始めない
 /// - 打ち切りと daemon の終わりでは、グループに TERM、`killGrace` の後も残っていれば KILL
 actor CommandWatcher {
@@ -70,6 +71,7 @@ actor CommandWatcher {
             guard let id = row.id, running[id] == nil, let spec = row.commandSpec else { continue }
             let state = store.commandWatchState(row) ?? Store.CommandWatchState()
             if spec.condition == .finishes {
+                if row.hasFinishedCommand { continue }
                 if state.startedAt != nil {
                     if !startedHere.contains(id) { interrupted(id, state: state) }
                     continue
