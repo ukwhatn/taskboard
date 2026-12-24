@@ -16,6 +16,7 @@ public enum ClientPref: String, CaseIterable, Codable, Hashable, Sendable {
     case chatCollapseTools = "chat.collapseTools"
     case chatVoiceInput = "chat.voiceInput"
     case chatPreferBuiltInMicrophone = "chat.preferBuiltInMicrophone"
+    case chatDictationModel = "chat.dictationModel"
     case terminalFontFamilies = "terminal.fontFamilies"
     case terminalFontSize = "terminal.fontSize"
     case terminalLightTheme = "terminal.theme.light"
@@ -38,6 +39,7 @@ public enum ClientPref: String, CaseIterable, Codable, Hashable, Sendable {
         switch self {
         case .appearance: .string(choices: ["system", "light", "dark"])
         case .taskPresentation: .string(choices: ["side", "full", "modal"])
+        case .chatDictationModel: .string(choices: ["haas", "whisper"])
         case .usageWindows: .strings(choices: ["Claude/5h", "Claude/1w", "Codex"])
         case .docEditorURL, .terminalLightTheme, .terminalDarkTheme: .string(choices: [])
         case .notifyKinds: .strings(choices: NotifyKind.allCases.map(\.rawValue))

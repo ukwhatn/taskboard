@@ -192,13 +192,23 @@ taskboard が人の発言として入れた文（委譲先・リンク・レビ�
 
 ### 確定した文と校正
 
-- 区切りを確定したら、端末の中の Whisper（WhisperKit）で文字にし、入れる先の今のカーソルの位置（範囲を選んでいればその範囲）に入れる
-  - モデルは `WhisperModelChoice` が選ぶ。Mac は `openai_whisper-large-v3-v20240930`、iPhone・iPad は対応する端末なら同じモデルの 626MB の版、シミュレータは `openai_whisper-small`
+- 区切りを確定したら、端末の中のモデルで文字にし（「認識のモデル」）、入れる先の今のカーソルの位置（範囲を選んでいればその範囲）に入れる
 - 聞き始めたときに、daemon に校正の準備を頼む（`POST /v1/dictation/prepare`）
 - 続けて校正を頼み（`POST /v1/dictation/polish`）、入れた区切りがまだ入力欄にあれば、校正した文に置き換える（`DictationSpan`）
   - 前に打ち足していても同じ文を探して置き換え、区切りを打ち直していれば捨てる
   - 入力欄が出ていなければ、書きかけの控え（`ChatDraftTexts`）で置き換える
   - 校正できなければ、校正の前の文が残る
+
+### 認識のモデル
+
+- Apple silicon の Mac は Haas（`HaasRecognizer`）、iPhone・iPad と Intel の Mac は Whisper（`WhisperRecognizer`）。`DictationEngine` が選ぶ
+  - Haas を動かす speech.cpp の配布物が Apple silicon の macOS だけなので、ほかの端末は Whisper のまま
+  - Apple silicon の Mac は、設定の［チャット］の「音声認識のモデル」で Whisper に替えられる。次に聞き始めるときから替わり、前のモデルはメモリから手放す
+- Haas は `Haas-ja-v1.5` の Q8_0（684MB）を、言い淀みを落とす `intended` で使う
+  - 会話の語彙は渡さない。英語の語をカタカナで書くので、読みの無い語を渡すと誤りが増えた。綴りは校正が会話の文脈で直すので、校正できなかった文は「ウェブソケット」のように残る
+  - モデルを持ったままプロセスを終えると ggml が SIGABRT で落とすので、アプリの終了で手放す（`HaasRecognizer.shutdown`）
+- Whisper（WhisperKit）のモデルは `WhisperModelChoice` が選ぶ。Mac は `openai_whisper-large-v3-v20240930`、iPhone・iPad は対応する端末なら同じモデルの 626MB の版、シミュレータは `openai_whisper-small`
+- 比べ方と結果は `scripts/voice-eval/README.md`（合成音声だけで、人の声では測っていない）
 
 ### 離して送る
 
@@ -249,7 +259,7 @@ taskboard が人の発言として入れた文（委譲先・リンク・レビ�
 
 - マイクを初めて押したときは、許可を求めるだけで聞き始めない（ダイアログの間に指が離れる）
   - 断られていれば、入力欄の上に失敗の帯と［システム設定を開く］（iPhone・iPad は［設定を開く］）
-- モデルが無ければ、押したときに support ディレクトリの `whisper/`（iPhone・iPad はアプリの Application Support）へ取得を始める
+- モデルが無ければ、押したときに support ディレクトリの `haas/` か `whisper/`（iPhone・iPad はアプリの Application Support）へ取得を始める
   - 取得の間は入力欄の上に「音声認識のモデルを取得しています…」と割合、読み込みの間は「音声認識のモデルを準備しています…」
   - 取得し終えたモデルは、入力欄を開いたときに読み込んでおく
 - 設定の［チャット］の「音声入力のボタンを表示する」（既定はオン）を切ると、ボタンも ⌥Space も無くなる。聞いていれば、話している途中の区切りを文字にしてから終える

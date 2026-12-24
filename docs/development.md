@@ -383,6 +383,14 @@ taskboard の会話が使うスキルは、Claude Code のプラグインで配�
 | swift-cmark | 0.9.0 | swift-markdown の依存 |
 | argmax-oss-swift（WhisperKit） | 1.1.1 | アプリのみ（`App/project.yml`） |
 
+### speech.cpp（Mac の音声認識）
+
+SwiftPM の package が無いので、公式の配布物（`speech-<版>-macos-arm64-metal.zip`、MIT）を `scripts/fetch-speech.sh` が取得し、`App/Vendor/SpeechCpp.xcframework`（git の追跡外）に組む。`xcodegen generate` の前に毎回走り、同じ版があれば何もしない。
+
+- 版と sha256 はスクリプトの先頭に書く（今は 0.20.0）。上げるときは、配布物の `SHA256SUMS` の値に替え、`App/Resources/Licenses/speech.cpp-LICENSE`（ggml などの分も入る。framework の中に同梱する）を取り直す
+- モデル（Haas）の取得元の commit と sha256 は `HaasRecognizer` に書く
+- 上げたら `scripts/voice-eval/run.sh` で認識を比べ、アプリを終了してクラッシュの記録（`~/Library/Logs/DiagnosticReports`）が出ないことを見る
+
 ### 文書の画面で動かす JS
 
 npm の配布物から写して `App/Resources/DocumentScripts/` に置く（SwiftPM の依存ではない。アプリの資源として同梱し、ライセンスの文も同じ場所に置く）。上げるときは tarball を取り直し、sha256 と下の表を書き換える。

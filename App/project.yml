@@ -8,6 +8,8 @@ options:
     macOS: "26.0"
     iOS: "26.0"
   generateEmptyDirectories: true
+  # Mac の音声認識（Haas）の framework を、無ければ取得して組む（下の Vendor/SpeechCpp.xcframework）
+  preGenCommand: ../scripts/fetch-speech.sh
 packages:
   taskboard:
     path: ..
@@ -62,6 +64,9 @@ targets:
         product: Markdown
       - package: argmax-oss-swift
         product: WhisperKit
+      # speech.cpp（Haas を動かす）。配布物が Apple silicon の macOS だけなので、iOS と Intel の Mac は Whisper を使う
+      - framework: Vendor/SpeechCpp.xcframework
+        destinationFilters: [macOS]
     info:
       path: Generated/Info.plist
       properties:
@@ -99,6 +104,8 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
         SUPPORTS_MACCATALYST: NO
         TARGETED_DEVICE_FAMILY: "1,2"
+        # XcodeGen が入れるのは iOS の置き場だけ。Mac は Contents/Frameworks（SpeechCpp.framework）を見る
+        "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]": "$(inherited) @executable_path/../Frameworks"
         # 署名の値（証明書・Team ID・iOS 実機の bundle ID）は Signing.xcconfig の TASKBOARD_* から読む。既定は ad hoc で、
         # 上書きは gitignore した Signing.local.xcconfig に書く（ターゲットに直接書いた値は xcconfig より優先されるので、値だけを変数にする）
         CODE_SIGN_STYLE: Manual

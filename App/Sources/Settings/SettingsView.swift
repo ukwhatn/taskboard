@@ -261,6 +261,7 @@ struct ChatSettingsForm: View {
     @AppStorage(AppPreferences.collapseToolsKey) private var collapseTools = true
     @AppStorage(AppPreferences.voiceInputKey) private var voiceInput = true
     @AppStorage(AppPreferences.preferBuiltInMicrophoneKey) private var preferBuiltInMicrophone = true
+    @AppStorage(AppPreferences.dictationModelKey) private var dictationModel = DictationEngine.available[0]
 
     var body: some View {
         Form {
@@ -271,6 +272,12 @@ struct ChatSettingsForm: View {
             Toggle("音声入力のボタンを表示する", isOn: $voiceInput)
             Toggle("内蔵のマイクを優先する", isOn: $preferBuiltInMicrophone)
                 .disabled(!voiceInput)
+            if DictationEngine.available.count > 1 {
+                Picker("音声認識のモデル", selection: $dictationModel) {
+                    ForEach(DictationEngine.available) { Text(verbatim: $0.label).tag($0) }
+                }
+                .disabled(!voiceInput)
+            }
         }
         .formStyle(.grouped)
         .settingsContentWidth()

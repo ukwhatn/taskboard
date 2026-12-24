@@ -24,7 +24,7 @@ public struct DictationDraft: Equatable, Sendable {
     }
 }
 
-/// 音声認識と校正に渡す語彙。開いている会話のタスクの題と番号、会話の最近の発言に出た番号のような語と英数字の語（識別子・ファイル名・技術語）
+/// 音声認識（Whisper）と校正に渡す語彙。開いている会話のタスクの題と番号、会話の最近の発言に出た番号のような語と英数字の語（識別子・ファイル名・技術語）
 public enum DictationVocabulary {
     /// Whisper の prompt は 223 トークンで切られるので、新しい発言の語から 100 語まで
     public static let limit = 100

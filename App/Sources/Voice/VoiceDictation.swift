@@ -90,7 +90,9 @@ final class VoiceDictation {
     /// 離して送るときに校正を待つ上限（秒）。過ぎたら校正の前の文を送る
     static let sendLimit = 6.0
 
-    private let recognizer: WhisperRecognizer
+    /// 今の回の認識。止まっている間に聞き始めるときと読み込んでおくときに、設定で選んだものに替える
+    private var engine: DictationEngine
+    private var recognizer: any DictationRecognizer { engine.recognizer }
     private let makeMicrophone: @MainActor () -> any VoiceMicrophone
     private let drafts: ChatDraftTexts?
     private let clock = ContinuousClock()
@@ -128,10 +130,10 @@ final class VoiceDictation {
     private static let logger = Logger(subsystem: "uk.whatn.taskboard", category: "dictation")
 
     init(
-        recognizer: WhisperRecognizer = .shared, drafts: ChatDraftTexts? = nil,
+        drafts: ChatDraftTexts? = nil,
         makeMicrophone: @escaping @MainActor () -> any VoiceMicrophone = { EngineMicrophone() }
     ) {
-        self.recognizer = recognizer
+        engine = Self.chosenEngine
         self.drafts = drafts
         self.makeMicrophone = makeMicrophone
     }
@@ -275,8 +277,20 @@ final class VoiceDictation {
         if phase == .listening { stop() }
     }
 
+    private static var chosenEngine: DictationEngine { .resolved(AppDefaults.store.string(forKey: AppPreferences.dictationModelKey)) }
+
+    /// 設定で選んだモデルに替え、前のモデルを手放す（両方をメモリに持たない）
+    private func chooseEngine() {
+        let chosen = Self.chosenEngine
+        guard phase == .idle, chosen != engine else { return }
+        let previous = recognizer
+        engine = chosen
+        Task { await previous.unload() }
+    }
+
     /// モデルを取得し終えていれば、読み込んでおく（初めて押したときに待たせない）
     func prewarm() {
+        chooseEngine()
         Task { [recognizer] in
             guard await recognizer.isDownloaded else { return }
             try? await recognizer.prepare { _ in }
@@ -302,6 +316,7 @@ final class VoiceDictation {
     // MARK: 聞く
 
     private func start(source: FileSampleSource?) {
+        chooseEngine()
         phase = .preparing
         abandoned = false
         round = Round()

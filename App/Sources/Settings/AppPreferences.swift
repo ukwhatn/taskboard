@@ -15,6 +15,8 @@ enum AppPreferences {
     static let voiceInputKey = ClientPref.chatVoiceInput.rawValue
     /// 音声入力で、AirPods などをつないでいても内蔵のマイクで聞く（既定はオン）
     static let preferBuiltInMicrophoneKey = ClientPref.chatPreferBuiltInMicrophone.rawValue
+    /// 音声入力の認識に使うモデル（`DictationEngine`。選べるのは Apple silicon の Mac だけ）
+    static let dictationModelKey = ClientPref.chatDictationModel.rawValue
     /// 巻き戻した会話の［元に戻す］のバーを消した・送った印（`RewindNoticeDismissals`）
     static let rewindNoticeDismissalsKey = "chat.rewindNoticeDismissals"
     static let terminalFontSizeKey = ClientPref.terminalFontSize.rawValue

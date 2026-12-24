@@ -5,6 +5,7 @@ import TaskboardKit
 /// 使い方（README.md）:
 ///   voice-eval apple <wav のディレクトリ> <context.json>
 ///   voice-eval whisper <wav のディレクトリ> <context.json> [--model 名前] [--no-vocabulary] [--no-normalize] [--models-dir パス]
+///   voice-eval haas <wav のディレクトリ> <context.json> [--keywords none|raw|<ファイル>] [--no-normalize] [--models-dir パス]
 ///   voice-eval polish <認識の結果.tsv> <context.json> [--claude パス] [--model haiku|sonnet]
 ///   voice-eval endpoint <wav のディレクトリ>
 /// 1 行に「番号<TAB>文<TAB>秒」を出す
@@ -39,7 +40,7 @@ func emit(_ id: String, _ text: String, _ seconds: Double) {
 }
 
 let arguments = CommandLine.arguments
-guard arguments.count >= 3 else { fail("使い方: voice-eval apple|whisper|polish|endpoint ...") }
+guard arguments.count >= 3 else { fail("使い方: voice-eval apple|whisper|haas|polish|endpoint ...") }
 let mode = arguments[1]
 let input = URL(filePath: arguments[2])
 let context = arguments.count >= 4 && !arguments[3].hasPrefix("--")
@@ -70,6 +71,28 @@ case "whisper":
         if !arguments.contains("--no-normalize") { samples = DictationSignal.normalized(samples) }
         let started = Date()
         let text = try await recognizer.transcribe(samples, vocabulary: vocabulary)
+        emit(file.deletingPathExtension().lastPathComponent, text, Date().timeIntervalSince(started))
+    }
+case "haas":
+    guard let context else { fail("context.json が必要") }
+    let recognizer = HaasRecognizer(directory: option("--models-dir").map { URL(filePath: $0) } ?? HaasRecognizer.standardDirectory)
+    // モデルを持ったまま終えると ggml が落とす
+    defer { recognizer.shutdown() }
+    let prepareStarted = Date()
+    try await recognizer.prepare { stage in FileHandle.standardError.write(Data("\(stage)\n".utf8)) }
+    FileHandle.standardError.write(Data("準備: \(String(format: "%.1f", Date().timeIntervalSince(prepareStarted))) 秒\n".utf8))
+    let vocabulary = DictationVocabulary.phrases(taskTitle: context.taskTitle, taskNumber: context.taskNumber, messages: context.chatMessages)
+    let keywords: [String] = switch option("--keywords") {
+    case nil, "none": []
+    case "raw": vocabulary
+    case .some(let path): try String(contentsOf: URL(filePath: path), encoding: .utf8).split(separator: "\n").map(String.init)
+    }
+    FileHandle.standardError.write(Data("語彙: \(keywords)\n".utf8))
+    for file in try wavFiles(input) {
+        var samples = try VoiceAudioConverter.read(file)
+        if !arguments.contains("--no-normalize") { samples = DictationSignal.normalized(samples) }
+        let started = Date()
+        let text = try await recognizer.transcribe(samples, keywords: keywords)
         emit(file.deletingPathExtension().lastPathComponent, text, Date().timeIntervalSince(started))
     }
 case "polish":

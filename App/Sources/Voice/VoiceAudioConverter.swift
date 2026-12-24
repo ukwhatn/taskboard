@@ -1,7 +1,7 @@
 import AVFoundation
 import TaskboardKit
 
-/// マイクやファイルの音を、Whisper が読む 16kHz・モノラルの Float に変える。1 つの入力の形式に 1 つ作る（形式が変わったら作り直す）。
+/// マイクやファイルの音を、音声認識のモデルが読む 16kHz・モノラルの Float に変える。1 つの入力の形式に 1 つ作る（形式が変わったら作り直す）。
 /// マイクの tap の thread から呼ばれるので、同じ変換を 2 つの thread から同時に呼ばない
 final class VoiceAudioConverter: @unchecked Sendable {
     static let outputFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(DictationSignal.sampleRate), channels: 1, interleaved: false)!

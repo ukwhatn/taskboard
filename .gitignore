@@ -14,3 +14,5 @@ xcuserdata/
 App/Fixtures/prod-*.json
 # 署名の値（App/Signing.xcconfig から読む）
 App/Signing.local.xcconfig
+# speech.cpp の配布物から組む framework（scripts/fetch-speech.sh）
+App/Vendor/

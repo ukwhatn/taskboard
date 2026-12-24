@@ -470,7 +470,7 @@ Slack でメンションや DM で頼まれたことを、タスクの lead か�
 
 ## 音声入力の校正
 
-アプリが端末の中の Whisper で文字にした文を、daemon が Claude Code で校正して返す。
+アプリが端末の中で文字にした文を、daemon が Claude Code で校正して返す。
 
 - `POST /v1/dictation/polish`（`DictationPolishRequest`）。daemon の token と端末の token で呼び出せる
   - `text` は 4,000 字まで
