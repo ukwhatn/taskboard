@@ -38,7 +38,7 @@ check "設定の窓が開く" "$([ -n "$number" ] && echo True || echo False)" T
 check "設定の窓の大きさを変える" "$(ui_post /window/frame '{"width": 1100, "height": 1000, "title": "接続先"}' | field 'd["frame"]')" "[1100, 1000]"
 
 # 区分を順に開いて撮る
-for section in connections boards sessions terminal chat notifications display usage shortcuts; do
+for section in connections boards sessions terminal chat notifications display usage mods shortcuts; do
     ui_post /settings "{\"section\": \"$section\"}" >/dev/null
     sleep 1
     check "区分 $section を開く" "$(ui_get /state | field 'd["settingsSection"]')" "$section"

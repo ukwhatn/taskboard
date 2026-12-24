@@ -4,16 +4,30 @@ import TaskboardKit
 /// ホーム（「すべての案件」と案件を選んだとき）。上の帯で会話と列を切り替える（⌘B）。iPad は列の形だけ
 struct HomeScreen: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.pageInset) private var inset
 
     var body: some View {
         #if os(macOS)
         Group {
-            switch model.homeLayout {
+            switch model.shownHomeLayout {
             case .conversations: ConversationBoard()
             case .columns: OverviewBoard()
+            case .mod(let id):
+                if let pane = model.mods.panes(.home).first(where: { $0.id == id }) {
+                    ModPaneView(pane: pane).id(pane.id).navigationTitle(pane.title)
+                }
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) { HomeLayoutBar() }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                HomeLayoutBar()
+                ModPlace(request: ModRequest(component: "HomeTop"), insets: EdgeInsets(top: 0, leading: inset, bottom: Space.row, trailing: inset))
+            }
+            .background(.bar)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            ModPlace(request: ModRequest(component: "HomeBottom"), insets: EdgeInsets(top: Space.row, leading: inset, bottom: Space.row, trailing: inset)).background(.bar)
+        }
         #else
         OverviewBoard()
         #endif
@@ -29,9 +43,9 @@ private struct HomeLayoutBar: View {
         let tiles = model.homeTiles
         HStack(spacing: Space.row) {
             HStack(spacing: Space.inline) {
-                ForEach(HomeLayout.allCases, id: \.self) { layout in
-                    ChipButton(text: layout.label, selected: model.homeLayout == layout) { model.homeLayout = layout }
-                        .help(String(localized: "会話と列を切り替える（⌘B）"))
+                ForEach(model.homeLayouts, id: \.self) { layout in
+                    ChipButton(text: model.homeLayoutLabel(layout), selected: model.shownHomeLayout == layout) { model.homeLayout = layout }
+                        .help(String(localized: "ホームの表示を切り替える（⌘B）"))
                 }
             }
             MetaLine(items: [
@@ -42,7 +56,6 @@ private struct HomeLayoutBar: View {
         }
         .padding(.horizontal, inset)
         .padding(.vertical, Space.row)
-        .background(.bar)
     }
 }
 
@@ -59,6 +72,7 @@ struct ConversationBoard: View {
 /// 札は会話を購読しない（Space で広げたときだけ、その 1 本の最後の発言を取得する）。札と 1 行は値で比べ、ほかの会話が変わっても描き直さない
 struct ConversationBoardSurface: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.modTheme) private var theme
     @Environment(\.pageInset) private var inset
     let tiles: ConversationTiles
     /// 案件を選んで絞っている（空のときの文を分ける）
@@ -77,8 +91,9 @@ struct ConversationBoardSurface: View {
 
     var body: some View {
         let width = max(0, contentWidth - inset * 2)
-        let columns = AppModel.tileColumns(width: width)
-        let layout = AppModel.conversationBoardLayout(tiles, viewport: CGSize(width: width, height: viewport.height))
+        let columns = AppModel.tileColumns(width: width, minimum: theme.tileWidth)
+        let layout = AppModel.conversationBoardLayout(tiles, viewport: CGSize(width: width, height: viewport.height), minimum: theme.tileWidth)
+        let waitingStyle = model.homeGroupStyle(.waiting), runningStyle = model.homeGroupStyle(.running), unreadStyle = model.homeGroupStyle(.unread), idleStyle = model.homeGroupStyle(.idle)
         let empty = tiles.waiting.isEmpty && tiles.documents.isEmpty && tiles.running.isEmpty && tiles.unread.isEmpty && tiles.idle.isEmpty
         ScrollViewReader { proxy in
             FillContainer {
@@ -89,16 +104,18 @@ struct ConversationBoardSurface: View {
                             .padding(.top, Space.section)
                     } else {
                         VStack(alignment: .leading, spacing: Space.section) {
-                            if !layout.waiting.isEmpty {
-                                section(String(localized: "対応待ち"), count: layout.waiting.count) { grid(layout.waiting, columns: columns) }
+                            if !layout.waiting.isEmpty, !waitingStyle.hidden {
+                                section(waitingStyle.title ?? String(localized: "対応待ち"), count: layout.waiting.count) { grid(layout.waiting, columns: columns) }
                             }
-                            if !tiles.running.isEmpty {
-                                section(String(localized: "実行中"), count: tiles.running.count) { running(layout.running, columns: columns) }
+                            if !tiles.running.isEmpty, !runningStyle.hidden {
+                                section(runningStyle.title ?? String(localized: "実行中"), count: tiles.running.count) { running(layout.running, columns: columns, style: runningStyle) }
                             }
-                            if !layout.unread.isEmpty {
-                                section(String(localized: "未読"), count: layout.unread.count) { lines(layout.unread, kind: .unread) }
+                            if !layout.unread.isEmpty, !unreadStyle.hidden {
+                                section(unreadStyle.title ?? String(localized: "未読"), count: layout.unread.count) {
+                                    if unreadStyle.cards == true { grid(layout.unread.map(WaitingTile.conversation), columns: columns) } else { lines(layout.unread, kind: .unread) }
+                                }
                             }
-                            if !layout.idle.isEmpty { idle(layout.idle) }
+                            if !layout.idle.isEmpty, !idleStyle.hidden { idle(layout.idle, columns: columns, style: idleStyle) }
                         }
                         // 札の幅は面の幅から決めるので、中身の幅で面を縮めない
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -159,7 +176,10 @@ struct ConversationBoardSurface: View {
                     ForEach(row) { entry in
                         switch entry {
                         case .conversation(let tile):
-                            ConversationTileView(tile: tile, detail: detail(tile, links: true)).equatable().frame(width: width).id(entry.id)
+                            ModWrap(request: ModRequest(component: "ConversationCard", conversation: AppModel.modID(tile.id))) {
+                                ConversationTileView(tile: tile, detail: detail(tile, links: true)).equatable()
+                            }
+                            .frame(width: width).id(entry.id)
                         case .document(let tile):
                             DocumentTileView(tile: tile, machineName: model.machineName(tile.id.machine)).equatable().frame(width: width).id(entry.id)
                         }
@@ -170,8 +190,11 @@ struct ConversationBoardSurface: View {
     }
 
     @ViewBuilder
-    private func running(_ running: ConversationBoardLayout.Running, columns: Int) -> some View {
+    private func running(_ running: ConversationBoardLayout.Running, columns: Int, style: HomeGroupStyle) -> some View {
         switch running {
+        // 並べ方を拡張機能が決めていれば、窓に入るかで替えない（`AppModel.tileRows` も同じ順に見る）
+        case _ where style.cards == true: grid(tiles.running.map(WaitingTile.conversation), columns: columns)
+        case .tiles(let list) where style.cards == false: lines(list, kind: .running)
         case .tiles(let list): grid(list.map(WaitingTile.conversation), columns: columns)
         case .lines(let list): lines(list, kind: .running)
         case .boards(let groups):
@@ -213,24 +236,18 @@ struct ConversationBoardSurface: View {
         }
     }
 
-    private func idle(_ list: [ConversationTile]) -> some View {
+    private func idle(_ list: [ConversationTile], columns: Int, style: HomeGroupStyle) -> some View {
         VStack(alignment: .leading, spacing: Space.row) {
-            DisclosureButton(title: String(localized: "待機\(list.count)件"), expanded: model.idleTilesExpanded, prominent: true) {
+            DisclosureButton(title: style.title.map { "\($0) \(list.count)" } ?? String(localized: "待機\(list.count)件"), expanded: model.idleTilesExpanded, prominent: true) {
                 model.idleTilesExpanded.toggle()
             }
-            if model.idleTilesExpanded { lines(list, kind: .idle) }
+            if model.idleTilesExpanded {
+                if style.cards == true { grid(list.map(WaitingTile.conversation), columns: columns) } else { lines(list, kind: .idle) }
+            }
         }
     }
 
-    private func detail(_ tile: ConversationTile, links: Bool) -> TileDetail {
-        let key = tile.id
-        return TileDetail(
-            machineName: model.machineName(key.machine),
-            links: links ? (tile.task.map { task in task.links.compactMap { model.fleet.machineState(for: key.machine)?.links[$0.url] } } ?? []) : [],
-            sending: model.tileSending.contains(key), failure: model.tileFailures[key],
-            blocked: tile.group == .waiting ? model.writeBlock(key.machine, "送信できません") : nil,
-            expansion: model.expandedTile?.key == key ? model.expandedTile : nil)
-    }
+    private func detail(_ tile: ConversationTile, links: Bool) -> TileDetail { model.tileDetail(tile, links: links) }
 
     // MARK: キー
 

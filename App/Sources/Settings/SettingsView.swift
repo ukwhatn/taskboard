@@ -84,6 +84,10 @@ struct SettingsSectionView: View {
             case .notifications: NotificationSettingsForm()
             case .display: DisplaySettingsForm()
             case .usage: UsageSettings()
+            case .mods:
+                #if os(macOS)
+                ModSettings()
+                #endif
             case .shortcuts: ShortcutSettingsList().settingsContentWidth()
             }
         }

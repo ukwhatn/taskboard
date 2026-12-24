@@ -89,6 +89,12 @@ struct TaskboardApp: App {
         #endif
 
         #if os(macOS)
+        // 拡張機能の画面の別ウインドウ
+        WindowGroup("拡張機能", id: "mod", for: String.self) { $id in
+            if let id { ModPaneWindow(id: id).modifier(FailureBanner()).modifier(WindowRoot(model: model)) }
+        }
+        .defaultSize(width: 520, height: 640)
+
         // ⌘, の設定ウインドウ。同じ AppModel を渡す（新しく作ると接続が二重になる）
         Settings {
             SettingsView()

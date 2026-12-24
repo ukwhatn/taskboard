@@ -72,6 +72,16 @@ struct DevicePrefs {
         nonmutating set { defaults.set(newValue.rawValue, forKey: AppPreferences.homeLayoutKey) }
     }
 
+    var sidePaneShown: Bool {
+        get { defaults.object(forKey: AppPreferences.modsSideShownKey) as? Bool ?? true }
+        nonmutating set { defaults.set(newValue, forKey: AppPreferences.modsSideShownKey) }
+    }
+
+    var sidePaneID: String? {
+        get { defaults.string(forKey: AppPreferences.modsSidePaneKey) }
+        nonmutating set { defaults.set(newValue, forKey: AppPreferences.modsSidePaneKey) }
+    }
+
     /// 知らない値（新しい版が足した分け方など）は既定に戻す
     var sidebarArrangement: SidebarArrangement {
         get {

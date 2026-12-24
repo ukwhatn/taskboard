@@ -103,7 +103,8 @@ struct OverviewBoard: View {
     /// 並んでいる帯のうち、いちばん広いものの幅（左右の余白を含む）
     private func contentWidth(_ sections: [AppModel.OverviewSection]) -> CGFloat {
         let widest = sections.filter { !$0.collapsed }.flatMap(\.boards).map { board in
-            BoardColumnSegment.rowWidth(board.columns, expanded: model.overviewExpandedColumns["\(board.machine.rawValue)/\(board.id)"] ?? [])
+            BoardColumnSegment.rowWidth(board.columns, expanded: model.overviewExpandedColumns["\(board.machine.rawValue)/\(board.id)"] ?? [],
+                columnWidth: model.mods.theme.columnWidth ?? BoardMetrics.columnWidth)
         }.max() ?? 0
         return widest + inset * 2
     }

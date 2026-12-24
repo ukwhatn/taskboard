@@ -505,7 +505,7 @@ private struct PanelDiagramView: View {
 
 /// 棒・折れ線。系列の色は利用状況のグラフと同じ決まった順（`UsageChartPalette`）、基準の線は補足の色の破線。
 /// 2 系列以上で凡例を出し、押した・載せた点の値を出す
-private struct PanelChartView: View {
+struct PanelChartView: View {
     let chart: PanelChart
     @State private var selected: String?
 
@@ -659,15 +659,19 @@ private struct DraftCard: ViewModifier {
 
 /// 文書と同じく外部の読み込みを止めた WKWebView に、アプリの CSS 変数と基本のクラスを付けて載せる。
 /// 高さは中身の高さそのままにし、web view の中では送らない（置き場の会話の頭・右の欄・iPhone のタスク画面は、どれも外の ScrollView で送る）
-private struct PanelHTMLView: View {
+struct PanelHTMLView: View {
     let html: String
+    var webLinksOnly = false
     @State private var web = DocumentWebController(tracksCurrent: false, fitsContent: true)
 
     var body: some View {
         DocumentWebView(controller: web)
             .frame(height: max(web.contentHeight, OverviewMetrics.htmlMinHeight))
             .clipShape(RoundedRectangle(cornerRadius: Radius.box, style: .continuous))
-            .onAppear { web.load(page: PanelHTMLPage.page(html)) }
+            .onAppear {
+                web.webLinksOnly = webLinksOnly
+                web.load(page: PanelHTMLPage.page(html))
+            }
             .onChange(of: html) { web.load(page: PanelHTMLPage.page(html)) }
     }
 }

@@ -5,6 +5,7 @@ import TaskboardKit
 /// 列と帯の高さが実際より低く決まる。docs/ui-system.md「使わない書き方」）。数は `limit` で抑える
 struct BoardColumnView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.modTheme) private var theme
     let board: Board
     let column: BoardColumn
     let tasks: [BoardTask]
@@ -15,10 +16,13 @@ struct BoardColumnView: View {
     @State private var dropTargeted = false
 
     var body: some View {
+        let values = model.mods.render(ModRequest(component: "BoardColumn", id: "\(AppModel.modID(board: board.id, on: board.machine))/\(column.id)", board: AppModel.modID(board: board.id, on: board.machine)))?.values
+        let limit = values?.number("limit").map { Int(max($0, 1)) } ?? theme.cardLimit ?? limit
         let shown = showsAll ? tasks : Array(tasks.prefix(limit ?? tasks.count))
         VStack(alignment: .leading, spacing: Space.row) {
             HStack(alignment: .firstTextBaseline, spacing: Space.inline) {
-                Text(column.label).textRole(.sectionTitle)
+                if let icon = values?.text("icon") { Image(systemName: icon).foregroundStyle(values?.color("color") ?? .secondary) }
+                Text(values?.text("title") ?? column.label).textRole(.sectionTitle).foregroundStyle(values?.color("color") ?? .primary)
                 Text(tasks.count, format: .number).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
@@ -43,7 +47,7 @@ struct BoardColumnView: View {
                 .hitTarget()
             }
         }
-        .frame(width: BoardMetrics.columnWidth, alignment: .topLeading)
+        .frame(width: theme.columnWidth ?? BoardMetrics.columnWidth, alignment: .topLeading)
         .frame(maxHeight: .infinity, alignment: .top)
         .background {
             if let limit, tasks.count > limit, !showsAll {
@@ -144,11 +148,11 @@ enum BoardColumnSegment: Identifiable, Hashable {
     }
 
     /// 列の並び（`BoardColumnsRow`）の幅。`expanded` は開いた帯の先頭の列 id。全体のボードは、組む前の帯の幅をこれで知る
-    static func rowWidth(_ columns: [BoardColumn], expanded: Set<String>) -> CGFloat {
+    static func rowWidth(_ columns: [BoardColumn], expanded: Set<String>, columnWidth: CGFloat = BoardMetrics.columnWidth) -> CGFloat {
         let widths = segments(columns).flatMap { segment -> [CGFloat] in
             switch segment {
-            case .column: [BoardMetrics.columnWidth]
-            case .folded(let run) where expanded.contains(run[0].id): Array(repeating: BoardMetrics.columnWidth, count: run.count) + [HitTarget.size]
+            case .column: [columnWidth]
+            case .folded(let run) where expanded.contains(run[0].id): Array(repeating: columnWidth, count: run.count) + [HitTarget.size]
             case .folded: [BoardMetrics.foldedWidth]
             }
         }

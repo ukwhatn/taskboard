@@ -219,6 +219,9 @@ public enum PanelValidation {
 
 /// 自由の部品の HTML の検査。script と外部の読み込みは誤り、色と余白を直接書いた箇所は注意
 public enum PanelHTMLCheck {
+    /// script と外部の読み込みを含まないか（会話の部品と同じ決まりを、アプリの拡張機能の HTML にも使う）
+    public static func isAllowed(_ html: String) -> Bool { first(html, scriptPatterns) == nil && first(html, externalPatterns) == nil }
+
     static func check(_ html: String, id: String) throws -> [String] {
         if let found = first(html, scriptPatterns) { throw PanelInvalid(Copy.text("agent.panel.invalid.html.script", ["id": id, "found": found])) }
         if let found = first(html, externalPatterns) { throw PanelInvalid(Copy.text("agent.panel.invalid.html.external", ["id": id, "found": found])) }

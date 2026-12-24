@@ -31,6 +31,8 @@ struct WindowRoot: ViewModifier {
             .modifier(OrchestratorRestartDialog())
             .environment(\.window, id)
             .environment(model)
+            .environment(\.modTheme, model.mods.theme)
+            .tint(model.mods.theme.accent)
             .defaultAppStorage(AppDefaults.store)
             .externalLinks()
             .preferredColorScheme(model.appearanceOverride)

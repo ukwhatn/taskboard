@@ -1,0 +1,14 @@
+{
+  "title": "期日の見える化",
+  "description": "期日が近いタスクに色を付け、期日の順に並べた画面をホームに足します。",
+  "version": "1.0.0",
+  "api": 1,
+  "settings": [
+    {
+      "key": "soon",
+      "title": "色を付け始める日数",
+      "type": "number",
+      "default": 2
+    }
+  ]
+}

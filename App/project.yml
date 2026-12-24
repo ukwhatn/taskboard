@@ -47,6 +47,10 @@ targets:
       - path: Resources/DocumentScripts
         type: folder
         buildPhase: resources
+      # 拡張機能（mod）の JavaScript の土台と、mod を書く人に渡す説明・型・見本（docs/app/mods.md）
+      - path: Resources/Mods
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: taskboard
         product: TaskboardKit

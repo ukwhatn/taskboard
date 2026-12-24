@@ -1,0 +1,179 @@
+{
+ "data": {
+  "app": [
+   "home",
+   "waiting"
+  ],
+  "board": [
+   "columns",
+   "id",
+   "machine",
+   "name"
+  ],
+  "column": [
+   "collapsed",
+   "id",
+   "kind",
+   "label"
+  ],
+  "data": [
+   "app",
+   "board",
+   "boards",
+   "conversation",
+   "conversations",
+   "machine",
+   "machines",
+   "pullRequests",
+   "task",
+   "tasks",
+   "usage"
+  ],
+  "machine": [
+   "connected",
+   "id",
+   "name",
+   "writable"
+  ],
+  "task": [
+   "board",
+   "boardName",
+   "column",
+   "columnKind",
+   "columnLabel",
+   "conversations",
+   "createdAt",
+   "documents",
+   "id",
+   "lead",
+   "links",
+   "machine",
+   "note",
+   "number",
+   "pinned",
+   "title",
+   "updatedAt",
+   "work"
+  ]
+ },
+ "names": {
+  "elements": [
+   "Row",
+   "Column",
+   "Layer",
+   "Grid",
+   "Flow",
+   "Scroll",
+   "Box",
+   "Card",
+   "Spacer",
+   "Divider",
+   "Text",
+   "Icon",
+   "Image",
+   "Badge",
+   "Button",
+   "Toggle",
+   "Input",
+   "Picker",
+   "Menu",
+   "Progress",
+   "Chart",
+   "Html",
+   "Native",
+   "Canvas",
+   "Place",
+   "Line",
+   "Path",
+   "Circle",
+   "Rect",
+   "Time"
+  ],
+  "events": [
+   "ui.render",
+   "command.run",
+   "task.created",
+   "task.moved",
+   "task.updated",
+   "task.removed",
+   "conversation.changed",
+   "document.published",
+   "work.changed"
+  ],
+  "interface": {
+   "app": [
+    "open",
+    "newTask",
+    "copy"
+   ],
+   "clock": [
+    "now",
+    "every",
+    "after"
+   ],
+   "command": [
+    "register"
+   ],
+   "log": true,
+   "mod": true,
+   "options": true,
+   "store": [
+    "get",
+    "set",
+    "delete",
+    "keys"
+   ],
+   "supports": true,
+   "tasks": [
+    "create",
+    "move",
+    "update",
+    "pin"
+   ],
+   "ui": [
+    "pane",
+    "open",
+    "close",
+    "toast",
+    "notify",
+    "effect",
+    "sound"
+   ],
+   "work": [
+    "add",
+    "update"
+   ]
+  },
+  "places": [
+   "HomeTop",
+   "HomeBottom",
+   "SidebarBottom",
+   "TaskTop",
+   "ComposerTop",
+   "WindowOverlay"
+  ],
+  "values": {
+   "BoardColumn": [
+    "title",
+    "color",
+    "icon",
+    "limit"
+   ],
+   "HomeGroup": [
+    "title",
+    "style",
+    "hidden"
+   ],
+   "SidebarTask": [
+    "title",
+    "color",
+    "icon",
+    "suffix"
+   ]
+  },
+  "wraps": [
+   "TaskCard",
+   "ConversationCard"
+  ]
+ }
+}

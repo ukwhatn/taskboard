@@ -3,14 +3,19 @@ import TaskboardKit
 
 /// 設定画面の区分（47 §5 の順）。列と起動は案件の中（`BoardDetailSettings`）で設定するので区分には無い
 enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
-    case connections, boards, sessions, terminal, chat, notifications, display, usage, shortcuts
+    case connections, boards, sessions, terminal, chat, notifications, display, usage, mods, shortcuts
 
     var id: String { rawValue }
 
     /// この端末で出す区分。iPhone にはショートカット（載せているキーはサイドバーとパネルの操作で、iPhone の画面に無い）と
     /// ターミナル（iPhone は端末をシートで見るだけで、フォント・テーマ・⌥ の扱いは初期値で足りる）を出さない
     @MainActor static var shown: [SettingsSection] {
-        AppModel.isPhone ? allCases.filter { $0 != .shortcuts && $0 != .terminal } : allCases
+        #if os(macOS)
+        allCases
+        #else
+        // 拡張機能はフォルダに置くので、Mac だけ
+        AppModel.isPhone ? allCases.filter { $0 != .shortcuts && $0 != .terminal && $0 != .mods } : allCases.filter { $0 != .mods }
+        #endif
     }
 
     var title: String {
@@ -23,6 +28,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .notifications: String(localized: "通知")
         case .display: String(localized: "表示")
         case .usage: String(localized: "利用状況")
+        case .mods: String(localized: "拡張機能")
         case .shortcuts: String(localized: "ショートカット")
         }
     }
@@ -37,6 +43,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .notifications: "bell.badge"
         case .display: "eye"
         case .usage: "chart.xyaxis.line"
+        case .mods: "puzzlepiece.extension"
         case .shortcuts: "keyboard"
         }
     }

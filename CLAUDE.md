@@ -30,6 +30,7 @@
 - iOS の APNs の entitlement（`aps-environment`）は `App/Entitlements/Taskboard-iOS.entitlements` に置き、`CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]`・`[sdk=iphonesimulator*]` で指す（XcodeGen の `entitlements:` はターゲットに 1 つで、macOS の分）。シミュレータのビルドは entitlement を署名でなく実行ファイルの `__TEXT,__entitlements` に入れるので、`codesign -d --entitlements` では空に見える（`otool -s __TEXT __entitlements` で見る）
 - iPhone・iPad の APNs の登録は `PushCenter`（`App/Sources/Push/`）。送るかは 2 秒ごとの見回りで今の中身と前に送ろうとした中身を比べて決め、通知の設定・接続先・1 台だけ表示の変化を個別に拾わない。失敗した中身は、中身が変わるか前面に戻るまで送り直さない。APNs が届く接続先のマシンの項目は `InboxNotifier` がローカル通知にしない（Mac は APNs を使わない）
 - アプリのアイコンは `App/Resources/AppIcon.icon`（Icon Composer の形式。背景は `icon.json` の fill、前景は `Assets` の SVG 2 枚。ダーク・色付き・クリアはシステムに任せる）。直したら Xcode の `Icon Composer.app/Contents/Executables/ictool` で `--rendition` を Default・Dark・TintedLight・ClearLight などに替えて書き出し、見てからコミットする
+- 拡張機能（mod。`App/Sources/Mods/`・`App/Resources/Mods/`）の API は利用者のファイルとの約束で、消す・改名する・意味を変えることをしない（足すのは自由。`docs/app/mods.md`「約束」）。ホーム・カード・サイドバー・タスク画面・会話の入力欄を作り替えるときは、`ModWrap`・`ModPlace` の置き場を新しい画面にも付け、`scripts/ui/check-mods.sh` を通す
 - `App/Sources` にファイルを足したら `xcodegen generate` を回す（回さないと Xcode のビルドに入らず、`\.today` のような新しい定義が「見つからない」エラーになる）
 - マシン名は接続先に付けた名前（同じ Mac は「このMac」）を `AppModel.machineName` で引き、daemon のコンピュータ名を直接出さない
 - `taskboard mcp` の stdout は JSON-RPC 専用。ログは stderr（swift-log を `StreamLogHandler.standardError` に bootstrap 済み）。`print` を足さない

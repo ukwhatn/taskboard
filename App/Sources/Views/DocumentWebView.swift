@@ -69,6 +69,8 @@ final class DocumentWebController: NSObject {
     /// 最後に作られたか、最後に文書を読み込んだ文書ビュー（DebugServer の `/doc/*` が読む）。SwiftUI は `@State` の初期値を view を作り直すたびに
     /// 評価し、使われない controller も作るので、文書を読み込んだときにも付け直す（シートを閉じて開き直すと、捨てられる controller が後から作られていた）
     static weak var current: DocumentWebController?
+    /// http・https・mailto 以外のリンクを開かない（利用者の拡張機能の HTML）
+    var webLinksOnly = false
     private let tracksCurrent: Bool
 
     /// `tracksCurrent` が false なら debug の `/doc/*` の対象にしない（質問の選択肢の見本）。
@@ -512,7 +514,7 @@ extension DocumentWebController: WKNavigationDelegate {
         guard let url = navigationAction.request.url, url.scheme != "about" else { return decisionHandler(.allow) }
         let pressed = navigationAction.navigationType == .linkActivated && navigationAction.targetFrame?.isMainFrame != false
         switch Self.destination(of: url, pressed: pressed) {
-        case .browser: ExternalLinks.open(url)
+        case .browser: if !webLinksOnly || ExternalLinks.isWeb(url) { ExternalLinks.open(url) }
         case .app: openInApp?(url)
         case .ignore: break
         }

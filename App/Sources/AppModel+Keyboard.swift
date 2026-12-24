@@ -167,12 +167,19 @@ extension AppModel {
         add("overview", String(localized: "全体のボードを表示"), keywords: ["board", "overview", "ボード", "案件"])
         #if os(macOS)
         add(
-            "homeLayout", homeLayout == .conversations ? String(localized: "ホームを列で表示") : String(localized: "ホームを会話で表示"), "⌘B",
+            "homeLayout", String(localized: "ホームを「\(homeLayoutLabel(homeLayouts[((homeLayouts.firstIndex(of: shownHomeLayout) ?? 0) + 1) % homeLayouts.count]))」で表示"), "⌘B",
             keywords: ["home", "layout", "会話", "列", "ボード", "切り替え"])
         #endif
         add("connections", String(localized: "接続先の設定を開く"), keywords: ["connection", "machine", "Mac", "マシン"]) // ui-copy:ignore（検索キーワード。前の語でも探せるように残す）
         add("settings", String(localized: "設定を開く"), "⌘,", keywords: ["settings", "preferences", "設定"])
         guard !phone else { return entries }
+        for command in mods.commands(in: .palette) {
+            entries.append(PaletteEntry(
+                id: "command:mod.\(command.id)", kind: .command, title: command.title, keywords: command.keywords, shortcut: ModShortcut(command.shortcut)?.label))
+        }
+        for pane in mods.manifest.panes where pane.place != .task {
+            entries.append(PaletteEntry(id: "command:modPane.\(pane.id)", kind: .command, title: String(localized: "「\(pane.title)」を開く"), keywords: [pane.mod]))
+        }
         for (index, presentation) in TaskPresentation.allCases.enumerated() {
             // 相手のタスクがあればそのタスクをその開き方で開く。無ければ次に開くときの開き方を変えるだけ
             let title = keyboardTarget != nil
@@ -300,6 +307,10 @@ extension AppModel {
         case "settings": navigate(to: .settings(.connections), from: .palette)
         case "shortcuts": shortcutsOpen = true
         default:
+            if id.hasPrefix("mod."), let command = mods.manifest.commands.first(where: { "mod.\($0.id)" == id }) {
+                mods.run(command, task: keyboardTarget, conversation: activeConversation?.key)
+            }
+            if id.hasPrefix("modPane."), let pane = mods.manifest.panes.first(where: { "modPane.\($0.id)" == id }) { openPane(pane, as: "auto") }
             if id.hasPrefix("present."), let presentation = TaskPresentation(rawValue: String(id.dropFirst("present.".count))) {
                 present(presentation, from: .palette)
             }

@@ -21,7 +21,9 @@ struct TaskCardButton: View, @MainActor Equatable {
 
     var body: some View {
         Button(action: open) {
-            TaskCard(task: task, signals: signals, scheduleName: scheduleName)
+            ModWrap(request: ModRequest(component: "TaskCard", task: AppModel.modID(task.id))) {
+                TaskCard(task: task, signals: signals, scheduleName: scheduleName)
+            }
         }
         .buttonStyle(CardButtonStyle())
         // 実画面の確認（scripts/ui）がカードを見分ける。ホバーのメニューに付かないよう、重ねる前のボタンに付ける
@@ -76,6 +78,7 @@ struct TaskCardButton: View, @MainActor Equatable {
         }
         Divider()
         TaskMoveMenu(task: task)
+        ModMenuItems(place: .task, task: task.id)
         if model.canWrite(task.machine) {
             Divider()
             TaskDeleteButton(task: task, target: $deleting)
@@ -108,6 +111,7 @@ private struct CardButtonStyle: ButtonStyle {
 /// 強い色を使うのは自分の番（待ち理由の `mine`）と動いているセッションだけ
 struct TaskCard: View, @MainActor Equatable {
     @Environment(\.today) private var today
+    @Environment(\.modTheme) private var theme
     let task: BoardTask
     let signals: CardSignals
     /// このタスクを常設タスクにしている定期起動
@@ -193,7 +197,7 @@ struct TaskCard: View, @MainActor Equatable {
         }
         .padding(Space.card)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .background(theme.cardColor.map(AnyShapeStyle.init) ?? AnyShapeStyle(.fill.quaternary), in: RoundedRectangle(cornerRadius: theme.cardRadius ?? Radius.card, style: .continuous))
     }
 
     /// `2026-11-16` → `11/16`。年が違えば `2027/1/5`。

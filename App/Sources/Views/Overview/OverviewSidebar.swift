@@ -25,6 +25,9 @@ struct OverviewSidebar: View {
         let roots = model.sidebarOutline()
         #if os(macOS)
         return SidebarOutlineView(model: model, roots: roots, selection: model.sidebarOutlineSelection, scroll: model.sidebarScrollTarget)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                ModPlace(request: ModRequest(component: "SidebarBottom"), insets: EdgeInsets(top: Space.row, leading: Space.block, bottom: Space.block, trailing: Space.block))
+            }
         #else
         return SidebarCollection(model: model, roots: roots, selection: model.sidebarOutlineSelection, scroll: model.sidebarScrollTarget)
         #endif
@@ -253,14 +256,17 @@ struct TaskTreeRow: View {
         let badge = [[status?.label, note].compactMap { $0 }.joined(separator: " · "), progress?.label ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
         let progressText = progress.map { String(localized: "委譲先\($0.total)件中\($0.done)件済み") }
         let background = model.runningBackgroundTasks(of: task)
+        let values = model.mods.render(ModRequest(component: "SidebarTask", task: AppModel.modID(task.id)))?.values
         let backgroundText = background > 0 ? StatusAppearance.backgroundTasks(background).label : nil
         Label {
             // タイトル行と状態の行。状態（札と委譲先の進み）は幅によらず題の下に置く
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: Space.inline) {
-                    Text(verbatim: "#\(task.number) \(task.title)")
+                    Text(verbatim: values?.text("title") ?? "#\(task.number) \(task.title)")
                         .lineLimit(1)
                         .fontWeight(selected ? .semibold : nil)
+                        .foregroundStyle(values?.color("color").map(AnyShapeStyle.init) ?? AnyShapeStyle(.primary))
+                    if let suffix = values?.text("suffix") { Text(verbatim: suffix).font(.caption).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1) }
                     BackgroundTasksGlyph(count: background)
                     #if os(macOS)
                     Spacer(minLength: 0)
@@ -277,7 +283,13 @@ struct TaskTreeRow: View {
                 }
             }
         } icon: {
-            TaskRowGlyph(status: status)
+            Group {
+                if let icon = values?.text("icon") {
+                    Image(systemName: icon).foregroundStyle(values?.color("color") ?? .secondary)
+                } else {
+                    TaskRowGlyph(status: status)
+                }
+            }
                 #if os(iOS)
                 // iPad の List の sidebar は、状態の丸を行頭のほかの印のように大きくしない
                 .imageScale(.medium)
@@ -416,6 +428,7 @@ struct TaskRowMenuItems: View {
                 Menu { ConversationMenuItems(conversation: row.conversation) } label: { Text(row.conversation.displayTitle) }
             }
         }
+        ModMenuItems(place: .task, task: task.id)
         // 1 つだけなら、その行の［終了］と同じになる
         if model.canWrite(task.machine), model.endTargets(of: task).count > 1 {
             Button("すべて終了") { model.requestEndAll(task) }

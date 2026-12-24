@@ -69,6 +69,7 @@ struct SidePanelBody: View {
             case .status: true
             case .changes: conversation != nil
             case .part: part
+            case .mod: false
             }
         }
     }
@@ -101,6 +102,8 @@ struct SidePanelBody: View {
             }
         case .part:
             scrolling { PanelSideBody(task: task) }
+        case .mod:
+            scrolling { ModTaskPanes(task: task.id) }
         case .changes:
             if let conversation {
                 ConversationDiffScreen(feed: model.conversationFeed(for: conversation), inPanel: true).id(conversation)

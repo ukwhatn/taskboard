@@ -114,6 +114,9 @@ private struct TaskPanelBody: View {
                 TaskHeader(task: task, signals: model.cardSignals(for: task), showsNote: false, editable: canEdit) {
                     sessionBar(task, sessions)
                 }
+                ModPlace(
+                    request: ModRequest(component: "TaskTop", task: AppModel.modID(task.id)),
+                    insets: EdgeInsets(top: 0, leading: 0, bottom: Space.row, trailing: 0), alignsToPage: true)
                 Divider()
             }
             // 幅が分かる前（size が 0）は上下に重ね、分かってから左右に並べる。if で分けると配置が替わるたびに端末の view が作り直され、

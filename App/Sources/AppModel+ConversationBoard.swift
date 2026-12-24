@@ -1,16 +1,81 @@
 import Foundation
 import TaskboardKit
 
-/// ホームの形。会話は会話を状態の組（対応待ち・実行中・未読・待機）で並べ、列は案件の列（`OverviewBoard`）。⌘B で切り替える
-enum HomeLayout: String, CaseIterable {
+/// ホームの形。会話は会話を状態の組（対応待ち・実行中・未読・待機）で並べ、列は案件の列（`OverviewBoard`）。拡張機能が足した画面も並ぶ。⌘B で順に切り替える
+enum HomeLayout: Hashable, RawRepresentable {
     case conversations
     case columns
+    /// 拡張機能の画面（`ModPane.id`）
+    case mod(String)
 
-    var label: String {
+    static let standard: [HomeLayout] = [.conversations, .columns]
+    private static let modPrefix = "mod:"
+
+    init?(rawValue: String) {
+        switch rawValue {
+        case "conversations": self = .conversations
+        case "columns": self = .columns
+        default:
+            guard rawValue.hasPrefix(Self.modPrefix) else { return nil }
+            self = .mod(String(rawValue.dropFirst(Self.modPrefix.count)))
+        }
+    }
+
+    var rawValue: String {
         switch self {
+        case .conversations: "conversations"
+        case .columns: "columns"
+        case .mod(let id): Self.modPrefix + id
+        }
+    }
+
+    var paneID: String? {
+        if case .mod(let id) = self { id } else { nil }
+    }
+}
+
+extension AppModel {
+    /// 切り替えに並べるホームの形
+    var homeLayouts: [HomeLayout] { HomeLayout.standard + mods.panes(.home).map { .mod($0.id) } }
+
+    /// 今出すホームの形。選んでいた拡張機能の画面が無ければ（外した・まだ読み込んでいない）会話の形にする。選んだことは残すので、戻れば元の画面になる
+    var shownHomeLayout: HomeLayout { homeLayouts.contains(homeLayout) ? homeLayout : .conversations }
+
+    func homeLayoutLabel(_ layout: HomeLayout) -> String {
+        switch layout {
         case .conversations: String(localized: "会話")
         case .columns: String(localized: "列")
+        case .mod(let id): mods.panes(.home).first { $0.id == id }?.title ?? id
         }
+    }
+}
+
+/// 見張り盤の組（対応待ち・実行中・未読・待機）を、拡張機能が変えた値
+struct HomeGroupStyle: Equatable {
+    var title: String?
+    /// カードで並べるか。nil はアプリの決まりのまま
+    var cards: Bool?
+    var hidden = false
+
+    init(_ values: ModProps?) {
+        guard let values else { return }
+        title = values.text("title")
+        cards = values.text("style").flatMap { $0 == "cards" ? true : $0 == "lines" ? false : nil }
+        hidden = values.flag("hidden") == true
+    }
+}
+
+extension AppModel {
+    /// 並べる画面とキーの送り順（`tileRows`）は、どちらもこの値を読む
+    func homeGroupStyle(_ group: ConversationTileGroup) -> HomeGroupStyle {
+        let id =
+            switch group {
+            case .waiting: "waiting"
+            case .running: "running"
+            case .unread: "unread"
+            case .idle: "idle"
+            }
+        return HomeGroupStyle(mods.render(ModRequest(component: "HomeGroup", id: id))?.values)
     }
 }
 
@@ -34,7 +99,7 @@ extension AppModel {
     /// ホームを会話の形で出しているか（Mac の「すべての案件」か案件を選んでいるとき）。iPad は列の形のまま
     var homeShowsTiles: Bool {
         #if os(macOS)
-        guard homeLayout == .conversations else { return false }
+        guard shownHomeLayout == .conversations else { return false }
         switch sidebar {
         case .overview, .board: return true
         default: return false
@@ -51,14 +116,14 @@ extension AppModel {
     }
 
     /// 面の幅に入る横の枚数
-    static func tileColumns(width: CGFloat) -> Int {
-        max(1, Int((width + Space.block) / (Metrics.tileMinWidth + Space.block)))
+    static func tileColumns(width: CGFloat, minimum: CGFloat? = nil) -> Int {
+        max(1, Int((width + Space.block) / ((minimum ?? Metrics.tileMinWidth) + Space.block)))
     }
 
     /// 面の大きさでの並べ方（実行中を札にするか 1 行にするか）
-    static func conversationBoardLayout(_ tiles: ConversationTiles, viewport: CGSize) -> ConversationBoardLayout {
+    static func conversationBoardLayout(_ tiles: ConversationTiles, viewport: CGSize, minimum: CGFloat? = nil) -> ConversationBoardLayout {
         ConversationBoardLayout(
-            tiles, windowHeight: viewport.height, columns: tileColumns(width: viewport.width), lineHeight: Metrics.lineHeight, perBoard: Metrics.perBoard,
+            tiles, windowHeight: viewport.height, columns: tileColumns(width: viewport.width, minimum: minimum), lineHeight: Metrics.lineHeight, perBoard: Metrics.perBoard,
             documentHeight: Metrics.documentTileHeight
         ) { tile in
             tile.group == .waiting ? Metrics.waitingTileHeight : Metrics.runningTileHeight
@@ -80,15 +145,22 @@ extension AppModel {
             }
         }
         func line(_ list: [ConversationTile]) -> [[TileKey]] { list.map { [.conversation($0.id)] } }
-        grid(layout.waiting.map(\.id))
-        switch layout.running {
-        case .tiles(let list): grid(list.map { .conversation($0.id) })
-        case .lines(let list): rows += line(list)
-        case .boards(let groups):
-            for group in groups { rows += line(runningLines(group, in: tiles)) }
+        func place(_ list: [ConversationTile], _ style: HomeGroupStyle) {
+            if style.cards == true { grid(list.map { .conversation($0.id) }) } else { rows += line(list) }
         }
-        rows += line(layout.unread)
-        if idleTilesExpanded { rows += line(layout.idle) }
+        let runningStyle = homeGroupStyle(.running), unreadStyle = homeGroupStyle(.unread), idleStyle = homeGroupStyle(.idle)
+        if !homeGroupStyle(.waiting).hidden { grid(layout.waiting.map(\.id)) }
+        if !runningStyle.hidden {
+            switch layout.running {
+            case _ where runningStyle.cards == true: grid(tiles.running.map { .conversation($0.id) })
+            case .tiles(let list): if runningStyle.cards == false { rows += line(list) } else { grid(list.map { .conversation($0.id) }) }
+            case .lines(let list): rows += line(list)
+            case .boards(let groups):
+                for group in groups { rows += line(runningLines(group, in: tiles)) }
+            }
+        }
+        if !unreadStyle.hidden { place(layout.unread, unreadStyle) }
+        if idleTilesExpanded, !idleStyle.hidden { place(layout.idle, idleStyle) }
         return rows
     }
 
@@ -112,8 +184,10 @@ extension AppModel {
 
     func moveTileCursor(_ direction: BoardCursorGrid.Direction) {
         let tiles = homeTiles
-        let layout = Self.conversationBoardLayout(tiles, viewport: tileViewport)
-        cursorTile = Self.moveTile(in: tileRows(layout, tiles: tiles, columns: Self.tileColumns(width: tileViewport.width)), from: cursorTile, direction)
+        let minimum = mods.theme.tileWidth
+        let layout = Self.conversationBoardLayout(tiles, viewport: tileViewport, minimum: minimum)
+        cursorTile = Self.moveTile(
+            in: tileRows(layout, tiles: tiles, columns: Self.tileColumns(width: tileViewport.width, minimum: minimum)), from: cursorTile, direction)
     }
 
     /// 選んでいる札のタスク（キーで操作する相手。⌘↩・⌥⌘← →）
@@ -182,6 +256,17 @@ extension AppModel {
         }
         guard expandedTile?.key == key else { return }
         expandedTile?.messages = Array(messages.filter { $0.kind == .text && !$0.text.isEmpty }.suffix(Metrics.expandedMessages))
+    }
+
+    /// 札と 1 行に渡す、会話の値の外から集めるもの
+    func tileDetail(_ tile: ConversationTile, links: Bool) -> TileDetail {
+        let key = tile.id
+        return TileDetail(
+            machineName: machineName(key.machine),
+            links: links ? (tile.task.map { task in task.links.compactMap { fleet.machineState(for: key.machine)?.links[$0.url] } } ?? []) : [],
+            sending: tileSending.contains(key), failure: tileFailures[key],
+            blocked: tile.group == .waiting ? writeBlock(key.machine, "送信できません") : nil,
+            expansion: expandedTile?.key == key ? expandedTile : nil)
     }
 
     // MARK: 答え
@@ -256,7 +341,8 @@ extension AppModel {
 
     /// ⌘B
     func toggleHomeLayout() {
-        homeLayout = homeLayout == .conversations ? .columns : .conversations
+        let all = homeLayouts
+        homeLayout = all[((all.firstIndex(of: shownHomeLayout) ?? 0) + 1) % all.count]
     }
 
     /// ⌘1〜9 で案件を選んだ後に選ぶ会話（その案件の先頭）
@@ -275,7 +361,7 @@ extension AppModel {
         case .boards: "boards"
         }
         return [
-            "layout": homeLayout.rawValue, "showsTiles": homeShowsTiles, "cursor": cursorTile?.description as Any,
+            "layout": homeLayout.rawValue, "shown": shownHomeLayout.rawValue, "layouts": homeLayouts.map(\.rawValue), "showsTiles": homeShowsTiles, "cursor": cursorTile?.description as Any,
             "expanded": expandedTile.map { ["key": $0.key.description, "messages": $0.messages?.count as Any, "failure": $0.failure?.text as Any] } as Any,
             "failures": tileFailures.map { ["key": $0.key.description, "text": $0.value.text] },
             "idleExpanded": idleTilesExpanded,

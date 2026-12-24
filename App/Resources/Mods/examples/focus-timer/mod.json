@@ -1,0 +1,20 @@
+{
+  "title": "集中タイマー",
+  "description": "サイドバーの下に、作業と休憩のタイマーを表示します。",
+  "version": "1.0.0",
+  "api": 1,
+  "settings": [
+    {
+      "key": "work",
+      "title": "作業の分",
+      "type": "number",
+      "default": 25
+    },
+    {
+      "key": "rest",
+      "title": "休憩の分",
+      "type": "number",
+      "default": 5
+    }
+  ]
+}

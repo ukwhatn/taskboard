@@ -350,7 +350,9 @@ extension DebugServer {
 extension DebugServer {
     /// 画面の点（左下が原点）にある一番手前の窓。シートと popover も入れる（どちらも主の窓になれない。popover は panel なので orderedWindows に無い）
     static func window(at point: NSPoint) -> NSWindow? {
+        // 確認のダイアログ（NSAlert）は orderedWindows に入らないので、載っている窓から引く
         NSApp.windows.first { $0.isVisible && $0.frame.contains(point) && $0.className.contains("Popover") }
+            ?? NSApp.windows.lazy.filter(\.isVisible).compactMap(\.attachedSheet).first { $0.isVisible && $0.frame.contains(point) }
             ?? NSApp.orderedWindows.first { $0.isVisible && $0.frame.contains(point) && ($0.canBecomeMain || $0.isSheet) }
     }
 }

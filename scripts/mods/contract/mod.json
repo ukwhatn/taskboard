@@ -1,0 +1,11 @@
+{
+  "title": "約束の確認",
+  "description": "API の版 1 の全部を使う。scripts/ui/check-mods.sh が読み込む",
+  "version": "1.0.0",
+  "api": 1,
+  "settings": [
+    { "key": "flag", "title": "真偽", "type": "boolean", "default": true },
+    { "key": "count", "title": "数", "type": "number", "default": 3 },
+    { "key": "pick", "title": "選択", "type": "choice", "default": "b", "options": ["a", { "value": "b", "label": "B" }] }
+  ]
+}

@@ -29,9 +29,10 @@ struct TaskSideArea: View {
         let side = PanelSideItem(task: task.id, model: model)
         let panels = SidePanel.fixed
         // 部品の欄は、部品のあるタスクだけで出す（開いている組はこの端末で 1 つなので、組からは外さない）
-        let opened = set.shown.filter { $0 != .part || side != nil }
+        let hasMods = !model.mods.panes(.task).isEmpty
+        let opened = set.shown.filter { ($0 != .part || side != nil) && ($0 != .mod || hasMods) }
         // 選んだ部品の欄が外されたら、選んでいないのと同じにする
-        let picked = singlePick == .part && side == nil ? nil : singlePick
+        let picked = singlePick == .part && side == nil || singlePick == .mod && !hasMods ? nil : singlePick
         let single = single || swap != nil
         let detailsShown = swap?.wrappedValue ?? true
         let open = single ? [picked ?? opened.first ?? .status] : opened
@@ -82,6 +83,10 @@ struct TaskSideArea: View {
             if let side {
                 Divider().frame(height: HitTarget.size / 2)
                 stripButton(.part, label: side.title, symbol: side.symbol, open: open, set: set, single: single, detailsShown: detailsShown)
+            }
+            if !model.mods.panes(.task).isEmpty {
+                if side == nil { Divider().frame(height: HitTarget.size / 2) }
+                stripButton(.mod, label: SidePanel.mod.label, symbol: SidePanel.mod.symbol, open: open, set: set, single: single, detailsShown: detailsShown)
             }
             Spacer(minLength: 0)
         }

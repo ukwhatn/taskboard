@@ -4,6 +4,7 @@
 
 - [getting-started.md](getting-started.md): 自分の Mac に入れて動かす
 - [features.md](features.md): 何ができるかを知る
+- [guide.md](../App/Resources/Mods/guide.md): 拡張機能を作って、画面と操作を自分向けに変える
 
 ## しくみ
 
@@ -17,7 +18,7 @@
   - [daemon/update.md](daemon/update.md): 新しい版の確認と入れ替え
   - [daemon/api.md](daemon/api.md): HTTP と WebSocket の API の一覧
   - [daemon/mcp.md](daemon/mcp.md): MCP の tool の一覧
-- [app/](app/README.md): アプリの画面ごとの挙動（ホームとサイドバー・タスク画面・会話・文書・設定）
+- [app/](app/README.md): アプリの画面ごとの挙動（ホームとサイドバー・タスク画面・会話・文書・設定・拡張機能）
 
 ## 作る
 

@@ -26,6 +26,12 @@ struct LaunchOptions: Sendable, Equatable {
     var watchdog = false
     /// fixtures で起動したアプリに、初回の画面を CLI を動かさずに出す（`ready`・`review`・`failed`・`finished`・`update`。scripts/ui/check-setup.sh）
     var setupPreview: String?
+    /// 拡張機能（mod）を読まない（mod のせいで起動できないときの逃げ道でもある）
+    var noMods = false
+    /// このフォルダの mod を、人の承認なしに全部動かす（確かめ用。省くと、確かめ用の起動では mod を読まない）
+    var modsDirectory: String?
+    /// `--mods-dir` のフォルダを、利用者のフォルダと同じに扱う（オンにするまで動かさない。承認の手順と、起動に失敗した後の停止の確かめ）
+    var modsNeedApproval = false
 
     static func parse(_ arguments: [String]) -> LaunchOptions {
         var options = LaunchOptions()
@@ -50,6 +56,12 @@ struct LaunchOptions: Sendable, Equatable {
                 options.localOnly = true
             case "--defaults-file":
                 options.defaultsFile = iterator.next()
+            case "--no-mods":
+                options.noMods = true
+            case "--mods-need-approval":
+                options.modsNeedApproval = true
+            case "--mods-dir":
+                options.modsDirectory = iterator.next()
             case "--setup-preview":
                 options.setupPreview = iterator.next()
             default:
@@ -58,6 +70,7 @@ struct LaunchOptions: Sendable, Equatable {
                 if arg.hasPrefix("--scenario=") { options.scenario = String(arg.dropFirst("--scenario=".count)) }
                 if arg.hasPrefix("--daemon-url=") { options.daemonURL = URL(string: String(arg.dropFirst("--daemon-url=".count))) }
                 if arg.hasPrefix("--token-file=") { options.tokenFile = String(arg.dropFirst("--token-file=".count)) }
+                if arg.hasPrefix("--mods-dir=") { options.modsDirectory = String(arg.dropFirst("--mods-dir=".count)) }
                 if arg.hasPrefix("--setup-preview=") { options.setupPreview = String(arg.dropFirst("--setup-preview=".count)) }
             }
         }

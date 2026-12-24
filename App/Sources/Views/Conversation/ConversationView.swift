@@ -345,6 +345,10 @@ struct ConversationView: View {
             if let partsTask {
                 PanelComposerDrafts(task: partsTask, maxHeight: height > 0 ? height / 3 : .infinity)
             }
+            ModPlace(
+                request: ModRequest(
+                    component: "ComposerTop", task: conversation.taskNumber.map { AppModel.modID(TaskKey(machine: key.machine, number: $0)) }, conversation: AppModel.modID(key)),
+                maxHeight: height > 0 ? height / 3 : nil)
             ConversationComposerArea(
                 key: key, conversation: conversation, feed: feed, drafts: model.chatDrafts, initialDraft: initialDraft, size: size, writable: blocked == nil,
                 focused: $composerFocused, interrupting: interrupting, interrupt: { interrupt() }, attach: { choosingFiles = true },

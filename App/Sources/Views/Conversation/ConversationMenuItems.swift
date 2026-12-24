@@ -15,6 +15,7 @@ struct ConversationMenuItems: View {
             }
             .disabled(!model.canWrite(conversation.machine))
         }
+        ModMenuItems(place: .conversation, conversation: conversation.key)
         ConversationEndItems(conversation: conversation)
     }
 }

@@ -15,6 +15,9 @@ enum ExternalLinks {
     static let refusedSchemes: Set<String> = ["file", "javascript", "data", "blob", "about", "vbscript", "taskboard"]
 
     /// アプリの外で開くリンクか。http・https・mailto と、入っているアプリが受け持つ scheme（`discord:`・`slack:` など）
+    /// ほかのアプリの操作に使える scheme（`shortcuts:` など）でない、ふつうのリンクか。利用者の拡張機能が置くリンクは、これだけを開く
+    static func isWeb(_ url: URL) -> Bool { ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") }
+
     static func isExternal(_ url: URL) -> Bool {
         isExternal(url, hasHandler: hasHandler)
     }

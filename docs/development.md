@@ -45,6 +45,7 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
 ### 起動のしかた
 
 - `--scenario <名前>` で fixtures を読む。省くと同じ Mac の daemon に繋ぐ
+- `--mods-dir <path>` で拡張機能を読む（承認なしで動く。[app/mods.md](app/mods.md)）。`GET /mods` で読み込みの結果と誤り、`POST /mods/node` で描いた木を見る
   - 「settings+settings-second」のように + でつなぐと、別のマシンとして並ぶ（設定の撮影用）
   - fixtures は書き込めないので、保存すると「表示用のデータです」の失敗が出る
 - debug の口で起こしたアプリは、fixtures でなくても、この端末の設定（`AppDefaults`）を、ユーザーのアプリと別の空の保存先に置き、イベントのログも書かない

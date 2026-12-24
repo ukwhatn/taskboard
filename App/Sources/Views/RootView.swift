@@ -22,6 +22,7 @@ struct RootView: View {
             splitView
             #endif
         }
+        .modifier(ModWindow())
         .pageInsets()
         .sheet(item: $model.newTaskSheet) { draft in
             NewTaskSheet(draft: draft)
@@ -68,6 +69,9 @@ struct RootView: View {
                         ToolbarItem(placement: Self.onlyMachinePlacement) { OnlyMachineBadge(label: label) }
                     }
                 }
+                #if os(macOS)
+                .modifier(ModSidePanel())
+                #endif
         }
         .modifier(FailureBanner())
     }

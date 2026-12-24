@@ -172,6 +172,15 @@ final class AppModel {
     }
     /// ホームの会話の形でキーで選んでいる札（会話か判断待ちの文書。↑↓←→ / hjkl）。開いた後も残し、戻ったときに同じ札を選んでおく
     var cursorTile: TileKey?
+    /// 拡張機能（mod）
+    let mods = ModCenter()
+    /// mod の画面を出す右のパネル（`$.ui.pane` の `place: 'side'`）
+    var sidePaneShown: Bool = DevicePrefs().sidePaneShown {
+        didSet { prefs.sidePaneShown = sidePaneShown }
+    }
+    var sidePaneID: String? = DevicePrefs().sidePaneID {
+        didSet { prefs.sidePaneID = sidePaneID }
+    }
     /// 見張り盤から開いた判断待ちの文書のモーダル（Mac）。nil は閉じている
     var judgmentDeck: JudgmentDeck?
     /// Space で広げた会話と、取得した最後の発言
@@ -353,6 +362,7 @@ final class AppModel {
             AppUpdater.shared?.start()
             #endif
         }
+        mods.start(self, options: options)
         if options.scenario == nil {
             appearanceOverride = prefs.appearance.colorScheme
             if !options.localOnly { connectSaved() }

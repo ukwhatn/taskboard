@@ -47,6 +47,14 @@ enum AppPreferences {
     static let phoneBoardFilterKey = "phone.boardFilter"
     /// ホームの形（`HomeLayout`。⌘B）
     static let homeLayoutKey = "home.layout"
+    /// 有効にした拡張機能の名前
+    static let modsEnabledKey = "mods.enabled"
+    /// 拡張機能を読み込んでいる途中の印（起動の途中で落ちたら、次は読まずに起動する）
+    static let modsLoadingKey = "mods.loading"
+    static func modsOptionsKey(_ name: String) -> String { "mods.options.\(name)" }
+    /// 拡張機能の右のパネルを出しているかと、選んでいる画面
+    static let modsSideShownKey = "mods.side.shown"
+    static let modsSidePaneKey = "mods.side.pane"
     static let taskPanelWidthKey = "taskPanel.width"
     static let taskPanelSidePaneHiddenKey = "taskPanel.detailsHidden"
     /// iPhone のタスク画面で前に選んだ欄（`SidePanel`）

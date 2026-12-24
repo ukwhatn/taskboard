@@ -7,6 +7,8 @@ import TaskboardKit
 struct OrchestratorScreen: View {
     @Environment(AppModel.self) private var model
     let machine: MachineID
+    /// 右のパネルなど、ほかの画面の横に置くとき。窓の題を変えず、会話を選ぶ知らせも取らない（中央の画面が受ける）
+    var embedded = false
     /// 札で選んだ委譲先。nil ならオーケストレーター
     @State private var delegate: ConversationKey?
 
@@ -37,15 +39,23 @@ struct OrchestratorScreen: View {
             }
         }
         .onChange(of: model.sessionFocus, initial: true) { _, focus in
-            guard let focus, focus.scope == .orchestrator(machine) else { return }
+            guard !embedded, let focus, focus.scope == .orchestrator(machine) else { return }
             delegate = focus.item
             model.sessionFocus = nil
         }
         .frame(minHeight: 0)
-        .navigationTitle("オーケストレーター")
+        .modifier(OrchestratorTitle(shown: !embedded))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+    }
+}
+
+private struct OrchestratorTitle: ViewModifier {
+    let shown: Bool
+
+    func body(content: Content) -> some View {
+        if shown { content.navigationTitle("オーケストレーター") } else { content }
     }
 }
 

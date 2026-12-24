@@ -7,6 +7,8 @@ enum SidePanel: String, CaseIterable, Identifiable, Codable {
     case status, docs, work, changes
     /// 会話が右の欄に置いた部品（`PanelPlace.side`）。部品のあるタスクだけで出し、人が開くまで閉じている
     case part
+    /// 拡張機能がタスクに足した画面（`$.ui.pane` の `place: 'task'`）。1 つでもあれば出す
+    case mod
 
     var id: String { rawValue }
 
@@ -17,6 +19,7 @@ enum SidePanel: String, CaseIterable, Identifiable, Codable {
         case .work: String(localized: "作業項目")
         case .changes: String(localized: "差分")
         case .part: String(localized: "部品")
+        case .mod: String(localized: "拡張機能")
         }
     }
 
@@ -27,6 +30,7 @@ enum SidePanel: String, CaseIterable, Identifiable, Codable {
         case .work: "checklist"
         case .changes: "plusminus"
         case .part: "rectangle.on.rectangle"
+        case .mod: "puzzlepiece.extension"
         }
     }
 
