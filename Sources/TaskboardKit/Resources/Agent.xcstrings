@@ -8383,6 +8383,28 @@
         }
       }
     },
+    "agent.permission.uncheckedShellDenied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "taskboard が断りました: 確認なしのモードでも、Claude Code が安全を確認できないコマンドは自動で通しません。Claude Code の理由: {{reason}}。次の操作: bash -c や sh -c で包まず、削除する対象を絶対パスで直接書いたコマンドに分けて、実行し直してください。書き直せない場合は、その操作を省くか、人に頼んでください。"
+          }
+        }
+      }
+    },
+    "agent.permission.uncheckedShellNoReason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "理由の記載なし"
+          }
+        }
+      }
+    },
     "agent.permission.wideRemovalDenied" : {
       "extractionState" : "manual",
       "localizations" : {

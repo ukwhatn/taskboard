@@ -2298,13 +2298,17 @@ actor ClaudeConversation {
 
     /// 確認なし（bypassPermissions）の会話で、CLI がなお聞く安全確認（`safetyCheck`）に taskboard が答える（2026-12-23 のユーザーの裁定「危ない消し方は断り、ほかは許可」）。
     /// 広い消し方（`wide_removal`。ルート・ホーム・/tmp 以外の最上位、空かもしれない変数で始まるパス）は理由を付けて断る。
-    /// シェル（Bash・Monitor）の安全確認で札の無いものは広い消し方のことがある（CLI の説明）ので人に出す。
+    /// シェル（Bash・Monitor）の安全確認で札の無いものは、CLI が中身を確かめられなかったもの（関数やプロセス置換を含む `bash -c` の中の `rm` など）で、広い消し方のことがある。
+    /// 人に出すと会話が答えを待って止まる（95 分止まった、2026-12-24）ので、CLI の理由を添えて断り、会話に書き直させる（2026-12-24 のユーザーの裁定）。
     /// 規則（rule）・hook・AskUserQuestion・ExitPlanMode など、ほかの問いは人に出す
     private func automaticDecision(_ permission: ClaudeToolPermission) -> ClaudeRequests.Decision? {
         guard (record.permissionMode ?? ConversationInput.defaultPermissionMode) == Self.bypassMode else { return nil }
         if permission.reasonCode == "wide_removal" { return .deny(message: Copy.text("agent.permission.wideRemovalDenied")) }
         guard permission.reasonType == "safetyCheck" else { return nil }
-        if ["Bash", "Monitor"].contains(permission.toolName), permission.reasonCode == nil { return nil }
+        if ["Bash", "Monitor"].contains(permission.toolName), permission.reasonCode == nil {
+            let reason = permission.reason.flatMap { $0.isEmpty ? nil : $0 } ?? Copy.text("agent.permission.uncheckedShellNoReason")
+            return .deny(message: Copy.text("agent.permission.uncheckedShellDenied", ["reason": reason]))
+        }
         return .allow(updatedInputJSON: permission.inputJSON, remember: nil)
     }
 

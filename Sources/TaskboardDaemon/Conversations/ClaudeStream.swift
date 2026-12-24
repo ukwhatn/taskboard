@@ -188,6 +188,8 @@ struct ClaudeToolPermission: Equatable, Sendable {
     var reasonType: String? = nil
     /// 理由の札（`decision_reason_code`。wide_removal など）
     var reasonCode: String? = nil
+    /// 理由の文（`decision_reason`）。コマンドの一部を含むことがあるので、ログに出さない
+    var reason: String? = nil
 }
 
 struct ClaudeHookCall: Equatable, Sendable {
@@ -416,7 +418,8 @@ enum ClaudeStreamParser {
                             inputJSON: json(request["input"]) ?? "{}", description: request["description"] as? String,
                             suggestionsJSON: json(request["permission_suggestions"]),
                             suppressAlwaysAllowRule: request["suppress_always_allow_rule"] as? Bool ?? false,
-                            reasonType: request["decision_reason_type"] as? String, reasonCode: request["decision_reason_code"] as? String))))
+                            reasonType: request["decision_reason_type"] as? String, reasonCode: request["decision_reason_code"] as? String,
+                            reason: request["decision_reason"] as? String))))
         case "hook_callback":
             let input = request["input"] as? [String: Any] ?? [:]
             return .request(

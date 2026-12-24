@@ -438,12 +438,15 @@ taskboard が会話に人の発言として入れる文は、1 行目を `<!-- t
 
 - `decision_reason_code` が `wide_removal`（ルート・ホーム・/tmp 以外の最上位のパス、空かもしれない変数で始まるパスを消す Bash・Monitor）は断る
   - 断りの文は `agent.permission.wideRemovalDenied` で、消す先を絞って書き直すよう促す
+- Bash・Monitor の札の無い `safetyCheck` も断る（2026-12-24 の裁定）。CLI が中身を確認できなかったコマンドで、広い消し方のことがある
+  - 断りの文は `agent.permission.uncheckedShellDenied` で、CLI の理由（`decision_reason`）を添え、`bash -c` で包まずに書き直すよう促す
+  - 前は人に出していた。関数・ループ・プロセス置換を含む `bash -c '…; rm -f /tmp/mt.$$'` の確認で、会話が 95 分止まった（2026-12-24）
 - ほかの `safetyCheck` は入力のまま許可する
-  - Bash・Monitor の札の無いものは除く（CLI の説明では、札の無い広い消し方がありうる）
 - 規則（rule）・hook・AskUserQuestion・ExitPlanMode などは今までどおり人に出す
 - 読み直し（daemon の起き直し）の分には答えない。書けなければ人に出す
-- 答えたら info のログ（`conversation permission answered automatically`。道具・理由・札・許可か）を残す。コマンドの中身はログに出さない
-- 2.1.354 の実測（2026-12-23）: 確認なしで聞かれたのは `rm -rf /<最上位>` の `wide_removal` だけだった
+- 答えたら info のログ（`conversation permission answered automatically`。道具・理由・札・許可か）を残す。コマンドの中身と `decision_reason` はログに出さない
+- 2.1.354 の実測: 確認なしで聞かれたのは、`rm -rf /<最上位>` の `wide_removal`（2026-12-23）と、`bash -c` の中の `rm` を CLI が検査できなかったもの（札なし。「This shell -c script runs rm and could not be checked」、2026-12-24）だった
+  - 関数・ループ・プロセス置換を含む `bash -c` で聞かれた。代入と `rm -f $f` だけの単純な `bash -c` は聞かれなかった
   - `rm -rf "$UNSET/x"`・`rm -rf ~/x`・`.git`・`.vscode`・`.claude/settings.json`・`.mcp.json` への書き込みは聞かれなかった
 
 ### 権限の確認の［常に許可］
