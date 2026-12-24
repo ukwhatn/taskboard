@@ -88,6 +88,8 @@ actor ClaudeConversation {
         var models: @Sendable () -> ClaudeModels = { ClaudeModels(nil) }
         /// マシンのモデルの一覧を返した CLI の版
         var modelsVersion: @Sendable () -> String? = { nil }
+        /// 次に起こすときの CLI の版（確かめた版のうち最も新しいもの）
+        var newestVersion: @Sendable () -> String? = { nil }
         /// その会話 ID の transcript があるか（CLI に渡す環境の `CLAUDE_CONFIG_DIR` で引く）。無い会話は `--resume` できない
         var hasTranscript: @Sendable (_ agentSessionID: String, _ environment: [String: String]) -> Bool = { _, _ in true }
         /// フォーク・巻き戻しで CLI が写した transcript の写し元（`TranscriptSource.find`）。要約の後だけを写したときにある
@@ -534,6 +536,7 @@ actor ClaudeConversation {
         // 人や agent が送った：taskboard が送る続き（利用枠の上限の後・ネットワークが戻った後）は送らない。最初の await より前に消す（書き込みを待つ間に見回りが続きを送らない）。
         // 起こせない・書けないで送れなくても戻さない（戻すと、その間に人が止めて消した待ちまで戻る。送れなかったことは送った側に返る）
         if clearingResumeWaits { clearResumeWaits() }
+        await upgradeIfOutdated()
         if !child.acceptsInput {
             // 止まっている会話は起こしてから送る
             try await wake()
@@ -590,6 +593,7 @@ actor ClaudeConversation {
         if let resume, !waiting(resume) { return .cancelled }
         // 答えて起こした問いを CLI が PreToolUse で受け取る前に発言を入れると、CLI は問いを捨ててその発言に答える
         if resuming != nil { return .busy }
+        await upgradeIfOutdated()
         if !child.acceptsInput {
             // defer で終えた問いは、答えるまで起こしても CLI が同じ問いで終わる
             guard record.deferred == nil else { return .busy }
@@ -1147,6 +1151,24 @@ actor ClaudeConversation {
     private func childKnows(_ model: String) -> Bool {
         guard let version = info?.version ?? stats?.engineVersion, let listed = context.modelsVersion() else { return true }
         return !VerifiedCLI.precedes(version, listed)
+    }
+
+    /// 動いている CLI より新しい版を確かめてあれば、発言を入れる前に止めて、`--resume` で今の版で起こし直す（2026-12-24 のユーザーの裁定
+    /// 「次の発言の前に起こし直す」）。止まらずに続く会話（lead・オーケストレーター）が、起こした版のまま何日も動き、新しいモデルを知らずにいた。
+    /// 空いていなければ何もしない（その発言はそのまま今の CLI に入る）。起こし直せなければ、呼ぶ側が止まった会話として起こす
+    private func upgradeIfOutdated() async {
+        guard child.acceptsInput, isResting, let running = info?.version ?? stats?.engineVersion, let newest = context.newestVersion(),
+            VerifiedCLI.precedes(running, newest)
+        else { return }
+        context.logger.info("conversation restarting for newer cli", metadata: ["conversation": .string(id), "from": .string(running), "to": .string(newest)])
+        restarting = true
+        defer { restarting = false }
+        await stop(.taskboard)
+        do {
+            try await wake()
+        } catch {
+            context.logger.warning("conversation restart for newer cli failed", metadata: ["conversation": .string(id), "error": "\(error)"])
+        }
     }
 
     /// 動いている CLI の版が知らないモデルに替える。`set_model` は通るが、知らないモデルの文脈の上限を 200k とみなし、1M のモデルでも 17 万トークンほどで
