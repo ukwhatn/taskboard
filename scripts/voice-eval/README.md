@@ -18,4 +18,11 @@ scripts/voice-eval/run.sh /tmp/voice-eval mac polish # 条件を選ぶ
 - `polish` は `claude -p` を 1 本ずつ回すので、この Mac の Claude Code の利用枠を使う。校正の結果は回ごとに揺れるので、2 回以上回して比べる
 - `endpoint` はハンズフリーの終わりの判定（`DictationEndpoint`）を、音声の後ろに 3 秒の無音を付けて流す
 
-音声は合成音声なので、人の声・マイクの雑音・AirPods の通話用の形式での精度は測っていない。
+合成音声では、人の声・マイクの雑音・AirPods の通話用の形式での精度は測れない。人の声は `record.sh` で録る。
+
+```sh
+scripts/voice-eval/record.sh   # corpus-voice.txt の 20 文を 1 文ずつ出し、~/voice-eval/voice に録る
+```
+
+- 録り終えた文は飛ばすので、途中でやめても同じコマンドで続きから録れる。マイクは `MIC="<名前>"` で選ぶ
+- 録音は本人の声なので、リポジトリに入れない
