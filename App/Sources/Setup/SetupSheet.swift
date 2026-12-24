@@ -22,8 +22,13 @@ struct SetupSheet: View {
             } header: {
                 Text(setup.mode == .install ? "このMacにインストールするもの" : "このMacでアップデートするもの")
             }
-            if case .reviewingHooks(let preview) = setup.phase {
+            if case .reviewingHooks(let preview, let customized) = setup.phase {
                 Section {
+                    if customized {
+                        Label("手で変更したフックがあります。［フックを追加］を選ぶと、変更した部分は消えます。特定のフォルダを除外するために変更した場合は、［追加しない］を選び、［設定］>［セッション］で除外するフォルダを追加してください。その後にターミナルで「taskboard install-hooks」を実行すると、フックを更新できます。", systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Text(verbatim: preview)
                         .font(.callout.monospaced())
                         .textSelection(.enabled)
@@ -63,11 +68,19 @@ struct SetupSheet: View {
                 .keyboardShortcut(.defaultAction)
         case .running:
             ProgressView().controlSize(.small)
-        case .reviewingHooks:
-            Button("追加しない") { setup.decideHooks(false) }
-            Button("フックを追加") { setup.decideHooks(true) }
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.defaultAction)
+        case .reviewingHooks(_, let customized):
+            // 手で変更したフックを、↩ だけで差し替えない。強調も［追加しない］に移す
+            if customized {
+                Button("フックを追加") { setup.decideHooks(true) }
+                Button("追加しない") { setup.decideHooks(false) }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+            } else {
+                Button("追加しない") { setup.decideHooks(false) }
+                Button("フックを追加") { setup.decideHooks(true) }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+            }
         case .failed:
             if let output = setup.failureOutput {
                 Button("出力をコピー") { Pasteboard.copy(output) }

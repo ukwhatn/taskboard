@@ -36,7 +36,7 @@ struct InstallHooks: AsyncParsableCommand {
             return
         }
         if dryRun {
-            if exitCode { throw ExitCode(1) }
+            if exitCode { throw ExitCode(plan.customized ? 2 : 1) }
             return
         }
 
@@ -175,6 +175,8 @@ struct HooksEdit {
         var root: [String: Any]
         var summary: [String]
         var unchanged: Bool
+        /// 手で書き足した taskboard の hook を差し替える（書き足した部分は消える）
+        var customized = false
 
         func write(to url: URL) throws {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -188,6 +190,7 @@ struct HooksEdit {
         var hooks = (root["hooks"] as? [String: Any]) ?? [:]
         var summary: [String] = []
         var changed = false
+        var customized = false
 
         // 1. taskherd-sync.py と kairan の hook を全イベントから外す
         for (marker, label) in [(Self.taskherdMarker, "taskherd-sync"), (Self.kairanMarker, "kairan")] {
@@ -230,6 +233,7 @@ struct HooksEdit {
             var groups = (hooks[entry.event] as? [[String: Any]]) ?? []
             var present = false
             var replaced = 0
+            var edited = 0
             groups = groups.map { group in
                 var group = group
                 group["hooks"] = ((group["hooks"] as? [[String: Any]]) ?? []).map { hook in
@@ -243,6 +247,7 @@ struct HooksEdit {
                     }
                     // build のパスを直書きした古い形や、timeout / asyncRewake が違うものはその場で差し替える
                     replaced += 1
+                    if !Self.isGenerated(existing) { edited += 1 }
                     present = true
                     return entry.hook
                 }
@@ -251,6 +256,10 @@ struct HooksEdit {
             if replaced > 0 {
                 changed = true
                 summary.append("\(entry.event): taskboard の hook を \(replaced) 個差し替える（\(Self.describe(entry.hook))）")
+            }
+            if edited > 0 {
+                customized = true
+                summary.append(Copy.text("cli.installHooks.customized", ["event": entry.event]))
             }
             if present {
                 hooks[entry.event] = groups
@@ -266,7 +275,13 @@ struct HooksEdit {
 
         var root = root
         root["hooks"] = hooks
-        return Plan(root: root, summary: summary, unchanged: !changed)
+        return Plan(root: root, summary: summary, unchanged: !changed, customized: customized)
+    }
+
+    /// taskboard が書いた command か（素の形・存在確認で包んだ形・印を見る形。パスは版によって違う）。違えば、人が書き足している
+    static func isGenerated(_ command: String) -> Bool {
+        let call = #""[^"]+" hook [a-z]+"#
+        return command.wholeMatch(of: try! Regex("\\s*(\(call)|if (\\[ -[nex] \"[^\"]+\" \\] && )*\\[ -x \"[^\"]+\" \\]; then \(call); else exit 0; fi)\\s*")) != nil
     }
 
     /// command・timeout・asyncRewake・statusMessage が同じか（type は command 固定）

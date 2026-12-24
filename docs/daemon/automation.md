@@ -441,14 +441,17 @@ daemon が回す子プロセス（`Subprocess.run`）は、パイプを握られ
 マシンごとの設定は `setting` 表に持つ（値は JSON）。行が無ければ Kit の `MachineSettings.defaults` を使う。
 
 - `GET /v1/settings`
-- `PATCH /v1/settings {"orchestratorEnabled"?, "orchestratorAgentArgs"?, "idleStopMinutes"?, "usagePauseFiveHourPercent"?, "usagePauseSevenDayPercent"?, "noticeWaitSeconds"?, "noticeImmediateKinds"?}`
+- `PATCH /v1/settings {"orchestratorEnabled"?, "orchestratorAgentArgs"?, "idleStopMinutes"?, "usagePauseFiveHourPercent"?, "usagePauseSevenDayPercent"?, "noticeWaitSeconds"?, "noticeImmediateKinds"?, "excludedFolders"?}`
   - 省略した項目は変えない
   - `idleStopMinutes` は 0 / 30 / 60 / 120 / 240 のどれか。ほかは 400
   - 区切る使用率は 1〜100。外れたら 400
   - `noticeWaitSeconds` は 0〜900。外れたら 400
   - `noticeImmediateKinds` は `delegate`・`link`・`watch`・`wake` の一覧で、渡した一覧で置き換える
+  - `excludedFolders` は除外するフォルダの一覧で、渡した一覧で置き換える。`~/` は daemon が展開し、末尾の `/` と重複を除く。絶対パスでなければ 400 `folder_path_invalid`、足したパスにフォルダが無ければ 400 `folder_not_found`（打ち間違えると、除外できたように見えて効かないため。前からあるパスは、フォルダが消えていても残せる）
 - 区切る使用率は `MachineSettings.usagePause` で返す
 - 知らせのまとめ方は `MachineSettings.noticeBatching`（`waitSeconds` 既定 180、`immediate` 既定 `wake`）で返す。動きは [conversations.md](conversations.md)「知らせをまとめる」
   - 行の鍵は `noticeBatching`。前の版の行（鍵の無い設定）は既定で読む
-- MCP は `settings_get`・`settings_update`（`usage_pause_five_hour_percent`・`usage_pause_seven_day_percent`・`notice_wait_seconds`・`notice_immediate_kinds`）
+- 除外するフォルダは `MachineSettings.excludedFolders`（既定は空の一覧）で返す。何を止めるかは [integrations.md](integrations.md)「除外するフォルダ」
+  - この設定を知らない前の daemon は返さない（nil）。アプリと MCP は、空と見なさずに更新を案内する
+- MCP は `settings_get`・`settings_update`（`usage_pause_five_hour_percent`・`usage_pause_seven_day_percent`・`notice_wait_seconds`・`notice_immediate_kinds`・`excluded_folders`）
 - `StateSnapshot.settings` と `settings.updated` で配る

@@ -235,6 +235,7 @@
 | `prs_refresh` | PR 一覧を取り直す | 不要 |
 
 - `settings_update` の `notice_wait_seconds`（0〜900）と `notice_immediate_kinds` で、知らせをまとめて届けるまでの待ちと、待たない種類を変える（[conversations.md](conversations.md)「知らせをまとめる」）。`settings_get` はその値も返す
+- `settings_update` の `excluded_folders` は、除外するフォルダの一覧を置き換える（[integrations.md](integrations.md)「除外するフォルダ」）。そのフォルダで端末から起動した会話からは、`task_create` と `task_update` の `link_session` を断る
 - `orchestrator_start` は設定の引数で起こし、プロンプトは daemon が入れる
 - `orchestrator_status` は会話の id を返す
 - `board_slack_update` は、受け付ける人とチャンネルの対応、token、`remove`（連携を外す）を受ける

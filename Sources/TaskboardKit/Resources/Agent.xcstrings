@@ -375,6 +375,17 @@
         }
       }
     },
+    "agent.hook.hookService.excluded" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このセッションの作業フォルダは、taskboard から除外する設定になっている。タスクに紐づけず、このセッションの作業の内容を taskboard に記載しない。利用者に頼まれたタスクの追加だけなら、link_session: false で作成する"
+          }
+        }
+      }
+    },
     "agent.hook.hookService.refreshNote" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3022,6 +3033,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "orchestrator_agent_args と model・effort は同時に渡せない。どちらかにする"
+          }
+        }
+      }
+    },
+    "agent.mcp.health.excludedFolders" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "- 除外するフォルダ: "
+          }
+        }
+      }
+    },
+    "agent.mcp.health.excludedFolders.invalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "excluded_folders はパスの文字列の一覧で渡す"
+          }
+        }
+      }
+    },
+    "agent.mcp.health.excludedFolders.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "なし"
+          }
+        }
+      }
+    },
+    "agent.mcp.health.excludedFolders.unsupported" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この daemon は、除外するフォルダの設定に対応していない。taskboard を更新する"
           }
         }
       }
@@ -10638,6 +10693,17 @@
         }
       }
     },
+    "agent.tool.settings_update.excluded_folders" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "taskboard から除外するフォルダ（絶対パスか ~/ で始まるパス）。このフォルダとその中で、ターミナルから起動した Claude Code のセッションを、タスクに紐づけず、PR からの起票もしない。渡した一覧で全部を置き換える（追加するときは settings_get の一覧に加えて渡す。空の一覧で全部を外す）。利用者に頼まれたときだけ変更する"
+          }
+        }
+      }
+    },
     "agent.tool.settings_update.notice_immediate_kinds" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11540,13 +11606,24 @@
         }
       }
     },
+    "cli.installHooks.customized" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "{{event}}: 今の hook には手で変更した部分がある。差し替えると、その部分は消える"
+          }
+        }
+      }
+    },
     "cli.installHooks.exitCode" : {
       "extractionState" : "manual",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "--dry-run と一緒に使う。変更があれば終了コード 1 で終わる"
+            "value" : "--dry-run と一緒に使う。変更があれば終了コード 1、手で変更した hook を差し替えるなら 2 で終わる"
           }
         }
       }

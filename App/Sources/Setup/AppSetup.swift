@@ -32,7 +32,8 @@ final class AppSetup: Identifiable {
     enum Phase: Equatable {
         case ready, running, finished, failed
         /// フックの変更の承認を待っている（`install-hooks --dry-run` の出力）
-        case reviewingHooks(String)
+        /// `customized` は、手で変更したフックを差し替える（変更した部分が消える）
+        case reviewingHooks(String, customized: Bool)
     }
 
     let id = UUID()
@@ -80,13 +81,13 @@ final class AppSetup: Identifiable {
             paths: CLIPlacement(helper: scratch, bundles: scratch, support: scratch, localBin: scratch))
         setup.previewOnly = true
         switch name {
-        case "review":
+        case "review", "review-customized":
             setup.states = [.daemon: .done, .hooks: .running]
             setup.phase = .reviewingHooks(
                 [
                     #"SessionStart: `if [ -x "$HOME/.local/bin/taskboard" ]; then "$HOME/.local/bin/taskboard" hook session; else exit 0; fi` を足す（timeout 10）"#,
                     #"Stop: `if [ -x "$HOME/.local/bin/taskboard" ]; then "$HOME/.local/bin/taskboard" hook stop; else exit 0; fi` を足す（timeout 3900, asyncRewake）"#,
-                ].joined(separator: "\n"))
+                ].joined(separator: "\n"), customized: name == "review-customized")
         case "failed":
             setup.states = [.daemon: .done, .hooks: .done]
             setup.fail(.connector, String(localized: "コネクタを追加できませんでした"), output: "claude mcp add が 1 で終わった")
@@ -130,8 +131,8 @@ final class AppSetup: Identifiable {
         switch preview.status {
         case 0:
             states[.hooks] = .skipped(String(localized: "追加済みです"))
-        case 1:
-            phase = .reviewingHooks(preview.output.trimmingCharacters(in: .whitespacesAndNewlines))
+        case 1, 2:
+            phase = .reviewingHooks(preview.output.trimmingCharacters(in: .whitespacesAndNewlines), customized: preview.status == 2)
             let approved = await withCheckedContinuation { hooksDecision = $0 }
             phase = .running
             if approved {

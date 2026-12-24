@@ -58,7 +58,8 @@ struct Hook: AsyncParsableCommand {
             guard let payload = Payload.read(), let sessionID = payload.sessionID, payload.agentID == nil else { return }
             guard let client = Hook.client(common) else { return }
             guard let resolution = try? await client.linkSession(
-                SessionLinkRequest(agent: "claude", agentSessionID: sessionID, cwd: payload.cwd ?? FileManager.default.currentDirectoryPath)),
+                SessionLinkRequest(
+                    agent: "claude", agentSessionID: sessionID, cwd: payload.cwd ?? FileManager.default.currentDirectoryPath, projectDirectory: Hook.projectDirectory)),
                 let task = resolution.task
             else { return }
             let output = Hook.sessionStartOutput(task: task, board: resolution.board, source: payload.source, currentTitle: payload.sessionTitle)
@@ -102,7 +103,8 @@ struct Hook: AsyncParsableCommand {
             if let response = try? await client.hookStop(
                 HookStopRequest(
                     agent: "claude", agentSessionID: sessionID, cwd: payload.cwd ?? FileManager.default.currentDirectoryPath,
-                    turnStartedAt: turn?.startedAt, turnUsedTools: turn?.usedTools, turnLastReply: payload.lastAssistantMessage, turnPresented: turn?.presented))
+                    turnStartedAt: turn?.startedAt, turnUsedTools: turn?.usedTools, turnLastReply: payload.lastAssistantMessage, turnPresented: turn?.presented,
+                    projectDirectory: Hook.projectDirectory))
             {
                 for message in response.messages { print(message) }
                 fflush(stdout)
@@ -207,6 +209,9 @@ struct Hook: AsyncParsableCommand {
             try? await client.reportClaudeUsage(report)
         }
     }
+
+    /// Claude Code を起動したフォルダ。hook の入力の cwd は会話の中の `cd` で変わる
+    static var projectDirectory: String? { ProcessInfo.processInfo.environment["CLAUDE_PROJECT_DIR"] }
 
     static func client(_ common: CommonOptions, requestTimeout: TimeInterval = 20) -> DaemonClient? {
         let common = common.inheritingDaemon(from: ProcessInfo.processInfo.environment)

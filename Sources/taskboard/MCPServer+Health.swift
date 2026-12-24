@@ -91,6 +91,7 @@ extension TaskboardTools {
                 "notice_immediate_kinds": property(
                     "array", Copy.text("agent.tool.settings_update.notice_immediate_kinds"),
                     items: property("string", enum: MachineSettings.NoticeKind.allCases.map(\.rawValue))),
+                "excluded_folders": property("array", Copy.text("agent.tool.settings_update.excluded_folders"), items: property("string")),
             ])) { tools, args in try await tools.settingsUpdate(args) },
         ToolEntry(
             name: "inbox_list", description: Copy.text("agent.tool.inbox_list"),
@@ -422,6 +423,7 @@ extension TaskboardTools {
                     "waitSeconds": "\(settings.noticeBatching.waitSeconds)",
                     "immediate": MachineSettings.NoticeKind.allCases.filter { settings.noticeBatching.immediate.contains($0) }.map(\.rawValue).joined(separator: ", "),
                 ]),
+            Copy.text("agent.mcp.health.excludedFolders") + (settings.excludedFolders.map { $0.isEmpty ? Copy.text("agent.mcp.health.excludedFolders.none") : $0.joined(separator: ", ") } ?? Copy.text("agent.mcp.health.excludedFolders.unsupported")),
         ].joined(separator: "\n")
     }
 
@@ -456,6 +458,13 @@ extension TaskboardTools {
                 throw ToolError.invalid(Copy.text("agent.mcp.health.noticeKinds", ["kinds": MachineSettings.NoticeKind.allCases.map(\.rawValue).joined(separator: " / ")]))
             }
             update.noticeImmediateKinds = Set(kinds)
+        }
+        if let raw = args.array("excluded_folders") {
+            // 文字列でない要素を黙って落とすと、除外が外れる
+            let folders = raw.compactMap(\.stringValue)
+            guard folders.count == raw.count else { throw ToolError.invalid(Copy.text("agent.mcp.health.excludedFolders.invalid")) }
+            guard try await client.settings().excludedFolders != nil else { throw ToolError.invalid(Copy.text("agent.mcp.health.excludedFolders.unsupported")) }
+            update.excludedFolders = folders
         }
         let model = args.string("orchestrator_model")
         let effort = args.string("orchestrator_effort")

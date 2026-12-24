@@ -1175,6 +1175,10 @@
         "medium"
       ]
     },
-    "idleStopMinutes": 120
+    "idleStopMinutes": 120,
+    "excludedFolders": [
+      "/Users/demo/Documents/private",
+      "/Users/demo/dev/customers/contracts"
+    ]
   }
 }

@@ -7,6 +7,7 @@ struct WorkdirField: View {
     @Environment(AppModel.self) private var model
     let machine: MachineID
     @Binding var path: String
+    var label = String(localized: "作業フォルダ")
     @State private var completions: [String] = []
     @FocusState private var focused: Bool
 
@@ -15,10 +16,10 @@ struct WorkdirField: View {
         let trimmed = path.trimmingCharacters(in: .whitespaces)
         let marked = dirs?.isBookmarked(trimmed) ?? false
         let suggestions = dirs?.suggestions(for: trimmed, completions: completions) ?? completions
-        StackedField(String(localized: "作業フォルダ")) {
+        StackedField(label) {
             VStack(alignment: .leading, spacing: Space.inline) {
                 HStack(spacing: Space.inline) {
-                    TextField("作業フォルダ", text: $path, prompt: Text(verbatim: "~/"))
+                    TextField(label, text: $path, prompt: Text(verbatim: "~/"))
                         .font(.body.monospaced())
                         .focused($focused)
                         #if os(iOS)

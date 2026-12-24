@@ -16,6 +16,9 @@ struct SessionSettingsForm: View {
                     MachineSessionSection(
                         machine: scope.machine, name: model.machineName(fleetID: scope.fleetID, state: scope.state), state: scope.state,
                         showsName: machines.count > 1, isLast: index == machines.count - 1)
+                    ExcludedFoldersSection(
+                        machine: scope.machine, name: machines.count > 1 ? model.machineName(fleetID: scope.fleetID, state: scope.state) : nil,
+                        settings: scope.state.settings)
                 }
             }
             .formStyle(.grouped)

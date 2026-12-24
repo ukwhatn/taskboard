@@ -211,6 +211,8 @@ extension Store {
         func counts(_ row: Row) -> TokenCounts {
             TokenCounts(input: row["input"], cacheWrite: row["cacheWrite"], cacheRead: row["cacheRead"], output: row["output"])
         }
+        // 除外するフォルダの会話は、使った量だけを数え、題とフォルダを出さない（前に貯めた分も同じ）
+        let excluded = try settings().excludedFolders ?? []
         return try database.read { db in
             let since = try Int64.fetchOne(db, sql: "SELECT MIN(at) FROM usageSample")
             let samples = try Row.fetchAll(
@@ -275,8 +277,10 @@ extension Store {
             ).map { row in
                 let kind = engine(row["engine"])
                 let session: String = row["session"]
+                let cwd: String? = row["cwd"]
+                let hidden = ExcludedFolders.contains([cwd], in: excluded)
                 return UsageHistory.SessionTotal(
-                    engine: kind, session: session, cwd: row["cwd"], title: row["title"], requests: row["requests"], tokens: counts(row),
+                    engine: kind, session: session, cwd: hidden ? nil : cwd, title: hidden ? nil : row["title"], requests: row["requests"], tokens: counts(row),
                     maxContext: row["maxContext"], compactions: compactionCounts[kind.rawValue + "\u{0}" + session] ?? 0, lastAt: date(row["last"]))
             }
             let sessionCount =

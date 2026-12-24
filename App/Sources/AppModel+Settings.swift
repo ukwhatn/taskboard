@@ -150,6 +150,11 @@ extension AppModel {
         }
     }
 
+    /// 除外するフォルダを足す。失敗（フォルダが無いなど）はシートに出す
+    func updateExcludedFolders(_ folders: [String], on machine: MachineID) async throws {
+        _ = try await requireSource(machine).updateSettings(MachineSettingsUpdate(excludedFolders: folders))
+    }
+
     /// 設定の接続先の一覧で、1 つ上か下へ動かす（非表示のマシンも数える）
     func moveMachine(_ fleetID: String, by offset: Int) {
         var ids = orderedAllMachines.map(\.id)

@@ -218,36 +218,43 @@ public struct MachineSettings: Codable, Hashable, Sendable {
     public var idleStopMinutes: Int
     public var usagePause: UsagePause
     public var noticeBatching: NoticeBatching
+    /// Taskboard から除外するフォルダ（絶対パス）。この中で端末から起動した Claude Code の会話は、hook が来てもタスクに結ばず、PR からも起票しない。
+    /// nil は、この設定を知らない前の daemon（空と見なすと、除外できたように見えて効かない）
+    public var excludedFolders: [String]?
 
     /// `idleStopMinutes` に入れられる値
     public static let idleStopChoices = [0, 30, 60, 120, 240]
     public static let defaults = MachineSettings(
         orchestrator: Orchestrator(enabled: true, agentArgs: LaunchChoice.standard.args), idleStopMinutes: 120,
-        usagePause: UsagePause(fiveHourPercent: 90, sevenDayPercent: 99), noticeBatching: NoticeBatching(waitSeconds: 180, immediate: [.wake]))
+        usagePause: UsagePause(fiveHourPercent: 90, sevenDayPercent: 99), noticeBatching: NoticeBatching(waitSeconds: 180, immediate: [.wake]),
+        excludedFolders: [])
 
     public init(
         orchestrator: Orchestrator, idleStopMinutes: Int, usagePause: UsagePause = MachineSettings.defaults.usagePause,
-        noticeBatching: NoticeBatching = MachineSettings.defaults.noticeBatching
+        noticeBatching: NoticeBatching = MachineSettings.defaults.noticeBatching, excludedFolders: [String]? = nil
     ) {
         self.orchestrator = orchestrator
         self.idleStopMinutes = idleStopMinutes
         self.usagePause = usagePause
         self.noticeBatching = noticeBatching
+        self.excludedFolders = excludedFolders
     }
 
-    private enum CodingKeys: String, CodingKey { case orchestrator, idleStopMinutes, usagePause, noticeBatching }
+    private enum CodingKeys: String, CodingKey { case orchestrator, idleStopMinutes, usagePause, noticeBatching, excludedFolders }
 
-    /// 前の daemon は `usagePause`・`noticeBatching` を返さない
+    /// 前の daemon は `usagePause`・`noticeBatching`・`excludedFolders` を返さない
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         orchestrator = try c.decode(Orchestrator.self, forKey: .orchestrator)
         idleStopMinutes = try c.decode(Int.self, forKey: .idleStopMinutes)
         usagePause = try c.decodeIfPresent(UsagePause.self, forKey: .usagePause) ?? Self.defaults.usagePause
         noticeBatching = try c.decodeIfPresent(NoticeBatching.self, forKey: .noticeBatching) ?? Self.defaults.noticeBatching
+        excludedFolders = try c.decodeIfPresent([String].self, forKey: .excludedFolders)
     }
 }
 
-/// `PATCH /v1/settings`。省略した項目は変えない。`idleStopMinutes` が `idleStopChoices` に無いか、区切る使用率が `UsagePause.percentRange` の外か、知らせを待つ秒が `NoticeBatching.waitRange` の外なら 400
+/// `PATCH /v1/settings`。省略した項目は変えない。`idleStopMinutes` が `idleStopChoices` に無いか、区切る使用率が `UsagePause.percentRange` の外か、知らせを待つ秒が `NoticeBatching.waitRange` の外なら 400。
+/// `excludedFolders` は一覧ごと置き換える。絶対パス（`~/` は daemon が展開する）でないか、足したフォルダが無ければ 400
 public struct MachineSettingsUpdate: Codable, Hashable, Sendable {
     public var orchestratorEnabled: Bool?
     public var orchestratorAgentArgs: [String]?
@@ -256,10 +263,12 @@ public struct MachineSettingsUpdate: Codable, Hashable, Sendable {
     public var usagePauseSevenDayPercent: Int?
     public var noticeWaitSeconds: Int?
     public var noticeImmediateKinds: Set<MachineSettings.NoticeKind>?
+    public var excludedFolders: [String]?
 
     public init(
         orchestratorEnabled: Bool? = nil, orchestratorAgentArgs: [String]? = nil, idleStopMinutes: Int? = nil, usagePauseFiveHourPercent: Int? = nil,
-        usagePauseSevenDayPercent: Int? = nil, noticeWaitSeconds: Int? = nil, noticeImmediateKinds: Set<MachineSettings.NoticeKind>? = nil
+        usagePauseSevenDayPercent: Int? = nil, noticeWaitSeconds: Int? = nil, noticeImmediateKinds: Set<MachineSettings.NoticeKind>? = nil,
+        excludedFolders: [String]? = nil
     ) {
         self.orchestratorEnabled = orchestratorEnabled
         self.orchestratorAgentArgs = orchestratorAgentArgs
@@ -268,6 +277,7 @@ public struct MachineSettingsUpdate: Codable, Hashable, Sendable {
         self.usagePauseSevenDayPercent = usagePauseSevenDayPercent
         self.noticeWaitSeconds = noticeWaitSeconds
         self.noticeImmediateKinds = noticeImmediateKinds
+        self.excludedFolders = excludedFolders
     }
 }
 

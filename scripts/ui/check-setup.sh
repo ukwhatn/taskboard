@@ -11,7 +11,7 @@ source "$(dirname "$0")/lib.sh"
 fails=0
 check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: $2（期待: $3）"; fails=$((fails + 1)); fi; }
 
-for stage in ready review failed finished update; do
+for stage in ready review review-customized failed finished update; do
     EXTRA_ARGS="--setup-preview=$stage"
     ui_launch
     number=

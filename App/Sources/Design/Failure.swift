@@ -158,6 +158,8 @@ struct UserFacingError: Error, Hashable, Sendable, Identifiable {
         case .runLimit: return (String(localized: "このシェルでは別のコードを実行中です"), String(localized: "実行中のコードが終わってから、やり直してください"))
         case .engineUnsupported:
             return (String(localized: "\(p["engine"].flatMap(AgentKind.init(rawValue:))?.label ?? String(localized: "この種類"))のセッションでは、この操作はできません"), nil)
+        case .folderPathInvalid: return (nil, String(localized: "「/」か「~/」で始まるパスを入力してください"))
+        case .folderNotFound: return (String(localized: "フォルダ\(name("path"))が見つかりません"), String(localized: "パスを確認してください"))
         case .unavailable: return (String(localized: "接続先のMacでこの機能が動いていません"), updateDaemon)
         case .invalidRequest, .internalError: return (nil, retry)
         }

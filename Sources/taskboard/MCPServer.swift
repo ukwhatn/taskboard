@@ -323,6 +323,13 @@ struct TaskboardTools: Sendable {
         conversationID.flatMap { id in snapshot.conversations.first { $0.id == id } }
     }
 
+    /// このセッションが、除外するフォルダで端末から起動したものなら断る。タスクを作った・変えた後に daemon が紐づけを断ると、
+    /// 会話の題を書いたタスクだけが残るので、先に確かめる
+    private func requireLinkable() async throws {
+        guard conversationID == nil, ExcludedFolders.contains([cwd], in: try await client.settings().excludedFolders ?? []) else { return }
+        throw ToolError.invalid(Copy.text("agent.hook.hookService.excluded"))
+    }
+
     /// 環境のセッション ID を結ぶ
     func linkCurrentSession(to number: Int) async throws -> LinkOutcome {
         guard let agentSessionID else { return .unidentified }
@@ -507,6 +514,7 @@ struct TaskboardTools: Sendable {
     private func taskCreate(_ args: [String: Value]) async throws -> String {
         guard let given = args.string("title"), !given.trimmingCharacters(in: .whitespaces).isEmpty else { throw ToolError.missing("title") }
         let title = try Self.agentTaskTitle(given)
+        if args.bool("link_session") ?? true { try await requireLinkable() }
         let snapshot = try await client.snapshot()
         let board = try Self.board(args.string("board"), in: snapshot.boards)
         guard let column = args.string("column") ?? board.defaultColumn?.id else {
@@ -543,6 +551,7 @@ struct TaskboardTools: Sendable {
 
     private func taskUpdate(_ args: [String: Value]) async throws -> String {
         let number = try await resolveTaskNumber(args)
+        if args.bool("link_session") == true { try await requireLinkable() }
         var request = TaskUpdateRequest()
         request.title = try args.string("title").map(Self.agentTaskTitle)
         request.columnID = args.string("column")

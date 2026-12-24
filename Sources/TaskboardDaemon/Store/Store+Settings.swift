@@ -25,6 +25,7 @@ extension Store {
         static let idleStopMinutes = "idleStopMinutes"
         static let usagePause = "usagePause"
         static let noticeBatching = "noticeBatching"
+        static let excludedFolders = "excludedFolders"
     }
 
     public func settings() throws -> MachineSettings {
@@ -32,7 +33,8 @@ extension Store {
     }
 
     /// 省略した項目は変えない。`idleStopMinutes` が `MachineSettings.idleStopChoices` に無いか、区切る使用率が `UsagePause.percentRange` の外か、
-    /// 知らせを待つ秒が `NoticeBatching.waitRange` の外なら `.invalid`
+    /// 知らせを待つ秒が `NoticeBatching.waitRange` の外なら `.invalid`。
+    /// 除外するフォルダは、絶対パスでないか、足したフォルダが無ければ断る（打ち間違えた設定が、除外できたように見えて効かないため）
     public func updateSettings(_ update: MachineSettingsUpdate) throws -> MachineSettings {
         if let minutes = update.idleStopMinutes, !MachineSettings.idleStopChoices.contains(minutes) {
             let choices = MachineSettings.idleStopChoices.map(String.init).joined(separator: " / ")
@@ -57,14 +59,30 @@ extension Store {
             if let percent = update.usagePauseSevenDayPercent { settings.usagePause.sevenDayPercent = percent }
             if let seconds = update.noticeWaitSeconds { settings.noticeBatching.waitSeconds = seconds }
             if let kinds = update.noticeImmediateKinds { settings.noticeBatching.immediate = kinds }
+            if let folders = update.excludedFolders { settings.excludedFolders = try Self.excludedFolders(folders, current: settings.excludedFolders ?? []) }
             try Self.saveSetting(db, key: SettingKey.orchestrator, value: settings.orchestrator)
             try Self.saveSetting(db, key: SettingKey.idleStopMinutes, value: settings.idleStopMinutes)
             try Self.saveSetting(db, key: SettingKey.usagePause, value: settings.usagePause)
             try Self.saveSetting(db, key: SettingKey.noticeBatching, value: settings.noticeBatching)
+            try Self.saveSetting(db, key: SettingKey.excludedFolders, value: settings.excludedFolders ?? [])
             return settings
         }
         changed(.settings)
         return settings
+    }
+
+    private static func excludedFolders(_ given: [String], current: [String]) throws -> [String] {
+        var folders: [String] = []
+        for raw in given {
+            guard let path = ExcludedFolders.normalize(raw) else { throw StoreError.refused(.folderPathInvalid, ["path": raw], "絶対パスか ~/ で始まるパスでない: \(raw)") }
+            guard !folders.contains(path) else { continue }
+            var isDirectory: ObjCBool = false
+            guard current.contains(path) || (FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue) else {
+                throw StoreError.refused(.folderNotFound, ["path": path], "フォルダが無い: \(path)")
+            }
+            folders.append(path)
+        }
+        return folders
     }
 
     private static func fetchSettings(_ db: Database) throws -> MachineSettings {
@@ -75,6 +93,7 @@ extension Store {
         if let minutes = try fetchSetting(db, key: SettingKey.idleStopMinutes, as: Int.self) { settings.idleStopMinutes = minutes }
         if let pause = try fetchSetting(db, key: SettingKey.usagePause, as: MachineSettings.UsagePause.self) { settings.usagePause = pause }
         if let batching = try fetchSetting(db, key: SettingKey.noticeBatching, as: MachineSettings.NoticeBatching.self) { settings.noticeBatching = batching }
+        if let folders = try fetchSetting(db, key: SettingKey.excludedFolders, as: [String].self) { settings.excludedFolders = folders }
         return settings
     }
 

@@ -47,7 +47,7 @@ daemon が持たないもの:
 - `serve`: 前景で daemon を起こす。127.0.0.1:5780
 - `install-launchd`: `~/Library/LaunchAgents/` に daemon（`uk.whatn.taskboardd`）と agent host（`uk.whatn.taskboard-agent-host`）の plist を作って load する
   - herdr server の job（`uk.whatn.taskboard-herdr`）が残っていれば、降ろして plist を消す
-- `install-hooks`: `~/.claude/settings.json` の hooks を taskboard に向ける（backup を取ってから書く。無ければ作る）。`--dry-run` は差分だけを出し、`--exit-code` を付けると変更があれば 1 で終わる
+- `install-hooks`: `~/.claude/settings.json` の hooks を taskboard に向ける（backup を取ってから書く。無ければ作る）。`--dry-run` は差分だけを出し、`--exit-code` を付けると変更があれば 1、手で変更した hook を差し替えるなら 2 で終わる
 - `install-mcp`: Claude Code に taskboard の MCP サーバーを user の scope で登録する（`claude mcp add`。登録済みなら何もしない）。`claude` はログインシェルの PATH で探し、無ければ 3 で終わる
 - `update --check`: GitHub の Releases に新しい版があるかを確認する。`--install` は、落として確かめた版に daemon と CLI を入れ替え、起動しなければ戻す（[daemon/update.md](daemon/update.md)）
 - `debug state`: 動いている daemon の `/v1/state`

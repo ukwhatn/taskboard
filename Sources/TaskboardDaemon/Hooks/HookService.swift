@@ -39,6 +39,11 @@ public struct HookService: Sendable {
     }
 
     private func resolveLink(_ request: SessionLinkRequest) async throws -> TaskResolution {
+        // 除外の判定は、前に結んだ会話を引くより先にする。taskboard が起動した会話（ID が会話の記録にある）は除外しない
+        if try isExcluded([request.cwd, request.projectDirectory]), try store.conversation(agentSessionID: request.agentSessionID) == nil {
+            guard request.taskNumber == nil else { throw StoreError.conflict(Copy.text("agent.hook.hookService.excluded")) }
+            return TaskResolution(task: nil, method: "excluded")
+        }
         if let number = request.taskNumber {
             // host の会話の ID なら会話ごと移り、ほかのタスクから外れる
             let task = try store.linkSession(
@@ -61,6 +66,11 @@ public struct HookService: Sendable {
         return TaskResolution(task: nil, method: "none")
     }
 
+    /// 除外するフォルダ（`MachineSettings.excludedFolders`）の中か
+    private func isExcluded(_ paths: [String?]) throws -> Bool {
+        ExcludedFolders.contains(paths, in: try store.settings().excludedFolders ?? [])
+    }
+
     private func isHome(_ cwd: String) -> Bool {
         (cwd as NSString).standardizingPath == (home as NSString).standardizingPath
     }
@@ -75,7 +85,9 @@ public struct HookService: Sendable {
     }
 
     /// Stop: 紐づくタスクが無ければブランチの open PR から起票して結び、あればその PR がどのタスクにも無いときだけ足す。PR の状態で列を進める
+    /// 除外するフォルダの会話では何もしない（PR の題がボードに出るため、起票もしない）
     public func stop(_ request: HookStopRequest) async throws -> HookStopResponse {
+        guard try !isExcluded([request.cwd, request.projectDirectory]) else { return HookStopResponse(task: nil, messages: []) }
         let reminder = try await remind(request)
         var response = try await syncPullRequests(request)
         response.reminder = reminder

@@ -359,16 +359,19 @@ public struct SessionLinkRequest: Codable, Hashable, Sendable {
     public var agent: String
     public var agentSessionID: String
     public var cwd: String
+    /// Claude Code を起動したフォルダ（hook の環境の `CLAUDE_PROJECT_DIR`）。会話の中で cwd が変わっても変わらない。除外するフォルダの照合に使う
+    public var projectDirectory: String?
     public var taskNumber: Int?
     public var label: String
 
-    public init(paneID: PaneID? = nil, agent: String, agentSessionID: String, cwd: String, taskNumber: Int? = nil, label: String = "") {
+    public init(paneID: PaneID? = nil, agent: String, agentSessionID: String, cwd: String, taskNumber: Int? = nil, label: String = "", projectDirectory: String? = nil) {
         self.paneID = paneID
         self.agent = agent
         self.agentSessionID = agentSessionID
         self.cwd = cwd
         self.taskNumber = taskNumber
         self.label = label
+        self.projectDirectory = projectDirectory
     }
 
     /// API を直接叩く側が `label` / `paneID` / `taskNumber` を省けるように
@@ -380,13 +383,14 @@ public struct SessionLinkRequest: Codable, Hashable, Sendable {
         cwd = try c.decodeIfPresent(String.self, forKey: .cwd) ?? ""
         taskNumber = try c.decodeIfPresent(Int.self, forKey: .taskNumber)
         label = try c.decodeIfPresent(String.self, forKey: .label) ?? ""
+        projectDirectory = try c.decodeIfPresent(String.self, forKey: .projectDirectory)
     }
 }
 
 /// `POST /v1/sessions/link` と `GET /v1/resolve` の応答。`task` が nil なら結べなかった。
 public struct TaskResolution: Codable, Hashable, Sendable {
     public var task: BoardTask?
-    /// どう決めたか: `existing`（同じ session_id）/ `cwd`（同じ cwd）/ `explicit` / `launch` / `none`
+    /// どう決めたか: `existing`（同じ session_id）/ `cwd`（同じ cwd）/ `explicit` / `launch` / `excluded`（除外するフォルダ）/ `none`
     public var method: String
     /// タスクの案件（列の id と名前を hook の案内に載せる）。結べなかったとき、古い daemon では nil
     public var board: Board?
@@ -413,6 +417,8 @@ public struct HookStopRequest: Codable, Hashable, Sendable {
     public var agent: String
     public var agentSessionID: String
     public var cwd: String
+    /// `SessionLinkRequest.projectDirectory` と同じ
+    public var projectDirectory: String?
     /// 終わったターンの始まり（最後の人の発話）と、その後に taskboard 以外のツールを呼んだか。hook が transcript から読む。
     /// 読めなければ nil で、待ちの見直し（`HookStopResponse.reminder`）をしない
     public var turnStartedAt: Date?
@@ -424,7 +430,7 @@ public struct HookStopRequest: Codable, Hashable, Sendable {
 
     public init(
         paneID: PaneID? = nil, agent: String, agentSessionID: String, cwd: String, turnStartedAt: Date? = nil, turnUsedTools: Bool? = nil,
-        turnLastReply: String? = nil, turnPresented: Bool? = nil
+        turnLastReply: String? = nil, turnPresented: Bool? = nil, projectDirectory: String? = nil
     ) {
         self.paneID = paneID
         self.agent = agent
@@ -434,6 +440,7 @@ public struct HookStopRequest: Codable, Hashable, Sendable {
         self.turnUsedTools = turnUsedTools
         self.turnLastReply = turnLastReply
         self.turnPresented = turnPresented
+        self.projectDirectory = projectDirectory
     }
 }
 

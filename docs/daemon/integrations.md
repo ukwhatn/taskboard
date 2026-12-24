@@ -601,10 +601,28 @@ taskboard が起こす Claude Code（host の会話）を、案件や利用枠�
   claude mcp add --scope user --transport stdio taskboard -- ~/.local/bin/taskboard mcp
   ```
 
+### 除外するフォルダ
+
+`MachineSettings.excludedFolders` のフォルダとその中で、端末から起動した Claude Code の会話を taskboard に載せない（`HookService.isExcluded`、照合は Kit の `ExcludedFolders`）。設定は Mac ごと。
+
+- 照合するのは、hook の入力の cwd と、Claude Code を起動したフォルダ（hook の環境の `CLAUDE_PROJECT_DIR`）。会話の中の `cd` で外へ出ても除外したままにする
+  - 書かれたパスと realpath の両方を、大文字と小文字を区別せずに比べる
+- SessionStart: 結ばず、案内も返さない（`method` は `excluded`）。設定する前に結んだ会話にも返さない
+- Stop: 列を進めず、PR からの起票もしない
+- MCP の `task_create`（`link_session: false` を除く）と `task_update` の `link_session: true` は、タスクに書く前に断る。`POST /v1/sessions/link` でタスクの番号を指定しても 409
+- 利用状況は使った量だけを数え、セッションの題とフォルダを返さない（前に記録した分も同じ）
+- 止めないもの
+  - taskboard が起動した会話（アプリ・`session_start`・定期起動）
+  - 設定する前に載せたタスクと紐づけ。その会話はタスクのセッションの並びに残り、人の回答の受け取りと題の付け直しも続く（外すなら［このタスクから外す］）
+  - 会話が `link_session: false` やタスクの番号を付けて自分から書いたもの
+
+hook の command に条件を手で書き足して同じことをしていると、`install-hooks` が command を差し替えたときに消える。差し替える前に「手で変更した部分がある」と出し、`--dry-run --exit-code` は 2 で終わる。
+
 ### SessionStart: hook session
 
 セッションをタスクに結び、タスクの案内を会話に渡す。
 
+- 除外するフォルダの会話は結ばない（上の「除外するフォルダ」）
 - 結ぶ先は、明示 → 既存 → 同じ cwd のタスク、の順に探す
   - 同じ cwd はホームを除く
   - オーケストレーターの会話は結ばない
@@ -855,7 +873,7 @@ Claude Code と Codex の OpenTelemetry の代わりに、transcript と rollout
   - 区切りごとのトークン（1 時間より細かくしない）
   - スキルの回数
   - 圧縮（新しい順に 2,000 件まで）
-  - トークンの多いセッション 50 件と、期間のセッションの数
+  - トークンの多いセッション 50 件と、期間のセッションの数。除外するフォルダのセッションは、題と作業フォルダを空にする
 - アプリは設定の［利用状況］で、接続先ごとに取得して合計する（`UsageReport`。枠は Mac ごとの系列のまま）
 - MCP は `usage_history`（`days` 1〜90）が文にまとめる
 

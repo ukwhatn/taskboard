@@ -99,6 +99,10 @@ public enum DaemonErrorCode: String, Codable, Sendable, Hashable, CaseIterable {
     case runNoConversation = "run_no_conversation"
     /// その engine の会話ではできない操作（Codex の巻き戻し・コネクタの操作など）。params: `engine`（`AgentKind`）
     case engineUnsupported = "engine_unsupported"
+    /// 除外するフォルダのパスが、絶対パスでも `~/` で始まるパスでもない。params: `path`
+    case folderPathInvalid = "folder_path_invalid"
+    /// 除外するフォルダに足したパスにフォルダが無い。params: `path`
+    case folderNotFound = "folder_not_found"
     /// daemon のその機能が動いていない
     case unavailable
     /// 要求の形が違う（アプリの誤り。アプリが先に入力を確かめる）
