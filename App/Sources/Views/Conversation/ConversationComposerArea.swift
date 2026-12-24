@@ -120,7 +120,8 @@ struct ConversationComposerArea: View {
             canSend: canSend, addImages: addImages, send: { send() }, commandKey: { handleCommandKey($0, $1) },
             pasteLong: writable ? { takePastedText($0) } : nil,
             stop: phone && generating ? ChatComposerStop(enabled: writable && !interrupting, action: interrupt) : nil,
-            tentative: dictation.tentative.flatMap { $0.key == key ? $0.text : nil }
+            tentative: dictation.tentative.flatMap { $0.key == key ? $0.text : nil },
+            cancelSending: dictation.sending == key ? { dictation.cancelSending() } : nil
         ) {
             #if os(iOS)
             if phone {
@@ -133,7 +134,7 @@ struct ConversationComposerArea: View {
             #endif
         } accessory: {
             if voiceInput {
-                ComposerVoiceButton(phase: dictation.phase, polishing: dictation.polishing > 0, press: { dictation.press() }, release: { dictation.release() })
+                ComposerVoiceButton(phase: dictation.phase, polishing: dictation.polishing > 0, press: { dictation.press() }, release: { dictation.release(sends: $0) })
             }
             if generating, !phone {
                 Button {
@@ -192,8 +193,10 @@ struct ConversationComposerArea: View {
         let title = task?.title
         let number = task?.number
         var polish: (@Sendable (String) async throws -> String)?
+        var prepare: (@Sendable () async -> Void)?
         if let source = feed.source as? any DictationSource {
             let feed = feed
+            prepare = { try? await source.prepareDictation() }
             polish = { text in
                 let messages = await MainActor.run { Array(feed.messages.suffix(80)) }
                 return try await source.polishDictation(DictationPolishRequest(text: text, taskTitle: title, taskNumber: number, messages: messages)).text
@@ -204,7 +207,7 @@ struct ConversationComposerArea: View {
             VoiceDictation.Target(
                 key: key,
                 vocabulary: { DictationVocabulary.phrases(taskTitle: title, taskNumber: number, messages: Array(feed.messages.suffix(80))) },
-                polish: polish,
+                prepare: prepare, polish: polish,
                 insert: { spoken in
                     let insertion = DictationDraft(draft: input.draft, selection: selectedRange)
                     let result = insertion.inserting(spoken)
@@ -220,7 +223,7 @@ struct ConversationComposerArea: View {
                 submit: { await submitDictation() }))
     }
 
-    /// 合図の言葉で送る。会話が問い（AskUserQuestion・request_user_input。動いている間の問いと defer で終えた問い）の回答を待っていれば、入力欄の文を回答にする。
+    /// 押したまま話して離した文を送る。会話が問い（AskUserQuestion・request_user_input。動いている間の問いと defer で終えた問い）の回答を待っていれば、入力欄の文を回答にする。
     /// どの問いへの回答か決められなければ、入力欄の送信と同じ経路に渡す（回答を待っている間は送らずに帯で知らせる）
     private func submitDictation() async {
         let text = input.draft.trimmingCharacters(in: .whitespacesAndNewlines)

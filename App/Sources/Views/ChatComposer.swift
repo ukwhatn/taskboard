@@ -5,7 +5,8 @@ import TaskboardKit
 /// 生成中の［生成を停止］のように画面ごとに足すボタンは `accessory` に渡す（送信の左に並ぶ）。
 /// `stop` があれば、送れる文が無い間は送信の場所に［生成を停止］を出す（iPhone。送信と停止を 1 つの場所にして文の幅を取る）。
 /// iPhone・iPad の画像は、文の欄の長押しの［ペースト］で受ける（`canAttach` の間）。
-/// `tentative` は音声入力の確定前の文で、文の欄の下に薄い色で出す（入力欄の文には入れないので、送信や打鍵で混ざらない）
+/// `tentative` は音声入力の確定前の文で、文の欄の下に薄い色で出す（入力欄の文には入れないので、送信や打鍵で混ざらない）。
+/// `cancelSending` は、離した音声入力を送るまでの間だけ渡す取り消しで、同じ場所に出す
 struct ChatComposer<Leading: View, Accessory: View>: View {
     @Binding var draft: String
     @Binding var selection: TextSelection?
@@ -20,6 +21,7 @@ struct ChatComposer<Leading: View, Accessory: View>: View {
     var pasteLong: ((String) -> Void)?
     var stop: ChatComposerStop?
     var tentative: String?
+    var cancelSending: (() -> Void)?
     @ViewBuilder var leading: Leading
     @ViewBuilder var accessory: Accessory
 
@@ -40,6 +42,16 @@ struct ChatComposer<Leading: View, Accessory: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.bottom, Space.inline / 2)
                         .accessibilityLabel(Text("聞き取り中：\(tentative)"))
+                } else if let cancelSending {
+                    HStack(spacing: Space.row) {
+                        Text("まもなく送信します").foregroundStyle(ChatPalette.secondaryText)
+                        Button("取り消す", action: cancelSending)
+                            .buttonStyle(.borderless)
+                            #if os(macOS)
+                            .help("送信を取り消して、入力欄に残します（Esc）")
+                            #endif
+                    }
+                    .padding(.bottom, Space.inline / 2)
                 }
             }
             .padding(.horizontal, Space.inline / 2)

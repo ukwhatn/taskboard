@@ -588,7 +588,7 @@ public final class DaemonClient: SessionSource, DaemonWriter, UsageHistorySource
         try await send("POST", "/v1/tasks/\(task)/feedback/take", EmptyBody())
     }
 
-    private struct EmptyBody: Encodable {}
+    struct EmptyBody: Encodable {}
 
     public func linkSession(_ body: SessionLinkRequest) async throws -> TaskResolution {
         try await send("POST", "/v1/sessions/link", body)
@@ -984,7 +984,7 @@ public final class DaemonClient: SessionSource, DaemonWriter, UsageHistorySource
         return stream
     }
 
-    private func postNoContent<B: Encodable>(_ path: String, _ body: B) async throws {
+    func postNoContent<B: Encodable>(_ path: String, _ body: B) async throws {
         var req = request(for: path)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")

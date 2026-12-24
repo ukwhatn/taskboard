@@ -7,12 +7,11 @@ import TaskboardKit
 import UIKit
 #endif
 
-/// 会話の入力欄の音声入力。アプリに 1 つだけ持ち、1 回押すと、もう一度押すまで聞き続ける（会話を切り替えても止めない）。
-/// 押し続けてから離したら、離したときに終える。話している間は区切りの音を `partialInterval` ごとに文字にして確定前の文（`tentative`）に出し、
+/// 会話の入力欄の音声入力。アプリに 1 つだけ持つ。押したまま話して離すと、入力欄に入れて校正を待ってから（`sendLimit` 秒まで）入力欄の送信と同じ経路で送る。
+/// 1 回押すと、もう一度押すまで聞き続けて入力欄に入れ、送らない（会話を切り替えても止めない）。話している間は区切りの音を `partialInterval` ごとに文字にして確定前の文（`tentative`）に出し、
 /// 無音が `silence` 秒続いたら区切りを確定して、そのとき開いている会話の入力欄（`Target`）に入れ、会話の文脈を付けて校正した文に置き換える。
-/// 区切りの最後が合図の言葉（`DictationCue`）なら、合図を除いた文を入れ、校正を待ってから（`polishLimit` 秒まで）入力欄の送信と同じ経路で送る。
-/// 会話が問いの回答を待っていれば、送る代わりに回答にする（`DictationAnswer`）。
-/// 入れる先が無い間に確定した文は溜め、入れる先ができたら入れる（溜めた文の合図では送らない）。
+/// 送るときに会話が問いの回答を待っていれば、送る代わりに回答にする（`DictationAnswer`）。送るまでの間は `cancelSending` で取り消せ、文は入力欄に残る。
+/// 入れる先が無い間に確定した文は溜め、入れる先ができたら入れる（溜めた文は送らない）。
 /// マイクを初めて押したときは許可を求めるだけで聞き始めない（許可のダイアログが出ている間に指が離れ、離した知らせが届かないため）
 @MainActor
 @Observable
@@ -34,6 +33,8 @@ final class VoiceDictation {
     struct Target {
         let key: ConversationKey
         var vocabulary: @MainActor () -> [String]
+        /// 聞き始めたときに、校正の準備を頼む口
+        var prepare: (@Sendable () async -> Void)?
         /// 校正を頼む口。nil なら校正しない（fixtures など）
         var polish: (@Sendable (String) async throws -> String)?
         /// 今のカーソルの位置（範囲を選んでいればその範囲）に文を入れ、入れた区切りを返す
@@ -51,7 +52,7 @@ final class VoiceDictation {
     }
 
     /// 1 回の区切りにかかった時間（秒）。`firstText` は話し始めてから確定前の文が出るまで、`committed` は話し終えてから確定した文が入るまで
-    /// （無音を待つ `silence` 秒を含む）、`polished` と `sent` は話し終えてから校正した文が入るまでと送るまで
+    /// （無音で区切ったら `silence` 秒を含む）、`polished` は話し終えてから校正した文が入るまで、`sent` は離してから送るまで
     struct Timing: Equatable {
         var firstText: Double?
         var committed: Double?
@@ -67,6 +68,8 @@ final class VoiceDictation {
     /// 入れる先が無い間に確定した文
     private(set) var held: [String] = []
     private(set) var lastTiming: Timing?
+    /// 離した後、文字にして校正を待ち、送るまでの会話（この間は取り消せる）
+    private(set) var sending: ConversationKey?
     /// 入力欄の上の失敗の帯に出す（入力欄が受け取って消す）
     var failure: UserFacingError?
     /// 会話ごとの最後の知らせ（閉じるか、次の区切りを入れたら消す）
@@ -74,7 +77,7 @@ final class VoiceDictation {
     /// マイクへのアクセスを断られた（入力欄の上に理由と設定を開く操作を出す。閉じるか、次に許可されていれば消す）
     var microphoneDenied = false
 
-    /// これより長く押してから離したら、離したときに終える
+    /// これより長く押してから離したら、離したときに終えて送る
     static let holdThreshold: Duration = .milliseconds(350)
     /// 話し終えた後にこの秒数の無音が続いたら、区切りを確定する
     static let silence = 2.0
@@ -82,14 +85,19 @@ final class VoiceDictation {
     static let partialInterval = 1.0
     /// 話す前の音は、区切りの頭としてこの秒数だけ残す
     static let preroll = 1.0
-    /// 合図で送るときに校正を待つ上限（秒）。過ぎたら校正の前の文を送る
+    /// 入力欄に入れた文の校正を待つ上限（秒）。過ぎたら校正の前の文を残す
     static let polishLimit = 20.0
+    /// 離して送るときに校正を待つ上限（秒）。過ぎたら校正の前の文を送る
+    static let sendLimit = 6.0
 
     private let recognizer: WhisperRecognizer
     private let makeMicrophone: @MainActor () -> any VoiceMicrophone
     private let drafts: ChatDraftTexts?
     private let clock = ContinuousClock()
-    private var listeningSince: ContinuousClock.Instant?
+    /// 押している間、押した時刻
+    private var pressedAt: ContinuousClock.Instant?
+    /// 聞き始める前に、長く押して離した（聞き始めない）
+    private var abandoned = false
     /// 聞いている途中に押した（その押しで終えたので、続く離しは何もしない）
     private var ignoreRelease = false
     private var source: (any VoiceSampleSource)?
@@ -97,13 +105,16 @@ final class VoiceDictation {
     /// 今の区切りの音
     private var segment: [Float] = []
     private var segmentID = 0
+    /// 聞き始めて最初の区切りの番号
+    private var firstSegmentID = 0
     private var segmentTimes: (spoke: ContinuousClock.Instant?, firstText: Double?) = (nil, nil)
     private var partialRunning = false
     private var partialAt = 0
     /// 確定した区切りを順に文字にして入れる（前の区切りが入るまで次を入れない）
     private var commits: Task<Void, Never>?
-    /// 校正を待っている区切り（合図で送るときに待つ）
-    private var polishTasks: [Int: Task<Void, Never>] = [:]
+    /// 今の 1 回の音声入力で、文を入れた会話
+    private var round = Round()
+    private var sendTask: Task<Void, Never>?
     private var commitCount = 0
     private var watcher: Task<Void, Never>?
     private var targets: [(id: UUID, target: Target)] = []
@@ -123,6 +134,11 @@ final class VoiceDictation {
         self.recognizer = recognizer
         self.drafts = drafts
         self.makeMicrophone = makeMicrophone
+    }
+
+    /// 聞き始めてから終えるまでの 1 回。離した後に次を聞き始めても、前の回の送信が読み違えないよう分けて持つ
+    private final class Round {
+        var delivered: Set<ConversationKey> = []
     }
 
     // MARK: 入れる先
@@ -165,8 +181,8 @@ final class VoiceDictation {
         switch phase {
         case .idle:
             ignoreRelease = false
-            phase = .preparing
-            Task { await begin(source: nil) }
+            pressedAt = clock.now
+            start(source: nil)
         case .listening:
             ignoreRelease = true
             stop()
@@ -175,18 +191,40 @@ final class VoiceDictation {
         }
     }
 
-    /// 離した。聞き始めてから `holdThreshold` より長く押していれば終える。短ければ聞き続ける
-    func release() {
+    /// 離した。`holdThreshold` より長く押していれば、終えて送る（`sends` が false なら入力欄に入れるだけにする）。短ければ聞き続ける
+    func release(sends: Bool = true) {
+        let held = pressedAt.map { clock.now - $0 >= Self.holdThreshold } ?? false
+        // 終えるときに受け取る残りの音も、押している間の音として扱う（`take`）
+        defer { pressedAt = nil }
         if ignoreRelease {
             ignoreRelease = false
             return
         }
-        guard phase == .listening, let listeningSince, clock.now - listeningSince >= Self.holdThreshold else { return }
-        stop()
+        guard held else { return }
+        switch phase {
+        case .listening: stop(sends: sends)
+        case .preparing, .downloading, .loading: abandoned = true
+        case .idle, .transcribing: break
+        }
     }
 
-    /// 聞くのを終える。話している途中の区切りは文字にして入れる
-    func stop() {
+    /// 押したまま話している間か、離してから送るまでの間なら、送るのをやめて true（文は入力欄に残す）
+    @discardableResult
+    func cancelSending() -> Bool {
+        if phase == .listening, pressedAt != nil {
+            stop()
+            pressedAt = nil
+            return true
+        }
+        guard sending != nil else { return false }
+        sendTask?.cancel()
+        sendTask = nil
+        sending = nil
+        return true
+    }
+
+    /// 聞くのを終える。話している途中の区切りは文字にして入れ、`sends` なら校正を待って送る
+    func stop(sends: Bool = false) {
         guard phase == .listening else { return }
         watcher?.cancel()
         watcher = nil
@@ -197,12 +235,38 @@ final class VoiceDictation {
         background = nil
         #endif
         take(rest)
-        if endpoint.heardSpeech { closeSegment() } else { tentative = nil }
+        if endpoint.heardSpeech || (sends && DictationSignal.containsSpeech(segment)) {
+            closeSegment()
+        } else {
+            tentative = nil
+            Self.logger.notice("声が無いまま終えた: \(Double(self.segment.count) / Double(DictationSignal.sampleRate), format: .fixed(precision: 2), privacy: .public) 秒")
+        }
         phase = .transcribing
         let pending = commits
+        if sends, let key = target?.key { send(to: key, after: pending) }
         Task {
             await pending?.value
             if phase == .transcribing { phase = .idle }
+        }
+    }
+
+    /// この回の区切りを文字にして入れ終え、校正が済んだら（`sendLimit` 秒まで）送る。この回に入れた文が無ければ送らない（書きかけだけを送らない）。
+    /// 入れた会話の入力欄が出ていなければ送らず、文は書きかけに残る
+    private func send(to key: ConversationKey, after pending: Task<Void, Never>?) {
+        sendTask?.cancel()
+        sending = key
+        let round = round, released = clock.now
+        sendTask = Task {
+            await pending?.value
+            let deadline = clock.now + .seconds(Self.sendLimit)
+            while polishing > 0, clock.now < deadline, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(20)) }
+            guard !Task.isCancelled else { return }
+            sending = nil
+            sendTask = nil
+            guard round.delivered.contains(key), let target = target(for: key) else { return }
+            lastTiming?.sent = Self.seconds(clock.now - released)
+            Self.logger.notice("離してから \(Self.seconds(self.clock.now - released), format: .fixed(precision: 2), privacy: .public) 秒で送った")
+            await target.submit()
         }
     }
 
@@ -219,16 +283,16 @@ final class VoiceDictation {
         }
     }
 
-    /// 音声ファイルを、マイクの代わりに同じ手順（区切り・確定前の文・合図・校正）へ実時間で流す（debug の口）。止まっていればファイルで聞き始め、
-    /// ファイルで聞いていれば続けて流す。流し終えた後は無音を流し続ける（止めるのは `press` か `stop`）
-    func feedFile(_ url: URL) {
+    /// 音声ファイルを、マイクの代わりに同じ手順（区切り・確定前の文・校正・送信）へ実時間で流す（debug の口）。止まっていればファイルで聞き始め、
+    /// ファイルで聞いていれば続けて流す。流し終えた後は無音を流し続ける。`hold` なら押したまま聞き始め、`release` で送る（でなければ止めるのは `press` か `stop`）
+    func feedFile(_ url: URL, hold: Bool = false) {
         do {
             let samples = try VoiceAudioConverter.read(url)
             if let file = source as? FileSampleSource {
                 file.append(samples)
             } else if phase == .idle {
-                phase = .preparing
-                Task { await begin(source: FileSampleSource(samples)) }
+                if hold { pressedAt = clock.now }
+                start(source: FileSampleSource(samples))
             }
         } catch {
             Self.logger.error("音声ファイルを読めなかった: \(String(describing: error), privacy: .public)")
@@ -236,6 +300,14 @@ final class VoiceDictation {
     }
 
     // MARK: 聞く
+
+    private func start(source: FileSampleSource?) {
+        phase = .preparing
+        abandoned = false
+        round = Round()
+        if let prepare = target?.prepare { Task { await prepare() } }
+        Task { await begin(source: source) }
+    }
 
     private func begin(source file: FileSampleSource?) async {
         if file == nil {
@@ -252,7 +324,10 @@ final class VoiceDictation {
             failed(.dictationModelFailed)
             return
         }
-        guard phase != .idle else { return }
+        guard !abandoned else {
+            phase = .idle
+            return
+        }
         let source: any VoiceSampleSource =
             file ?? VoiceCapture(microphone: makeMicrophone(), preferBuiltIn: AppDefaults.store.object(forKey: AppPreferences.preferBuiltInMicrophoneKey) as? Bool ?? true)
         do {
@@ -266,15 +341,14 @@ final class VoiceDictation {
         self.source = source
         endpoint = DictationEndpoint(silence: Self.silence)
         resetSegment()
+        firstSegmentID = segmentID
         phase = .listening
-        listeningSince = clock.now
         #if os(iOS)
         // 裏に回るとマイクは止まるので、そこで区切りを確定して終える
         background = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.stop() }
         }
         #endif
-        // 準備の間に長く押して離していても、聞き始めた後は 1 回押したのと同じに扱う
         watcher = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
@@ -300,6 +374,8 @@ final class VoiceDictation {
         segment += samples
         endpoint.feed(samples)
         if !endpoint.heardSpeech {
+            // 押してすぐ話した声は話したとみなすのが遅れるので、押している間の初めの区切りは頭を捨てない
+            if pressedAt != nil, segmentID == firstSegmentID { return }
             let keep = Int(Self.preroll * Double(DictationSignal.sampleRate)) + samples.count
             if segment.count > keep { segment.removeFirst(segment.count - keep) }
         } else if !spoke {
@@ -337,14 +413,14 @@ final class VoiceDictation {
         let vocabulary = target?.vocabulary() ?? []
         resetSegment()
         endpoint.nextSegment()
-        let previous = commits
+        let previous = commits, round = round
         commits = Task {
             await previous?.value
-            await commit(samples, vocabulary: vocabulary, ended: ended, firstText: firstText)
+            await commit(samples, vocabulary: vocabulary, ended: ended, firstText: firstText, round: round)
         }
     }
 
-    private func commit(_ samples: [Float], vocabulary: [String], ended: ContinuousClock.Instant, firstText: Double?) async {
+    private func commit(_ samples: [Float], vocabulary: [String], ended: ContinuousClock.Instant, firstText: Double?, round: Round) async {
         let text: String
         do {
             text = try await recognizer.transcribe(DictationSignal.normalized(samples), vocabulary: vocabulary)
@@ -355,36 +431,30 @@ final class VoiceDictation {
             return
         }
         tentative = nil
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty else {
+            Self.logger.notice("区切りの文が空だった: \(Double(samples.count) / Double(DictationSignal.sampleRate), format: .fixed(precision: 2), privacy: .public) 秒")
+            return
+        }
         commitCount += 1
         let number = commitCount
         lastTiming = Timing(firstText: firstText, committed: Self.seconds(clock.now - ended))
-        let cue = DictationCue.split(text)
-        Self.logger.notice("区切りを確定した: \(self.lastTiming?.committed ?? 0, format: .fixed(precision: 2), privacy: .public) 秒 合図 \(cue.send, privacy: .public)")
+        Self.logger.notice("区切りを確定した: \(self.lastTiming?.committed ?? 0, format: .fixed(precision: 2), privacy: .public) 秒")
         guard let target else {
-            if !cue.body.isEmpty { held.append(cue.body) }
+            held.append(text)
             return
         }
         notices[target.key] = nil
-        if !cue.body.isEmpty, let span = target.insert(cue.body), let polish = target.polish {
-            polishing += 1
-            let key = target.key
-            polishTasks[number] = Task {
-                defer {
-                    polishing -= 1
-                    polishTasks[number] = nil
-                }
-                guard let result = try? await Self.withLimit(Self.polishLimit, { try await polish(cue.body) }), result != cue.body else { return }
-                replace(span, with: result, for: key)
-                record(number) { $0.polished = Self.seconds(clock.now - ended) }
-            }
+        guard let span = target.insert(text) else { return }
+        let key = target.key
+        round.delivered.insert(key)
+        guard let polish = target.polish else { return }
+        polishing += 1
+        Task {
+            defer { polishing -= 1 }
+            guard let result = try? await Self.withLimit(Self.polishLimit, { try await polish(text) }) else { return }
+            record(number) { $0.polished = Self.seconds(clock.now - ended) }
+            if result != text { replace(span, with: result, for: key) }
         }
-        guard cue.send else { return }
-        // 前の区切りの校正も待ってから送る（どれも `polishLimit` 秒で打ち切る）
-        for task in polishTasks.values { await task.value }
-        guard let current = self.target(for: target.key) else { return }
-        await current.submit()
-        record(number) { $0.sent = Self.seconds(clock.now - ended) }
     }
 
     /// 最後の区切りの時間だけを書き足す（後の区切りが確定していれば書かない）
@@ -447,6 +517,7 @@ final class VoiceDictation {
     private func startKeys() {
         keys.onPress = { [weak self] in self?.press() }
         keys.onRelease = { [weak self] in self?.release() }
+        keys.onCancel = { [weak self] in self?.cancelSending() ?? false }
         keys.isEnabled = { AppDefaults.store.object(forKey: AppPreferences.voiceInputKey) as? Bool ?? true }
         keys.start()
     }

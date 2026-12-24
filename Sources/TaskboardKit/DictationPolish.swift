@@ -53,10 +53,16 @@ public struct DictationPolishResponse: Codable, Hashable, Sendable {
 
 /// 音声入力の校正を daemon に頼める供給元。本番は `DaemonClient`（fixtures は持たないので校正しない）
 public protocol DictationSource: Sendable {
+    /// 聞き始めた。校正の Claude Code を起こしておく（この口の無い前の版の daemon では失敗する。失敗しても校正はできる）
+    func prepareDictation() async throws
     func polishDictation(_ body: DictationPolishRequest) async throws -> DictationPolishResponse
 }
 
 extension DaemonClient: DictationSource {
+    public func prepareDictation() async throws {
+        try await postNoContent("/v1/dictation/prepare", EmptyBody())
+    }
+
     public func polishDictation(_ body: DictationPolishRequest) async throws -> DictationPolishResponse {
         try await send("POST", "/v1/dictation/polish", body)
     }

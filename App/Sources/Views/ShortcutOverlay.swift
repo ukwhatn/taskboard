@@ -114,7 +114,7 @@ enum ShortcutCatalog {
                 Item(keys: "↑ / ↓", label: String(localized: "送ったメッセージを呼び出す（入力欄の先頭で）")),
             ]
             #if os(macOS)
-            items.append(Item(keys: "⌥Space", label: String(localized: "押している間、音声入力")))
+            items.append(Item(keys: "⌥Space", label: String(localized: "押したまま話して、離すと送信")))
             #endif
             sections.append(Section(title: String(localized: "会話"), items: items))
         }

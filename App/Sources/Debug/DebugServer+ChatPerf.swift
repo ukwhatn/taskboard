@@ -103,11 +103,14 @@ extension DebugServer {
             ])
         case ("POST", "/conversation/dictation"):
             // {"down": true} で［音声入力］を押し、{"down": false} で離す（ボタンと ⌥Space と同じ経路。音声入力はアプリに 1 つで、入れる先は開いている会話の入力欄）。
-            // {"file": "/path/to.wav"} は、その音声ファイルをマイクの代わりに同じ手順（区切り・確定前の文・合図・校正）へ実時間で流す
-            // （聞いていなければ聞き始め、ファイルで聞いていれば続けて流す。止めるのは down の true と false）。返りは今の段階
+            // {"file": "/path/to.wav"} は、その音声ファイルをマイクの代わりに同じ手順（区切り・確定前の文・校正・送信）へ実時間で流す
+            // （聞いていなければ聞き始め、ファイルで聞いていれば続けて流す。止めるのは down の true と false）。"hold": true を付けると押したまま聞き始め、
+            // {"down": false} で離して送る。{"cancel": true} は送るのを取り消す（Esc と［取り消す］と同じ）。返りは今の段階
             let dictation = model.dictation
             if let path = request.jsonBody?["file"] as? String {
-                dictation.feedFile(URL(filePath: path))
+                dictation.feedFile(URL(filePath: path), hold: request.jsonBody?["hold"] as? Bool ?? false)
+            } else if request.jsonBody?["cancel"] as? Bool == true {
+                dictation.cancelSending()
             } else if request.jsonBody?["down"] as? Bool ?? true {
                 dictation.press()
             } else {
@@ -120,7 +123,7 @@ extension DebugServer {
             let dictation = model.dictation
             let timing = dictation.lastTiming
             return .json(200, [
-                "phase": "\(dictation.phase)", "polishing": dictation.polishing > 0,
+                "phase": "\(dictation.phase)", "polishing": dictation.polishing > 0, "sending": dictation.sending != nil,
                 "draft": model.activeConversation.map { model.chatDrafts.text(for: $0.key) } as Any,
                 "tentative": dictation.tentative?.text as Any, "held": dictation.held,
                 "firstTextSeconds": timing?.firstText as Any, "committedSeconds": timing?.committed as Any,

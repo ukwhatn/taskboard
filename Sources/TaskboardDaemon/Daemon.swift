@@ -79,11 +79,13 @@ public enum Daemon {
         dependencies.attachments = attachments
         let codex = CodexMachine(state: state, launch: CodexAppServerProcess.launcher(supportDirectory: paths.directory))
         dependencies.codex = codex
+        let polishPool = DictationPolishPool()
         let conversations = ConversationService(
             .init(
                 machine: machineID, store: store, state: state, supportDirectory: paths.directory, reservations: reservations, hooks: dependencies.hooks,
                 attachments: attachments, accounts: accounts, daemon: DaemonLocation(port: config.port, supportDirectory: paths.directory.path),
-                polishDictation: { launch, request in try await ClaudeDictationPolish.run(launch, request, timeout: .seconds(20)) },
+                polishDictation: { launch, request in try await polishPool.run(launch, request) },
+                prepareDictation: { launch in await polishPool.prepare(launch) },
                 codexMachine: { await codex.info() }))
         dependencies.conversations = conversations
         dependencies.worktrees = .live(store: store, conversations: conversations)

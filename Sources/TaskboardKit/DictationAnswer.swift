@@ -1,42 +1,5 @@
 import Foundation
 
-/// 音声入力の区切りの最後の、送信の合図の言葉（「送信」「送信して」）。合図は校正の前の文で見分け、合図を除いた本文だけを校正に渡す
-/// （校正が合図を消したり言い換えたりしても、送るかどうかは変わらない）。
-/// 「メールを送信」「Slack に送信」のように助詞に続く「送信」は話の中身なので合図にしない。「送って」は会話への指示によく出る動詞なので合図にしない
-public enum DictationCue {
-    public struct Split: Equatable, Sendable {
-        /// 合図を除いた文（合図だけを話したなら空）
-        public var body: String
-        public var send: Bool
-    }
-
-    /// 長いものから比べる
-    static let words = ["送信して", "送信"]
-    /// 直前にあると「送信」が文の中身になる助詞
-    static let particles: Set<Character> = ["を", "が", "は", "も", "の", "に", "と", "で", "へ", "や"]
-    /// 区切りの終わりと合図の前後で読み飛ばす文字
-    static let trailing = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "。．.、,，!！?？…・"))
-
-    public static func split(_ text: String) -> Split {
-        let trimmed = trimmingEnd(text, trailing)
-        guard let word = words.first(where: { trimmed.hasSuffix($0) }) else { return Split(body: text, send: false) }
-        let head = String(trimmed.dropLast(word.count))
-        let joint = trimmingEnd(head, .whitespacesAndNewlines)
-        if let last = joint.last {
-            // 句読点や空白で区切っていれば合図。区切らずに続くときは、助詞の後の「送信」を文の中身とみなす
-            let separated = joint.count != head.count || last.unicodeScalars.allSatisfy(trailing.contains)
-            if !separated, particles.contains(last) { return Split(body: text, send: false) }
-        }
-        return Split(body: trimmingEnd(head, CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "、,，"))), send: true)
-    }
-
-    private static func trimmingEnd(_ text: String, _ set: CharacterSet) -> String {
-        var text = Substring(text)
-        while let last = text.last, last.unicodeScalars.allSatisfy(set.contains) { text = text.dropLast() }
-        return String(text)
-    }
-}
-
 /// 入力欄に入れた音声入力の区切り（文の頭からの字数と、入れた文）。校正した文に置き換えるときに、入力欄のどこにあるかを探す
 public struct DictationSpan: Equatable, Sendable {
     public var start: Int
@@ -65,7 +28,7 @@ public struct DictationSpan: Equatable, Sendable {
     }
 }
 
-/// 合図の言葉で送った文を、会話が待っている問い（AskUserQuestion・request_user_input）への回答にする。
+/// 離して送った文を、会話が待っている問い（AskUserQuestion・request_user_input）への回答にする。
 /// 文が選択肢の名前（推奨の印を外した名前）か番号（「1番」「2つ目」「最初」）と一致すれば、その選択肢を選んだ回答にする（送るのは印の付いたままの label）。
 /// 一致しなければ自由記述の回答にする。問いが 2 問以上なら、どれか 1 問の選択肢の名前とだけ一致したときに限ってその問いに答え、決められなければ `undetermined`
 public enum DictationAnswer {

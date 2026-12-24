@@ -20,6 +20,28 @@ public enum DictationSignal {
         return samples.map { $0 * gain }
     }
 
+    /// 押したまま話した音に声が入っているか。`DictationEndpoint` は先に部屋の雑音を聞いていないと、押してすぐ話した声と短い声（「はい」）を話したとみなさないので、
+    /// 離したときは区切りの全体で測る。大きさを 100 ms で均し、その 10 パーセンタイルより `margin` dB 大きい間が 200 ms 続けば声とみなす（キーの音は続かない）
+    public static func containsSpeech(_ samples: [Float], margin: Float = 10) -> Bool {
+        let smooth = 5, run = 10
+        let powers = stride(from: 0, to: samples.count, by: frameLength).map { start -> Float in
+            let level = rms(samples[start..<min(start + frameLength, samples.count)])
+            return level * level
+        }.filter { $0 >= 1e-9 }
+        guard powers.count >= run else { return false }
+        let levels = powers.indices.map { index -> Float in
+            let window = powers[max(0, index - smooth + 1)...index]
+            return 10 * log10(max(window.reduce(0, +) / Float(window.count), 1e-10))
+        }
+        let floor = levels.sorted()[levels.count / 10]
+        var longest = 0, current = 0
+        for level in levels {
+            current = level > floor + margin ? current + 1 : 0
+            longest = max(longest, current)
+        }
+        return longest >= run
+    }
+
     static func rms(_ samples: ArraySlice<Float>) -> Float {
         guard !samples.isEmpty else { return 0 }
         return (samples.reduce(0) { $0 + $1 * $1 } / Float(samples.count)).squareRoot()

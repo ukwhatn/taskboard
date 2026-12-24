@@ -1,5 +1,6 @@
 import Foundation
 import OSLog
+import TaskboardKit
 import WhisperKit
 
 /// 端末の中の Whisper（WhisperKit）で、16kHz・モノラルの音を日本語の文にする。音は端末の外に出さない。
@@ -98,7 +99,10 @@ actor WhisperRecognizer {
             let tokens = tokenizer.encode(text: " " + vocabulary.joined(separator: "、"))
             options.promptTokens = Array(tokens.prefix(Constants.maxTokenContext / 2 - 1))
         }
-        let results = try await pipe.transcribe(audioArray: samples, decodeOptions: options)
+        // WhisperKit は末尾の 1 秒（`windowClipTime`）を読まないので、短い音（「はい」）は空の文になる。後ろに無音を足して渡す
+        let shortage = 2 * DictationSignal.sampleRate - samples.count
+        let padded = shortage > 0 ? samples + [Float](repeating: 0, count: shortage) : samples
+        let results = try await pipe.transcribe(audioArray: padded, decodeOptions: options)
         return results.map(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

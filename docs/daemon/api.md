@@ -283,6 +283,7 @@ daemon の HTTP と WebSocket の口の一覧。アプリ・MCP（`taskboard mcp
 | `GET /v1/devin/sessions/{id}` | 両方 | Devin のセッション | [integrations.md](integrations.md) |
 | `POST /v1/devin/sessions/{id}/message` | 両方 | Devin へ送る | [integrations.md](integrations.md) |
 | `POST /v1/dictation/polish` | 両方 | 音声入力の校正 | [integrations.md](integrations.md) |
+| `POST /v1/dictation/prepare` | 両方 | 音声入力の校正の準備 | [integrations.md](integrations.md) |
 | `GET /v1/codex` | 両方 | このマシンの codex（`CodexMachineInfo`） | [integrations.md](integrations.md) |
 | `POST /v1/codex/connectors/refresh` | 両方 | コネクタの読み直し | [integrations.md](integrations.md) |
 | `POST /v1/codex/connectors/login` | 両方 | コネクタの認証 | [integrations.md](integrations.md) |

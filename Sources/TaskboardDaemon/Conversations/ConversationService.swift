@@ -38,6 +38,8 @@ public actor ConversationService {
         var networkReturns: @Sendable () -> Int = { NetworkPath.returns() }
         /// 音声入力の校正を回す口（確かめた版の Claude Code の起こし方を受ける）。nil なら校正しない
         var polishDictation: (@Sendable (_ launch: EngineLaunch, _ request: DictationPolishRequest) async throws -> String)?
+        /// 校正の Claude Code を先に起こしておく口（聞き始めたときに呼ばれる）
+        var prepareDictation: (@Sendable (_ launch: EngineLaunch) async -> Void)?
         /// このマシンの codex の版とモデルの一覧（`CodexMachine.info`）。nil なら codex の model を一覧で確かめない
         var codexMachine: (@Sendable () async -> CodexMachineInfo)?
     }
@@ -1471,6 +1473,12 @@ public actor ConversationService {
         // 生成中に待ちが明けた知らせ（届けた側が空いたときに呼び直さなかった分）
         await flushNotices(id)
         if closingAfterTurn.contains(id) { _ = await closeIfResting(id) }
+    }
+
+    /// `POST /v1/dictation/prepare`。この後の校正を待たせないよう、校正の Claude Code を起こしておく。確かめた版が無ければ 409
+    func prepareDictation() async throws {
+        guard let prepare = environment.prepareDictation else { return }
+        await prepare(try await launch())
     }
 
     /// `POST /v1/dictation/polish`。校正できなければ 409（確かめた版が無い）・503（校正の口が無い・混んでいる）・502（校正が失敗した）

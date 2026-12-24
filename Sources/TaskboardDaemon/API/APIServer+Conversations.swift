@@ -33,6 +33,13 @@ extension APIServer {
             if let violation = body.violation { throw APIError.invalid(violation) }
             return try await mapConversationError { try json(try await service().polishDictation(body), encoder) }
         }
+        // 音声入力を聞き始めた。この後の校正を待たせないよう、校正の Claude Code を起こしておく
+        v1.post("dictation/prepare") { _, _ in
+            try await mapConversationError {
+                try await service().prepareDictation()
+                return Response(status: .noContent)
+            }
+        }
         // Claude Code のモデルの一覧（会話と `conversation check` の initialize の答えから。まだ受けていなければ models が無い）
         v1.get("claude") { _, _ in
             try json(await service().claudeMachine(), encoder)
