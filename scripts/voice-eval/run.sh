@@ -19,7 +19,6 @@ conditions=("$@")
 
 for c in $conditions; do
   for v in normal quiet; do
-    [[ -d "$work/audio/$v" ]] || continue  # record.sh で録った声には quiet が無い
     out="$work/results/$c-$v.tsv"
     case $c in
       apple) "$eval_bin" apple "$work/audio/$v" "$ctx" > "$out" ;;
