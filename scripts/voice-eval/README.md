@@ -21,7 +21,8 @@ scripts/voice-eval/run.sh /tmp/voice-eval mac polish # 条件を選ぶ
 合成音声では、人の声・マイクの雑音・AirPods の通話用の形式での精度は測れない。人の声は `record.sh` で録る。
 
 ```sh
-scripts/voice-eval/record.sh   # corpus-voice.txt の 20 文を 1 文ずつ出し、~/voice-eval/voice に録る
+scripts/voice-eval/record.sh   # corpus-voice.txt の 20 文を 1 文ずつ出し、~/voice-eval/audio に録る
+scripts/voice-eval/run.sh ~/voice-eval mac polish   # 録った声で比べる
 ```
 
 - 録り終えた文は飛ばすので、途中でやめても同じコマンドで続きから録れる。マイクは `MIC="<名前>"` で選ぶ
