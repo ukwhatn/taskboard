@@ -1435,6 +1435,7 @@ public actor ConversationService {
             Self.recordModels(models, version: version, supportDirectory: supportDirectory, logger: logger)
         }
         context.models = { ClaudeModelRecord.models(supportDirectory: supportDirectory) }
+        context.modelsVersion = { ClaudeModelRecord.load(supportDirectory: supportDirectory).version }
         context.hasTranscript = { ClaudeConversation.transcriptExists($0, environment: $1) }
         context.transcriptSource = { ClaudeConversation.transcriptSource(fork: $0, source: $1, environment: $2) }
         context.answeredInTranscript = { ClaudeConversation.transcriptAnswered($0, toolUseID: $1, environment: $2) }

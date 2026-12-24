@@ -86,6 +86,8 @@ actor ClaudeConversation {
         var modelsListed: @Sendable (_ models: [ClaudeMachineInfo.Model], _ version: String?, _ account: String?) -> Void = { _, _, _ in }
         /// モデルを切り替えるときに引く一覧
         var models: @Sendable () -> ClaudeModels = { ClaudeModels(nil) }
+        /// マシンのモデルの一覧を返した CLI の版
+        var modelsVersion: @Sendable () -> String? = { nil }
         /// その会話 ID の transcript があるか（CLI に渡す環境の `CLAUDE_CONFIG_DIR` で引く）。無い会話は `--resume` できない
         var hasTranscript: @Sendable (_ agentSessionID: String, _ environment: [String: String]) -> Bool = { _, _ in true }
         /// フォーク・巻き戻しで CLI が写した transcript の写し元（`TranscriptSource.find`）。要約の後だけを写したときにある
@@ -742,6 +744,7 @@ actor ClaudeConversation {
             guard let value = request.value, let model = models.argument(for: value) else {
                 throw ConversationError.invalid(request.value.map { models.rejection($0) } ?? "model が無い")
             }
+            if child.isRunning, !childKnows(model) { return try await restart(model: model) }
             return try await setting("set_model", ["model": model]) { $0.model = model }
         case .setEffort:
             guard let effort = request.value, Effort(rawValue: effort) != nil else { throw ConversationError.invalid("effort が違う") }
@@ -1137,6 +1140,27 @@ actor ClaudeConversation {
         } catch {
             context.logger.warning("conversation permission mode not recorded", metadata: ["conversation": .string(id), "error": "\(error)"])
         }
+    }
+
+    /// 動いている CLI がそのモデルを知っているか。版がマシンの一覧を作った版より古ければ知らないとみなす。
+    /// initialize の一覧では見ない（daemon を入れ替えた後の会話は受け直さない。読み直しで前の一覧を受けた会話でも替わらなかった）
+    private func childKnows(_ model: String) -> Bool {
+        guard let version = info?.version ?? stats?.engineVersion, let listed = context.modelsVersion() else { return true }
+        return !VerifiedCLI.precedes(version, listed)
+    }
+
+    /// 動いている CLI の版が知らないモデルに替える。`set_model` は通るが、知らないモデルの文脈の上限を 200k とみなし、1M のモデルでも 17 万トークンほどで
+    /// 圧縮が続いた（別の Mac の 2.1.307 の会話を Opus 5.6 に替えた後、100 分で 26 回、2026-12-24）。記録を替えて止め、`--resume` で今の版で起こし直す。
+    /// 空いていなければ断る
+    private func restart(model: String) async throws -> ConversationControlResponse {
+        guard isResting else { throw ConversationError.busy(id, "動いている CLI の版が \(model) を知らず、替えるには再起動が要るが、生成中・問いの待ち・裏のタスクがあって再起動できない") }
+        context.logger.info("conversation restarting for model", metadata: ["conversation": .string(id), "model": .string(model)])
+        try writeRecord { $0.model = model }
+        restarting = true
+        defer { restarting = false }
+        await stop(.taskboard)
+        try await wake()
+        return ConversationControlResponse(payloadJSON: ClaudeStreamParser.json(["restarted": true]))
     }
 
     /// 確認なし（bypassPermissions）に替える。`--allow-dangerously-skip-permissions` を付けずに起こした CLI（その引数を足す前の版の daemon が

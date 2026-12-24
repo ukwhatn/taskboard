@@ -886,6 +886,9 @@ engine で送るものが違う操作は次のとおり。細部は各節にあ�
 
 - 止まった会話では記録だけを書き換え、次に起動するときの引数に入る
 - Claude の `set_effort` は、CLI に `apply_flag_settings {effortLevel}` を送る
+- Claude の動いている会話の `set_model` は、会話の CLI の版（init の版、無ければ記録の `stats.engineVersion`）がマシンのモデルの一覧を作った版より古ければ、`set_model` を送らずに記録を替えて止め、`--resume` で今の版で起こし直す（`{"restarted":true}`）
+  - 古い版は知らないモデルの文脈の上限を 200k とみなす。別の Mac の 2.1.307 の会話を Opus 5.6 に替えたら、1M のモデルなのに 17 万トークンほどで圧縮が続いた（100 分で 26 回、2026-12-24）
+  - 生成中・問いの待ち・裏のタスクがあれば busy で断る
 - codex の動いている会話の `set_model`・`set_effort` は、記録を書き換えたうえで `thread/settings/update`（替えた欄だけ）を送る
   - codex が待ち行列から始める turn は `turn/start` を通らないので、これで効かせる
   - 生成中なら `turn/settings/update`（今の turn のこの後の手順）も送る
