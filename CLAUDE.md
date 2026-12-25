@@ -6,6 +6,16 @@
 
 新規・自分だけのリポジトリで、ユーザーが「PR 分割は不要、フェーズで動作確認」と裁定（判定日: 2026-10-03）。main への直コミットを許容する。フェーズの終わりに計画の「確認」項目を通してからコミットする。
 
+## 入れ替えと公開
+
+作者の 3 台の Mac は、公開版（GitHub の Releases）で動かす。
+
+- 直したものを公開の前に使うときは、手元のビルドを入れてよい（`scripts/install-cli.sh`・`scripts/build-mac.sh`）。ビルドの前に origin/main を取り込む（古い main から入れると、公開済みの機能が消える）
+- 手元のビルドを入れたら、公開して全部の Mac を公開版に戻すところまでをその作業に含める。手元のビルドは［アップデート］の対象にならず、放っておくと古いまま残る（2026-12-24 に試した版が、公開の後も 3 台に残っていた）
+- main を push したら、release workflow の成功を watch_create の command で待ち（25 分ほど）、`~/dev/8_tools/.local/memory/261002_taskboard-native-client/deploy_tools/update-all.sh` で 3 台に入れる。最後の行が `== done` になるまでを完了とする。今の版を並べるだけなら `--check`
+- 文書だけの push では公開版は出ないので、入れ替えも要らない
+- iPhone・iPad は公開版の対象外。画面を変えたら手元のビルドを入れる
+
 ## 規定コマンド
 
 - ビルド: `swift build`（`.build/debug` は `.build/out/Products/Debug` への symlink）。daemon の入れ替えは `scripts/install-cli.sh`（実行ファイルを support ディレクトリの `bin/` に写して署名し、launchd と `~/.local/bin/taskboard` はその写しを指す。repo のビルドは `swift test` でも作り直されるので、動いている daemon の実行ファイルにしない）、Mac アプリは `scripts/build-mac.sh`（Debug 構成を -O でビルドして `~/Applications/Taskboard.app` にコピーし、Spotlight に登録する。symlink は Spotlight が拾わない。DerivedData は `.build/DerivedDataOpt`）
