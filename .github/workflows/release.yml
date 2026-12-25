@@ -119,8 +119,8 @@ jobs:
           for bundle in "$CLI_DIR"/*.bundle; do [ -e "$bundle" ] && cp -R "$bundle" "$app/Contents/Resources/cli/"; done
           identity="${SIGN_IDENTITY:--}"
           timestamp="${TIMESTAMP:---timestamp=none}"
-          codesign --force --options runtime "$timestamp" --identifier uk.whatn.taskboard.cli --sign "$identity" "$app/Contents/Helpers/taskboard"
-          codesign --force --options runtime "$timestamp" --preserve-metadata=entitlements,requirements,flags --sign "$identity" "$app"
+          scripts/sign-mac.sh "$identity" uk.whatn.taskboard.cli "$app/Contents/Helpers/taskboard" --options runtime "$timestamp"
+          scripts/sign-mac.sh "$identity" uk.whatn.taskboard "$app" --options runtime "$timestamp" --preserve-metadata=entitlements,flags
           codesign --verify --strict --deep --verbose=2 "$app"
           # 公証に出す前に、デバッグ用の entitlement が残っていないかを見る（署名し直しは前の entitlement を引き継ぐ）
           for binary in "$app" "$app/Contents/Helpers/taskboard"; do

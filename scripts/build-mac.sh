@@ -11,6 +11,9 @@ xcodegen generate >/dev/null
 xcodebuild -project Taskboard.xcodeproj -scheme Taskboard -destination 'platform=macOS' -configuration Debug -derivedDataPath ../.build/DerivedDataOpt -quiet \
     SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule GCC_OPTIMIZATION_LEVEL=s build
 src=../.build/DerivedDataOpt/Build/Products/Debug/Taskboard.app
+# 公開の版と入れ替えても macOS の許可が残るように、条件を付けて署名し直す（ad hoc のビルドはそのまま）
+identity=$(codesign -dvv "$src" 2>&1 | sed -n 's/^Authority=//p' | head -1)
+[ -z "$identity" ] || ../scripts/sign-mac.sh "$identity" "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$src/Contents/Info.plist")" "$src" --preserve-metadata=entitlements,flags
 # 入れ替える前に、変えた画面の確認の手順をビルドしたアプリで回し、通らなければ入れ替えない。
 # 急ぎで飛ばすときは SKIP_UI_CHECKS に理由を入れる（理由は出力に残る）
 if [ -n "${SKIP_UI_CHECKS:-}" ]; then

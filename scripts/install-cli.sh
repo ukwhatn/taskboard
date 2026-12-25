@@ -26,7 +26,7 @@ if [ -f "$dest/taskboard" ]; then
   mv "$prev.new" "$prev"
 fi
 identity="${TASKBOARD_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -nE 's/.*"(Apple Development: [^"]+)".*/\1/p' | head -1)}"
-codesign --force --sign "${identity:--}" --identifier uk.whatn.taskboard.cli "$work/taskboard"
+scripts/sign-mac.sh "${identity:--}" uk.whatn.taskboard.cli "$work/taskboard"
 echo "signed with ${identity:-ad hoc}"
 for bundle in "$work"/*.bundle; do
   [ -e "$bundle" ] || continue
