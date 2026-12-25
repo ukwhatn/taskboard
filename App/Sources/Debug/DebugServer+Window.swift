@@ -257,6 +257,11 @@ extension DebugServer {
                 let r = window.convertToScreen(outline.convert(rect, to: nil))
                 return ["x": Int(r.minX), "y": Int(top - r.maxY), "w": Int(r.width), "h": Int(r.height)]
             }
+            // 見えている範囲（ツールバーの下に潜る分を除く）。0.5pt までの端数は見えているものとする
+            let clip = outline.enclosingScrollView?.contentView
+            var shown = clip?.bounds ?? outline.visibleRect
+            shown.origin.y += (clip?.contentInsets.top ?? 0) - 0.5
+            shown.size.height -= (clip?.contentInsets.top ?? 0) + (clip?.contentInsets.bottom ?? 0) - 1
             let rows = (0..<outline.numberOfRows).map { row -> [String: Any] in
                 let item = outline.item(atRow: row)
                 let cell = outline.rowView(atRow: row, makeIfNecessary: false)
@@ -267,6 +272,7 @@ extension DebugServer {
                     "level": outline.level(forRow: row), "expandable": outline.isExpandable(item), "expanded": outline.isItemExpanded(item),
                     "label": cell.map(Self.accessibilityText) ?? "", "frame": screen(outline.rect(ofRow: row)),
                     "triangle": screen(outline.frameOfOutlineCell(atRow: row)),
+                    "visible": outline.rect(ofRow: row).minY >= shown.minY && outline.rect(ofRow: row).maxY <= shown.maxY,
                 ]
             }
             return .json(200, [

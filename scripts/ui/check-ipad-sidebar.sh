@@ -35,6 +35,12 @@ expanded_board() { outline 'print(d.get("expandedBoard"))'; }
 # 一覧の上で開いている案件の行の数（行は節の id で見分ける。lead・ピン留めの組の中の段も段 1・2 にある）
 open_boards() { outline 'print(sum(1 for r in d["rows"] if r["id"].startswith("board/") and r["expandable"] and r["expanded"]))'; }
 row() { outline "r=[r for r in d['rows'] if r['id'] == '$1']; print(r[0]['$2'] if r else None)"; }
+# 節の id の行と、開いた中の行の全部が見えているか（中の行が無ければ none）
+contents_visible() { outline "
+rows = d['rows']
+at = next(i for i, r in enumerate(rows) if r['id'] == '$1')
+end = next((i for i in range(at + 1, len(rows)) if rows[i]['level'] <= rows[at]['level']), len(rows))
+print('none' if end == at + 1 else all(r['visible'] for r in rows[at:end]))"; }
 selected_id() { outline 'print(d["rows"][d["selectedRow"]]["id"] if d["selectedRow"] >= 0 else None)'; }
 pinned() { outline 'print(" ".join(d["pinned"]))'; }
 
@@ -46,6 +52,15 @@ shot initial
 many="199 200 209 214 216 217 219 220 221 222 223"
 for n in $many; do post /sidebar/pin "{\"number\": $n, \"machine\": \"demo-studio\", \"pinned\": true}" 0; done
 sleep 1
+# 下の方の案件を開閉の印で開くと、開いた中の行まで見えるよう送る
+check "開く前は先頭の行が見えている" "$(row overview visible)" True
+post /sidebar/disclose '{"id": "board/demo-studio/demo-store"}' 1.5
+check "開いた案件の中身まで送る" "$(contents_visible board/demo-studio/demo-store)" True
+check "中身を見せるために一覧を送った" "$(row overview visible)" False
+shot open-scroll
+# 上の長い案件が畳まれて行がずれても、開いた案件の中身を見せる
+post /sidebar/disclose '{"id": "board/demo-studio/demo-internal"}' 1.5
+check "上の案件が畳まれても、開いた案件の中身を見せる" "$(contents_visible board/demo-studio/demo-internal)" True
 post /navigate '{"url": "taskboard://task/demo-studio/215"}' 1.5
 check "開いたタスクの案件を開く" "$(expanded_board)" "board/demo-studio/demo-store"
 check "一覧の上で開いている案件は 1 つ" "$(open_boards)" 1

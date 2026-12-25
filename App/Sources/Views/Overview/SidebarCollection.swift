@@ -117,18 +117,33 @@ struct SidebarCollection: UIViewRepresentable {
             syncSelection(selection, in: view)
             if let scroll, scroll.serial != lastScrollSerial {
                 lastScrollSerial = scroll.serial
-                if let indexPath = dataSource.indexPath(for: scroll.node) { reveal(indexPath, in: view) }
+                if let indexPath = dataSource.indexPath(for: scroll.node) { reveal(indexPath, contents: scroll.contents, in: view) }
             }
         }
 
-        /// 行が見えるまで送る。行の高さは置いてから測るので、送った先で上の行が測り直されると行がずれる。並べ直して、まだ見えなければ送り直す
-        private func reveal(_ indexPath: IndexPath, in view: UICollectionView) {
-            for _ in 0..<4 {
+        /// 行（`contents` なら、開いた中の行まで）が見えるまで送る。行の高さは置いてから測るので、送った先で上の行が測り直されると行がずれる。並べ直して、まだ見えなければ送り直す
+        private func reveal(_ indexPath: IndexPath, contents: Bool, in view: UICollectionView) {
+            let last = contents ? lastDescendant(of: indexPath) : indexPath
+            for _ in 0..<6 {
                 view.layoutIfNeeded()
-                guard let frame = view.layoutAttributesForItem(at: indexPath)?.frame else { return }
-                if view.bounds.inset(by: view.adjustedContentInset).contains(frame) { return }
-                view.scrollRectToVisible(frame, animated: false)
+                guard let first = view.layoutAttributesForItem(at: indexPath)?.frame, let end = view.layoutAttributesForItem(at: last)?.frame else { return }
+                let insets = view.adjustedContentInset
+                guard let top = SidebarScrollRequest.top(showing: first.union(end), in: view.bounds.inset(by: insets)) else { return }
+                let limit = max(view.contentSize.height + insets.bottom - view.bounds.height, -insets.top)
+                let y = min(max(top - insets.top, -insets.top), limit)
+                guard abs(y - view.contentOffset.y) >= 0.5 else { return }
+                view.contentOffset.y = y
             }
+        }
+
+        /// 節の中で、一覧に出ている最後の行（開いていなければ節の行）
+        private func lastDescendant(of indexPath: IndexPath) -> IndexPath {
+            guard let snapshot = dataSource?.snapshot(for: .tree) else { return indexPath }
+            let visible = snapshot.visibleItems
+            guard indexPath.section == Section.tree.rawValue, visible.indices.contains(indexPath.item) else { return indexPath }
+            let level = snapshot.level(of: visible[indexPath.item])
+            let count = visible[(indexPath.item + 1)...].prefix { snapshot.level(of: $0) > level }.count
+            return IndexPath(item: indexPath.item + count, section: indexPath.section)
         }
 
         private func setRoots(_ newRoots: [SidebarOutlineNode]) {

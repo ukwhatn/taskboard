@@ -109,10 +109,37 @@ struct SidebarOutlineView: NSViewRepresentable {
             syncSelection(selection, in: outline)
             if let scroll, scroll.serial != lastScrollSerial {
                 lastScrollSerial = scroll.serial
-                if let box = boxes[scroll.node] {
-                    let row = outline.row(forItem: box)
-                    if row >= 0 { outline.scrollRowToVisible(row) }
+                if let box = boxes[scroll.node] { reveal(box, contents: scroll.contents, in: outline) }
+            }
+        }
+
+        /// 行（`contents` なら、開いた中の行まで）が見えるまで送る。画面の外の行の高さは見積もりで、送った先で測り直されると行がずれるので、
+        /// 並べ直して、まだ見えなければ送り直す
+        private func reveal(_ box: Box, contents: Bool, in outline: NSOutlineView) {
+            guard let scrollView = outline.enclosingScrollView else { return }
+            let clip = scrollView.contentView
+            for _ in 0..<6 {
+                scrollView.layoutSubtreeIfNeeded()
+                let row = outline.row(forItem: box)
+                guard row >= 0 else { return }
+                var last = row
+                if contents {
+                    let level = outline.level(forRow: row)
+                    while last + 1 < outline.numberOfRows, outline.level(forRow: last + 1) > level { last += 1 }
                 }
+                let target = outline.rect(ofRow: row).union(outline.rect(ofRow: last))
+                // ツールバーの下に潜る分（contentInsets）は見える範囲に数えない
+                let insets = clip.contentInsets
+                var visible = clip.bounds
+                visible.origin.y += insets.top
+                visible.size.height -= insets.top + insets.bottom
+                guard let top = SidebarScrollRequest.top(showing: target, in: visible) else { return }
+                var bounds = clip.bounds
+                bounds.origin.y = top - insets.top
+                let origin = clip.constrainBoundsRect(bounds).origin
+                guard abs(origin.y - clip.bounds.minY) >= 0.5 else { return }
+                clip.scroll(to: origin)
+                scrollView.reflectScrolledClipView(clip)
             }
         }
 

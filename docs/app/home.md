@@ -30,6 +30,9 @@
 - マシンの最後に、どのタスクにも結ばれていない会話・定期起動があるときだけ「タスクなし」を出す（`SidebarItem.unassigned`・`UnassignedScreen`、`taskboard://unassigned/<machine>`）
 - マシンと案件はドラッグで並べ替え、畳みはこの端末に覚える
   - 案件は全マシンで 1 つだけ開く。別の案件を開くと、開いていた案件は畳む（`expandedSidebarBoard`）
+  - 案件を開くと、開いた中の行まで見えるよう送る（三角・行の選択・リンクのどれで開いても同じ。`AppModel.setSidebarBoard`・`SidebarScrollRequest`）
+    - 中身が収まるなら動かす量は最小にし、収まらなければ案件の行をサイドバーの上端に置く
+    - 開いている案件を選び直したときは送らない
   - マシンと列の畳みは節ごと（`collapsedMachines`・`toggledSidebarNodes`）
 - マシンと案件の行には、畳んでいるときだけ、中にある対応待ちのタスクの数を橙で出す（`SidebarWaitingMark`・`SidebarOutlineNode.waitingMark`。タスクの行の自分の番の印と同じ数え方）。畳んで中の行が見えない対応待ちを見落とさないため
   - 開いている行には出さない。中のタスクの行の印で見える（2026-12-17 のユーザーの指示。前は送って見えなくなった行のために常に出していた）

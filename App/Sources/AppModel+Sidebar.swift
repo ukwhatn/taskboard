@@ -303,11 +303,13 @@ extension AppModel {
         expandedSidebarBoard == SidebarNode.board(machine, board)
     }
 
-    /// 案件の節を開くと、ほかのマシンのものも含めて開いていた案件を畳む
+    /// 案件の節を開くと、ほかのマシンのものも含めて開いていた案件を畳み、開いた中身が見えるまで送る（開いていた案件を選び直したときは送らない）
     func setSidebarBoard(_ machine: MachineID, _ board: String, expanded: Bool) {
         let node = SidebarNode.board(machine, board)
         if expanded {
+            guard expandedSidebarBoard != node else { return }
             expandedSidebarBoard = node
+            scrollSidebar(to: node, contents: true)
         } else if expandedSidebarBoard == node {
             expandedSidebarBoard = nil
         }
@@ -323,14 +325,34 @@ extension AppModel {
         if let column = fleet.board(id: board, on: machine)?.columns.first(where: { $0.id == task.columnID }) {
             setSidebarNode(SidebarNode.column(machine, board, column.id), expanded: true, collapsedByDefault: column.collapsed)
         }
-        sidebarScrollTarget = SidebarScrollRequest(node: SidebarNode.taskRow(task.id), serial: (sidebarScrollTarget?.serial ?? 0) + 1)
+        scrollSidebar(to: SidebarNode.taskRow(task.id))
+    }
+
+    private func scrollSidebar(to node: String, contents: Bool = false) {
+        sidebarScrollTarget = SidebarScrollRequest(node: node, contents: contents, serial: (sidebarScrollTarget?.serial ?? 0) + 1)
     }
 }
 
 /// サイドバーを送る要求。受けた側は番号を覚え、同じ番号を 2 回送らない
 struct SidebarScrollRequest: Equatable {
     let node: String
+    /// 節の行だけでなく、開いた中の行まで見せる
+    let contents: Bool
     let serial: Int
+
+    /// `target`（見せる行の範囲）を見せるための、見える範囲の上端。動かさなくてよければ nil。
+    /// 収まるなら動かす量を最小にし、収まらなければ先頭の行を上端に置いて、残りを中身に使う
+    static func top(showing target: CGRect, in visible: CGRect) -> CGFloat? {
+        let top: CGFloat
+        if target.minY < visible.minY || target.height > visible.height {
+            top = target.minY
+        } else if target.maxY > visible.maxY {
+            top = target.maxY - visible.height
+        } else {
+            return nil
+        }
+        return abs(top - visible.minY) < 0.5 ? nil : top
+    }
 }
 
 /// サイドバーの節と行の id（開閉の保存と `ScrollViewReader` の送り先）

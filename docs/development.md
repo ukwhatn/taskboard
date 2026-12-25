@@ -96,7 +96,7 @@ curl -X POST :5790/screenshot -o shot.png             # 自ウィンドウの PN
 - `POST /sidebar/arrangement {"grouping":"state","order":"recent"}`: サイドバーの「並べ方」
 - `POST /sidebar/pin {"number":131,"pinned":true}`: ［ピン留め］。`machine` を省くと、選んでいるタスクのマシンか最初のマシン
 - `POST /sidebar/task-move {"number":131,"group":"lead","by":-1}`（行のメニューの［上へ移動］［下へ移動］。group は lead か pinned）、`POST /sidebar/lead-order {"order":["demo-studio/214"]}`（lead の組の覚えた並びを直接置く。並びに無い lead と記録だけ残ったタスクの確認用。`/outline` の `leadOrder` で読む）、`POST /sidebar/lead {"number":131,"lead":true}`: ［lead にする］［lead を外す］。行の右クリックと同じ処理で daemon に書く（fixtures は書き込めないので失敗の帯が出る）。lead の組の並びは `/outline` と `/state` の `sidebarTree` の `lead`
-- `GET /outline`: サイドバー（List）の行の節の id（`id`）・model の読み上げの名前（`name`。窓の外の行も引ける。`label` は置いた行の view から読む）・段・画面の上で開いているか・行と開閉の三角の位置（/click と同じ座標）と、AppModel の開閉の状態
+- `GET /outline`: サイドバー（List）の行の節の id（`id`）・model の読み上げの名前（`name`。窓の外の行も引ける。`label` は置いた行の view から読む）・段・画面の上で開いているか・行の全体が見えているか（`visible`。ツールバーの下に潜る分を除く）・行と開閉の三角の位置（/click と同じ座標）と、AppModel の開閉の状態
   - List は /screenshot に写らない。アクセシビリティの許可の無いプロセスからも開閉を確かめられる
 - `POST /attention/next`: ［次の入力待ちへ移動］。開いた項目か、無いときの知らせを返す
 - `GET /board/cards`: 全体のボードのカードの並び。scroll に面と中身の大きさと位置（位置はサイドバーとツールバーの分だけ負から始まる）

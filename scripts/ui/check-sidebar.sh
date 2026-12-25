@@ -36,6 +36,19 @@ import json,sys
 r = next((r for r in json.load(sys.stdin)['rows'] if r['id'] == sys.argv[1]), None)
 print('none' if r is None else 'yes' if '対応待ち' in r['name'] else 'no')" "$1"
 }
+# 節の id の行がサイドバーの見えている範囲にあるか
+row_visible() { ui_get /outline | python3 -c 'import json,sys; print(next((r["visible"] for r in json.load(sys.stdin)["rows"] if r["id"] == sys.argv[1]), None))' "$1"; }
+# 節の id の行と、開いた中の行の全部が見えているか（中の行が無ければ none）
+contents_visible() {
+    ui_get /outline | python3 -c '
+import json,sys
+rows = json.load(sys.stdin)["rows"]
+at = next(i for i, r in enumerate(rows) if r["id"] == sys.argv[1])
+end = next((i for i in range(at + 1, len(rows)) if rows[i]["level"] <= rows[at]["level"]), len(rows))
+print("none" if end == at + 1 else all(r["visible"] for r in rows[at:end]))' "$1"
+}
+# サイドバーの送った位置（先頭の行の y）
+scrolled() { ui_get /outline | python3 -c 'import json,sys; print(json.load(sys.stdin)["rows"][0]["frame"]["y"])'; }
 row_expanded() { ui_get /outline | python3 -c 'import json,sys; print(next((r["expanded"] for r in json.load(sys.stdin)["rows"] if r["id"] == sys.argv[1]), None))' "$1"; }
 
 ui_launch
@@ -44,11 +57,34 @@ ui_frame 1200 560
 check "初めはどの案件も畳む" "$(open_boards)" 0
 ui_capture "$out/sidebar-initial.png"
 
+# 下の方の案件を開くと、開いた中の行まで見えるよう送る（前は送らず、開いても中身が窓の下に隠れていた）
+click_triangle board/demo-studio/demo-store
+check "三角で開いた案件の中身まで送る" "$(contents_visible board/demo-studio/demo-store)" True
+ui_capture "$out/sidebar-open-scroll.png"
+# 開いている案件を選び直しても送らない（中身が窓の外にある状態を、窓を低くして作る）
+ui_frame 1200 532
+at=$(scrolled)
+ui_post /sidebar/select '{"id": "board/demo-studio/demo-store"}' >/dev/null; sleep 1
+check "開いている案件を選び直しても送らない" "$(scrolled)" "$at"
+# 上の長い案件が畳まれて行がずれても、開いた案件の中身を見せる
+ui_post /navigate '{"url": "taskboard://board/demo-studio/demo-internal"}' >/dev/null; sleep 1
+check "上の案件が畳まれても、選んだ案件の中身まで送る" "$(contents_visible board/demo-studio/demo-internal)" True
+# 中身が窓に収まらない案件は、案件の行を上端に置く（すぐ上のマシンの行は隠れる）
+ui_post /navigate '{"url": "taskboard://board/demo-studio/demo-store"}' >/dev/null; sleep 1
+check "収まらない案件は案件の行を見せる" "$(row_visible board/demo-studio/demo-store)" True
+check "収まらない案件の行を上端に置く" "$(row_visible machine/fixture:demo)" False
+check "収まらない案件は中身の一部が下に残る" "$(contents_visible board/demo-studio/demo-store)" False
+ui_capture "$out/sidebar-open-tall.png"
+# 次の手順のために、別の案件を開いた状態にして窓の高さを戻す
+ui_post /navigate '{"url": "taskboard://board/demo-laptop/demo-personal"}' >/dev/null; sleep 1
+ui_frame 1200 560
+
 # 計画の列のタスク（ストアフロント）を開くと、その案件が開き、行まで送る
 ui_post /navigate '{"url": "taskboard://task/demo-studio/216"}' >/dev/null
 sleep 1.5
 check "開いたタスクの案件を開く" "$(expanded_board)" "board/demo-studio/demo-store"
 check "画面の上で開いている案件は 1 つ" "$(open_boards)" 1
+check "開いたタスクの行まで送る" "$(row_visible tree/demo-studio/216)" True
 ui_capture "$out/sidebar-reveal.png"
 
 # 三角で別の案件を開くと、前の案件は畳む（押す行が窓に入るよう高くする）
